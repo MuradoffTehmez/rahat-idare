@@ -52,11 +52,13 @@ Wiegand-ın burada nəzərdən keçirilən iki paritet bitli formatlarında:
 - İşarəsiz maksimum onluq qiymət: 2ⁿ − 1.
 - Maksimum onluq rəqəm sayı: floor(log₁₀(2ⁿ − 1)) + 1.
 
-| Wiegand formatı | Paritet bitləri | Məlumat bitləri | Məlumat həcmi | Nəzəri maksimum (DEC) | Maks. onluq rəqəm | Maks. HEX uzunluğu |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 26-bit | 2 | 24 | 3 bayt | 16 777 215 | 8 | 6 |
-| 34-bit | 2 | 32 | 4 bayt | 4 294 967 295 | 10 | 8 |
-| 58-bit | 2 | 56 | 7 bayt | 72 057 594 037 927 935 | 17 | 14 |
+| Wiegand formatı | Paritet bitləri | Məlumat bitləri | Məlumat həcmi | Nəzəri maksimum (DEC) | Maks. onluq rəqəm | Maksimum (HEX) | Maks. HEX uzunluğu |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 26-bit | 2 | 24 | 3 bayt | 16 777 215 | 8 | `FFFFFF` | 6 |
+| 34-bit | 2 | 32 | 4 bayt | 4 294 967 295 | 10 | `FFFFFFFF` | 8 |
+| 58-bit | 2 | 56 | 7 bayt | 72 057 594 037 927 935 | 17 | `FFFFFFFFFFFFFF` | 14 |
+
+HEX onaltılıq say sistemidir (0–9 və A–F); bir HEX simvolu 4 biti, iki HEX simvolu bir baytı ifadə edir. Məsələn, 24 bit = 6 HEX simvolu, 32 bit = 8 HEX simvolu, 56 bit = 14 HEX simvolu. Maksimumlar hər məlumat bitinin 1 olması ilə alınır. Başlanğıc sıfırlar identifikatorun sabit uzunluğunu qorumaq üçün saxlanılır.
 
 Məsələn, Wiegand 58-də iki paritet biti çıxıldıqda 56 məlumat biti qalır: 58 − 2 = 56; 56 ÷ 8 = 7 bayt; 2⁵⁶ − 1 = 72 057 594 037 927 935 (17 onluq rəqəm). 7 baytlıq identifikator 14 HEX simvolu ilə ifadə edilə bilər.
 
