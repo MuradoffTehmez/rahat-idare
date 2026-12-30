@@ -1,6 +1,7 @@
 # Source-only repository: deny by default.
 /*
 !/.gitignore
+!/.gitattributes
 !/Cargo.toml
 !/Cargo.lock
 !/build.rs

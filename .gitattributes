@@ -1,0 +1,4 @@
+ui/*.js linguist-generated=false linguist-vendored=false linguist-detectable=true
+ui/*.css linguist-generated=false linguist-vendored=false linguist-detectable=true
+ui/*.html linguist-detectable=true
+src/schema.sql linguist-language=SQL linguist-detectable=true
