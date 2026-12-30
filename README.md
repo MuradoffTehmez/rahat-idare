@@ -1,24 +1,77 @@
-# Gənclər şəhəri · 0.1.0
-Cahan İnşaat MMC • İKT Departamenti
-Muradov Təhməz Seyran oğlu
+# Rahat İdarə
 
-## İlk açılış
-Windows 11 x64. Proqramı bağlayın və Setup.exe faylını başladın. Cari istifadəçi üçün %LOCALAPPDATA%\Programs\GenclerSeheri qovluğuna yazılır. Start menyusundan Gencler Seheri açın. Quraşdırıcı imzalanmayıb. WebView2 olmadığı halda daxilindəki Microsoft x64 paketinin imzası yoxlanır və quraşdırılır. Windows PowerShell və WScript.Shell qısayol üçün istifadə olunur. Server, Excel proqramı, Chrome, portal və RFID tələb edilmir. Proqramda şəbəkə xidməti yoxdur.
+**Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-İlk dəfə əsas və ya ayrıca Demo profilini seçin. Hər profilin ilk administratorunu özünüz yaradın. Ən azı 10 simvolluq fərqli şifrə seçin. Standart hesab yoxdur. Demo profilində yalnız 6 sintetik mənzil və hər birinə aylıq 25 AZN test tarifi var. Real baza boşdur. Şifrəni unutduqda avtomatik bərpa yoxdur. İdarəetmə bölməsində şifrəni dəyişmək və administrator kimi hesab açmaq olar. Operator ödəniş yazır. Reviewer baxır və hesabat ixrac edir. Administrator idxal, tarif, faktura, ləğv, ilkin kod, arxiv və bərpa əməliyyatlarını aparır.
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-0.2.0%20alpha-orange)
 
-## İş ardıcıllığı
-1. Mənzillər → Excel idxalı. Birinci vərəqin ilk sətri başlıqlardır. Sütunları seçin. ID, kod, blok və nömrə məcburidir. Digər sahələr kompleks/MTK, bina, mərtəbə, növ, sahə, vəziyyət, mülkiyyətçi, sakin, əlaqə, istifadəçi adıdır. ID, kod, nömrə və telefonları Excel-də mətn kimi saxlayın. Formulları dəyərə çevirin. Şifrə və kod sütunlarını idxal etməyin. 20 000 məlumat sətri və 150 sütuna qədər. Ön baxış ilk 20 sətri göstərir. Təkrar ID və kod bütün idxalı dayandırır. Mövcud mənzili ID-yə kliklə açıb düzəliş edin. Bir mənzildə bir mülkiyyətçi və bir sakin sahəsi var. İlkin kod yalnız fərdi profildə, Windows DPAPI ilə, yalnız həmin Windows hesabında açılır. Daimi şifrələri ora yazmayın.
-2. Xidmətlər → Tarif. Məbləğ hər mənzil üçün sabit aylıq tarifdir. İlk və son ay daxildir. Tarif ID-si ilə bitmə ayını təyin edin. Yeni məbləğ üçün növbəti ay yeni tarif yaradın. Fakturalar → Aylıq fakturalar bütün aktiv tarifləri əhatə edir, blok filtrindən asılı deyil. Təkrarlanan ay eyni tarif üçün ikinci faktura yaratmır.
-3. Ödənişlər → Ödəniş. Unikal qəbz nömrəsi və ya bank istinadı vacibdir. Eyni ödənişə yeni istinad verməyin. Boş faktura nömrəsi ən erkən son tarixdən bölüşdürür. Məbləğ mövcud borcu keçə bilməz. Depozit və avans modulu yoxdur. Qəbz ID-si bölgünü açır. Düzəliş üçün səbəblə ləğv edib yeni istinadla yenidən yazın. Ləğv bütün hesabatlarda geriyə tətbiq edilir. Audit saatları UTC-dir.
-4. Ay sonu → tarix və blok → Excel. Dörd vərəqdə aktiv mədaxil, dövrdə verilən fakturalar, bütün cari açıq borclar və üsul üzrə yekun var. Qalıqlar fakturalar üzrədir, bank və kassa qalığı deyil. PDF / Çap üçün Windows çap pəncərəsində PDF seçin. İcmal son 8 əməliyyatı göstərir. Ay sonu bütün dövrü göstərir. Yekun daxili idarəetmə üçündür. Mühasibat dövrü kilidlənmir, rəsmi hesabat yaradılmır.
-5. Arxivlə bütün profili SQLite faylına köçürür və yoxlayır. Ekrandakı tam yolu qeyd edin. Həmin faylı qorunan ayrıca diskə də köçürün. Bərpa üçün Arxiv-*.sqlite həmin profil qovluğunda olmalıdır. Yalnız öz etibarlı arxivinizi seçin. Cari bazanın əlavə nüsxəsi çıxarılır. Bərpa mənzil, kod, tarif, faktura, ödəniş və bölgüləri əvəz edir. Cari hesablar və audit qalır. Eyni vaxtda yalnız bir nüsxə işlədin.
+**Müəllif:** Muradov Təhməz
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi; istehsalat üçün yekun buraxılış deyil.
 
-## Saxlama və məhdudiyyətlər
-%LOCALAPPDATA%\az.gencler.local\Real və Demo daxilində main.sqlite, arxivlər və Excel faylları var. Yeniləmə tətbiq qovluğunu dəyişir, bazanı saxlayır. Əvvəl arxiv alın. Silmək üçün tətbiqi bağlayıb yalnız Programs\GenclerSeheri qovluğunu və Start qısayolunu silin. Məlumat qovluğunu saxlayın. Proqram daxilindəki rollar Windows fayl icazələrini əvəz etmir. Bazanın özü və hesabatlar şifrələnməyib. Arxivdə Argon2 şifrə heşləri və qorunan ilkin kodlar da var. Fayllara girişi məhdudlaşdırın. Fərqli kompüterdə ilkin kodların açılması gözlənilmir.
+## Məqsəd
 
-Real istifadədən əvvəl orijinalın surəti ilə sütunları, unikal ID/kodları, yaşayış və qeyri-yaşayış obyektlərini, mülkiyyətçi əlaqələrini, tarif tarixlərini, ödəniş istinadlarını və açılış borclarını tutuşdurun. Tarixi maliyyə faylları və çoxsaylı sakin hesabları üçün ayrıca uyğunlaşdırma lazımdır. Hazır idxal yalnız mənzil reyestridir. V5, infrastruktur və kart məlumatları köçürülməyib.
+Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödənişləri, borcları və giriş kartlarının reyestrini vahid proqramda idarə etmək. Rust, Tauri və SQLite əsasında işçi kompüterdə ayrıca server olmadan işləyir.
 
-## Mənbə və sınaq
-PowerShell 7-də layihə qovluğunda .\build-local.ps1 işlədin. Yerli rust, cargo, llvm, gcc qovluqları və WebView2.exe lazımdır. Mənbə arxivində alət keşləri yoxdur. Yenidən hazırlamaq üçün Rust stable x86_64-pc-windows-gnu (1.101.0), LLVM-MinGW UCRT x86_64 (20261215), Rust target-libdir\self-contained\libgcc*.a fayllarının gcc qovluğunda surəti, cargo fetch --locked --target x86_64-pc-windows-gnu və Microsoft Evergreen Standalone x64 WebView2.exe lazımdır. WebView2Loader.dll webview2-com-sys 0.39.1 x64 paketindəndir. Setup.exe --smoke cari qovluqda Smoke altına açır, Start qısayolu və WebView2 quraşdırmır. Gencler.exe --isolated-test ayrıca Test-PID qovluğu istifadə edir.
+## İmkanlar
 
+- Mənzil ID-si, ev kodu, blok, mərtəbə, sakin və hesab məlumatlarının uçotu.
+- Xidmət tarifləri, aylıq fakturalar, qismən ödənişlər, borc və əməliyyat tarixçəsi.
+- Excel idxalı və hesabat ixracı, PDF sənədləri ilə iş, audit.
+- Administrator və əməkdaşlar üçün giriş, əməliyyat üzrə səlahiyyətlər.
+- Lokal SQLite bazası, ehtiyat nüsxə və şifrəli məlumat paketi.
+- RFID kart reyestrinin Excel mənbəyindən yoxlanması və sinxronizasiyası.
+- Açıq, tünd və Matrix mövzuları; şüşə effekti.
+
+Portal arxivi, maliyyə məlumatlarının tam uyğunlaşdırılması, istifadə rahatlığı və quraşdırma sınaqları davam edir. Mövcud funksiyalar yekun sınaqdan əvvəl canlı məlumatlarla istehsalatda istifadə edilməməlidir.
+
+## RFID kartlarının avtomatlaşdırılması
+
+Layihənin əsas istiqamətlərindən biri RFID qeydiyyatında əl əməyini və səhv mənzilə kart təyin olunması riskini azaltmaqdır.
+
+Nəzərdə tutulan iş axını:
+
+1. Səlahiyyətli operator kartı oxuyur və uyğun mənzili seçir.
+2. Kartın identifikatoru, mənzil kodu və giriş icazələri yoxlanılır.
+3. Operator qeydiyyatı təsdiqləyir.
+4. Təsdiqlənmiş qeyd reyestrə sinxronlaşdırılır; təkrar kart və uyğunsuzluqlar aşkar edilir.
+
+Bu repozitoriyadakı lokal proqram hazırda uyğun Excel reyestrini oxumaq, məlumatı yoxlamaq və lokal bazaya sinxronlaşdırmaq üçün kod ehtiva edir. Canlı portalda kart yaratmaq və oxuyucudan avtomatik qeydiyyat aparmaq ayrıca inteqrasiya mərhələsidir; bu mənbə buraxılışında həmin əməliyyatın işləməsi vəd edilmir. Yalnız idarə etməyə icazəniz olan kartlar və sistemlərdən istifadə edin.
+
+## Yükləmə və işə salma
+
+[Rəsmi buraxılışlar](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən mənbə kodunu əldə edə bilərsiniz. Hazırda ictimai quraşdırıcı və real məlumat paketi təqdim edilmir.
+
+Windows 11 x64 üçün mənbədən yığmaq:
+
+- Rust stable və `x86_64-pc-windows-gnu` hədəfi, LLVM-MinGW UCRT x64 və WebView2 Runtime.
+- Layihənin yerli yığım skripti `build-local.ps1` ayrıca `cargo`, `rust`, `llvm`, `gcc` qovluqları və quraşdırıcı mərhələsi üçün rəsmi Microsoft WebView2 paketi tələb edir. Bu alətlər repozitoriyaya daxil edilmir.
+- Alətlər və linker düzgün sazlandıqdan sonra layihənin kökündə:
+
+```powershell
+cargo fetch --locked --target x86_64-pc-windows-gnu
+cargo test --locked --offline --release
+cargo build --locked --offline --release
+```
+
+Çıxış proqramı: `target/release/gencler.exe`. Quraşdırıcı yığımı ayrıca WebView2Loader.dll və Microsoft Evergreen offline paketini tələb edir; `package.ps1` və `build-local.ps1` fayllarına baxın. Təmiz Windows kompüterində son quraşdırma sınağı hələ tamamlanmayıb. `--isolated-test` ilə ayrı sınaq profilində yoxlama aparmaq mümkündür.
+
+## İstifadə qaydası
+
+1. İlk açılışda ayrıca sınaq və ya əsas profil seçin; ilk administrator hesabını özünüz yaradın.
+2. Mənzil reyestrini uyğun Excel sütunları ilə idxal edin. Ev kodu ilə mənzil ID-sini qarışdırmayın. Kart reyestri üçün uyğun mənbə faylını seçin.
+3. Xidmət tariflərini və fakturaları düzgün dövr üzrə yoxlayın. Ödəniş üçün unikal qəbz/istinad, məbləğ və tarix daxil edin; ləğv və düzəliş tarixçəsini qoruyun.
+4. Borc, ay sonu və hesabat bölmələrindən istifadə edin. İxracdan əvvəl nəticələri mənbə sənədləri ilə tutuşdurun.
+5. Ehtiyat nüsxəni etibarlı yerdə saxlayın. Bərpadan əvvəl cari bazanı ayrıca qoruyun.
+
+Şəxsi məlumat, sakin giriş kodu, kart identifikatoru, Excel/PDF arxivi və işçi məlumat bazası GitHub-a daxil edilməməlidir. Proqramdaxili səlahiyyətlər Windows fayl icazələrini əvəz etmir; lokal bazanın özü şifrələnmir. Şifrəli paket ayrıca qorunan köçürmə üçündür.
+
+## İştirak və qaydalar
+
+- [Təklif və dəyişiklik qaydaları](CONTRIBUTING.md)
+- [Təhlükəsizlik qaydaları](SECURITY.md)
+- [Davranış qaydaları](CODE_OF_CONDUCT.md)
+- [Lisenziya](LICENSE)
+- [İlkin sınaq qeydləri](TESTS.md)
+
+Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyrənmək və müəllifə pull request göndərmək olar. Kodun başqa layihədə istifadəsi, satışı və müstəqil yayılması müəllifin yazılı icazəsi olmadan qadağandır. Bu, MIT və ya başqa açıq mənbə lisenziyası deyil. Rəsmi versiyalar yalnız bu repozitoriyada dərc olunur.
+
+© 2026 Muradov Təhməz.
