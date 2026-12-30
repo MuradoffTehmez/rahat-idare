@@ -1,0 +1,6 @@
+# 0.1.0 · 30.12.2026
+- cargo test --release və cargo test --locked --offline --release — tests::full_cycle keçdi. Bir inteqrasiya ssenarisi. Ətraflı yoxlamalar src/tests.rs faylındadır.
+- İlk hesab, səhv giriş, boş baza, Excel oxuma, dublikatın tam geri qaytarılması, DPAPI kodu və icazə, təkrar aylıq faktura, qismən ödəniş, artıq məbləğ, təkrar istinad, iki fakturaya bölgü, rol, sessiya və SQLite yenidən açılışı, Excel məbləğinin oxunması, ləğv, arxiv və korlanmış arxivin rəddi yoxlanıldı.
+- Setup.exe --smoke iki dəfə uğurla bitdi. Çıxarılan Gencler.exe və release faylının SHA-256 nəticələri uyğun gəldi. Microsoft runtime və loader imzaları Valid. Setup imzasızdır.
+- Windows UI Automation vasitəsilə Smoke/Gencler.exe pəncərəsində əsas və demo giriş ekranları görüldü. --isolated-test ilə ayrıca demo administratoru yaradıldı. 6 test mənzili üçün 6 faktura, hərəsi 25 AZN. Borclar ekranında 6 sətir. Ay sonu Excel faylı 8479 bayt və 4 vərəq, SQLite arxivi 69632 bayt.
+- Sınaqdan keçməyib — WebView2 olmayan təmiz kompüter, Start menyusu ilə tam quraşdırma, real versiya yeniləməsi, internet fiziki söndürülmüş mühit, PDF çapı, bütün GUI axınları, real Excel faylları və böyük həcmli iş. Maliyyə testləri Rust əməliyyat qatında sintetik məlumatlarla aparılıb.

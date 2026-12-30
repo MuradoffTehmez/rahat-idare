@@ -1,0 +1,92 @@
+use super::snapshot::sheet;
+use super::*;
+use std::collections::{BTreeMap as Map,BTreeSet as Set};
+use std::time::UNIX_EPOCH;
+fn stamp(p:&Path)->Result<i64>{
+ Ok(p.metadata()?.modified()?.duration_since(UNIX_EPOCH)?.as_millis() as i64)
+}
+fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<String>],admin:&[Vec<String>],floors:&[Vec<String>],actor:&str)->Result<V>{
+ let mut codes=Map::new();
+ let mut uids=Set::new();let mut complete=0;let mut next=String::new();let mut current=String::new();
+ let tx=d.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+ let snapshot=snapshot::get(&tx)?;
+ for r in snapshot["tables"]["Mənzillər"].as_array().ok_or(anyhow::anyhow!("Əsas reyestr yoxdur"))?{
+ codes.insert(r[2].as_str().unwrap_or_default().to_string(),r[0].as_str().unwrap_or_default().to_string());
+ }
+ ensure!(rows.len()==codes.len() && !rows.is_empty(),"Mənzil sayı dəyişib");
+ let mut seen=Set::new();let mut normalized=vec![];
+ for r in rows{
+ let id=codes.get(&r[0]).ok_or(anyhow::anyhow!("Kod fərqi"))?;
+ ensure!(seen.insert(id),"Təkrar mənzil");
+ let count=[8,9].iter().filter(|&&j|!r[j].is_empty()).count();
+ ensure!(r[5].parse::<usize>()?==count && r[4].parse::<usize>()?==2,"Kart sayı uyğun deyil");
+ if count==2{complete+=1}else if next.is_empty(){next=id.clone()}
+ let mut row=r.clone();row.insert(0,id.clone());normalized.push(row);
+ for j in [8,9]{
+ let uid=&r[j];if uid.is_empty(){continue}
+ ensure!(uids.insert(uid.to_uppercase()),"Təkrar UID");
+ ensure!(tx.execute("insert into cards(uid,unit,slot,permission) values(?,?,?,?) on conflict(uid) do update set permission=excluded.permission where cards.unit=excluded.unit and cards.slot=excluded.slot",params![uid,id,j-7,r.to_vec().join("|")])?==1,"UID başqa mənzilə düşür");
+ }
+ }
+ ensure!(one(&tx,"select count(*) from cards")?==uids.len() as i64,"Kart silinib və ya əvəz edilib");
+ let cardcount=uids.len();
+ for a in admin{if !a[2].is_empty(){ensure!(uids.insert(a[2].to_uppercase()),"Təkrar admin kartı")}}
+ let mut events=vec![];
+ for l in log{
+ let id=codes.get(&l[1]).ok_or(anyhow::anyhow!("Jurnal kodu"))?;
+ ensure!(tx.query_row("select count(*) from cards where uid=? and unit=?",params![l[4],id],|r|r.get::<_,i64>(0))?==1,"Jurnal kartı uyğun deyil");
+ let mut r=l.clone();r.insert(0,id.clone());events.push(r);current=id.clone();
+ }
+ if one(&tx,"select count(*) from mirror")?>0{
+ let old:String=tx.query_row("select body from mirror",[],|r|r.get(0))?;
+ let prev:V=serde_json::from_str(&old)?;
+ ensure!(events.len()>=prev["Əməliyyat jurnalı"].as_array().unwrap().len() && admin.len()==prev["Admin kartları"].as_array().unwrap().len() && floors.len()==prev["Mərtəbələr"].as_array().unwrap().len(),"Natamam fayl");
+ ensure!(modified>=one(&tx,"select modified from mirror")?,"Köhnə mənbə");
+ }
+ let meta=json!({"path":p,"time":Local::now().to_rfc3339(),"cards":cardcount,"full":complete,"total":rows.len(),"next":next,"current":current,"hash":hash});
+ let body=json!({"RFID kartları":normalized,"Əməliyyat jurnalı":events,"Admin kartları":admin,"Mərtəbələr":floors});
+ tx.execute("insert or replace into mirror values(1,?,?,?,?,?)",params![p.to_str().unwrap(),modified,hash,meta.to_string(),body.to_string()])?;
+ tx.execute("insert into audit(actor,action,detail) values(?,'RFID',?)",params![actor,meta.to_string()])?;
+ tx.commit()?;Ok(meta)
+}
+pub fn refresh(d:&mut Db,selected:Option<PathBuf>,actor:&str)->Result<V>{
+ let p=if let Some(p)=selected{p}else{
+ if one(d,"select count(*) from mirror")?==0{return Ok(V::Null)}
+ PathBuf::from(d.query_row("select path from mirror",[],|r|r.get::<_,String>(0))?)
+ };
+ let now=stamp(&p)?;
+ if one(d,"select count(*) from mirror")?>0 && now==one(d,"select modified from mirror")? && d.query_row("select path from mirror",[],|r|r.get::<_,String>(0))?==p.to_string_lossy(){return Ok(V::Null)}
+ ensure!(std::time::SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as i64-now>=2000,"Fayl yazılır");
+ let h=snapshot::fingerprint(&p)?;
+ let r=sheet(&p,"RFID kartları",7,"BCDEFGHIJKLMNOPQRST")?;
+ let l=sheet(&p,"Əməliyyat jurnalı",2,"ABCDEFGH")?;
+ let a=sheet(&p,"Admin kartları",7,"BCDEFGHIJK")?;
+ let f=sheet(&p,"Mərtəbələr",7,"BCDEFGHI")?;
+ let main=sheet(&p,"Mənzillər",5,"BC")?;
+ let old=snapshot::get(d)?;
+ let src=old["tables"]["Mənzillər"].as_array().ok_or(anyhow::anyhow!("Əsas baza yoxdur"))?;
+ ensure!(src.len()==main.len() && main.iter().all(|x|src.iter().any(|v|v[0]==x[0] && v[2]==x[1])),"Mənzil ID fərqi");
+ ensure!(stamp(&p)?==now && snapshot::fingerprint(&p)?==h,"Dəyişən fayl");
+ apply(d,&p,now,&h,&r,&l,&a,&f,actor)
+}
+pub fn overlay(d:&Db,v:&mut V)->Result<()>{
+ if one(d,"select count(*) from mirror")?==0{return Ok(())}
+ let (meta,body):(String,String)=d.query_row("select meta,body from mirror",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
+ let data:V=serde_json::from_str(&body)?;
+ for (k,r) in data.as_object().unwrap(){v["tables"][k]=r.clone()}
+ v["sync"]=serde_json::from_str(&meta)?;Ok(())
+}
+#[cfg(test)]
+#[test]
+fn card_update()->Result<()>{
+ let mut db=Db::open_in_memory()?;db.execute_batch(include_str!("schema.sql"))?;
+ db.execute("insert into snapshot values(1,?)",[json!({"tables":{"Mənzillər":[["U","U","C"]]}}).to_string()])?;
+ db.execute("insert into units(id,code) values('U','C')",[])?;
+ let mut row=vec![String::new();19];row[0]="C".into();row[4]="2".into();row[5]="0".into();
+ let mut run=|r:Vec<String>,t|apply(&mut db,Path::new("test"),t,"hash",&[r],&[],&[],&[],"test");
+ run(row.clone(),1)?;row[5]="1".into();row[8]="00000000000001AB".into();run(row.clone(),2)?;run(row.clone(),2)?;
+ row[5]="2".into();row[9]=row[8].clone();ensure!(run(row.clone(),3).is_err());
+ row[9]="00000000000002AB".into();run(row.clone(),4)?;
+ row[8].clear();row[5]="1".into();ensure!(run(row,5).is_err());
+ ensure!(one(&db,"select count(*) from cards")?==2);Ok(())
+}

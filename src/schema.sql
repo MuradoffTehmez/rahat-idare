@@ -1,0 +1,18 @@
+PRAGMA foreign_keys=ON;
+BEGIN;
+CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY,hash TEXT NOT NULL,role TEXT CHECK(role IN ('admin','operator','reviewer')));
+CREATE TABLE IF NOT EXISTS rights(name TEXT REFERENCES users,action TEXT,PRIMARY KEY(name,action));
+CREATE TABLE IF NOT EXISTS units(id TEXT PRIMARY KEY,code TEXT,complex TEXT,building TEXT,block TEXT,floor TEXT,num TEXT,kind TEXT,area TEXT,state TEXT,owner TEXT,resident TEXT,phone TEXT,username TEXT);
+CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS documents(idx INTEGER PRIMARY KEY,body BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS cards(uid TEXT PRIMARY KEY COLLATE NOCASE,unit TEXT REFERENCES units,slot INTEGER,permission TEXT, UNIQUE(unit,slot));
+CREATE TABLE IF NOT EXISTS mirror(id INTEGER PRIMARY KEY,path TEXT,modified INTEGER,hash TEXT,meta TEXT,body TEXT);
+CREATE TABLE IF NOT EXISTS codes(unit TEXT PRIMARY KEY REFERENCES units,secret BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS services(id INTEGER PRIMARY KEY,unit TEXT REFERENCES units,title TEXT,fee INTEGER CHECK(fee>0),start TEXT,finish TEXT,UNIQUE(unit,title,start));
+CREATE TABLE IF NOT EXISTS bills(id INTEGER PRIMARY KEY,service INTEGER REFERENCES services,period TEXT,issued TEXT,due TEXT,total INTEGER CHECK(total>0),UNIQUE(service,period));
+CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY,unit TEXT REFERENCES units,payer TEXT,amount INTEGER CHECK(amount>0),day TEXT,method TEXT,actor TEXT,ref TEXT UNIQUE,note TEXT,reason TEXT,stamp TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS parts(payment INTEGER REFERENCES payments,bill INTEGER REFERENCES bills,amount INTEGER CHECK(amount>0),PRIMARY KEY(payment,bill));
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,stamp TEXT DEFAULT CURRENT_TIMESTAMP,actor TEXT,action TEXT,detail TEXT);
+CREATE VIEW IF NOT EXISTS ledger AS SELECT b.id,s.unit,s.title,b.period,b.issued,b.due,b.total,coalesce((SELECT sum(x.amount) FROM parts x JOIN payments p ON p.id=x.payment WHERE x.bill=b.id AND p.reason IS NULL),0) paid FROM bills b JOIN services s ON s.id=b.service;
+PRAGMA user_version=1;
+COMMIT;
