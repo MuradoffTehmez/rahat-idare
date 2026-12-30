@@ -23,18 +23,36 @@ Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödəniş
 
 Portal arxivi, maliyyə məlumatlarının tam uyğunlaşdırılması, istifadə rahatlığı və quraşdırma sınaqları davam edir. Mövcud funksiyalar yekun sınaqdan əvvəl canlı məlumatlarla istehsalatda istifadə edilməməlidir.
 
-## RFID kartlarının avtomatlaşdırılması
+## BAS-IP və RFID inteqrasiyası
 
-Layihənin əsas istiqamətlərindən biri RFID qeydiyyatında əl əməyini və səhv mənzilə kart təyin olunması riskini azaltmaqdır.
+### Avadanlıq və tətbiq sahəsi
 
-Nəzərdə tutulan iş axını:
+Rahat İdarə layihəsinin RFID istiqaməti BAS-IP markalı və uyğun inteqrasiya imkanlarına malik digər istehsalçıların RFID kart oxuyucuları, girişə nəzarət panelləri və identifikasiya avadanlıqları ilə iş proseslərinin avtomatlaşdırılmasına yönəlib. Konkret cihaz modelindən asılı olmayan yanaşma nəzərdə tutulur. Faktiki uyğunluq cihazın proqram təminatı, kart standartı, identifikator formatı və məlumatların əldə edilməsi üsulu üzrə ayrıca yoxlanılmalıdır. Praktiki sınaqlar BAS-IP avadanlığı ilə aparılıb.
 
-1. Səlahiyyətli operator kartı oxuyur və uyğun mənzili seçir.
-2. Kartın identifikatoru, mənzil kodu və giriş icazələri yoxlanılır.
-3. Operator qeydiyyatı təsdiqləyir.
-4. Təsdiqlənmiş qeyd reyestrə sinxronlaşdırılır; təkrar kart və uyğunsuzluqlar aşkar edilir.
+### Texniki problem və format seçimi
 
-Bu repozitoriyadakı lokal proqram hazırda uyğun Excel reyestrini oxumaq, məlumatı yoxlamaq və lokal bazaya sinxronlaşdırmaq üçün kod ehtiva edir. Canlı portalda kart yaratmaq və oxuyucudan avtomatik qeydiyyat aparmaq ayrıca inteqrasiya mərhələsidir; bu mənbə buraxılışında həmin əməliyyatın işləməsi vəd edilmir. Yalnız idarə etməyə icazəniz olan kartlar və sistemlərdən istifadə edin.
+13,56 MHz RFID kartlarının qeydiyyatı zamanı müxtəlif fiziki kartların BAS-IP sistemində eyni identifikatorla görünməsi müşahidə edilib. Müstəqil oxuyucu və NFC ilə müqayisə zamanı fərqli identifikatorlar müşahidə olunub. Bu nəticə kartların eyni və ya saxta olduğunu sübut etmir; identifikatorun oxunuş və çevrilmə formatlarının uyğunluğu araşdırılmalıdır.
+
+| Məlumat formatı | Praktiki sınaq nəticəsi |
+| --- | --- |
+| Wiegand 26-bit | Fərqli kartların bəzi identifikatorları eyni görünürdü. |
+| Wiegand 34-bit | Sınaq zamanı təkrarlanma problemi tam aradan qalxmadı. |
+| Wiegand 58-bit | Geniş formatda sınaq kartlarının fərqli identifikatorları ayrıldı; reyestr üçün bu format seçildi. |
+
+Wiegand RFID kart növü deyil, oxuyucu ilə idarəetmə avadanlığı arasında identifikator məlumatının ötürülməsi formatıdır. Uzun identifikatorun daha qısa formata çevrilməsi zamanı məlumatın bir hissəsinin itməsi və eyni nəticənin alınması mümkündür; bu, müşahidə olunan problemin mümkün izahıdır, istehsalçının daxili çevrilmə alqoritmi barədə təsdiqlənmiş iddia deyil. Wiegand 58 seçimi bütün kart və cihazlar üçün universal uyğunluq və ya kriptoqrafik təhlükəsizlik zəmanəti vermir.
+
+### Avtomatlaşdırma prinsipi
+
+1. RFID kart oxuyucusundan identifikator alınır.
+2. İdentifikator tam uzunluğu qorunmaqla saxlanılır; təkrar və uyğunsuz qeydlər yoxlanılır.
+3. Kart uyğun mənzil ID-si və ev kodu ilə əlaqələndirilir; təyin ediləcək giriş icazələri yoxlanılır.
+4. Səlahiyyətli operator əməliyyatı təsdiqləyir.
+5. Təsdiqlənmiş qeyd reyestrə sinxronlaşdırılır və əməliyyatın nəticəsi izlənilir.
+
+Bu yanaşma əl ilə məlumat daxil edilməsini, təkrar identifikator riskini və mənzilə yanlış kart təyin olunması ehtimalını azaltmağa xidmət edir. Bu repozitoriyadakı lokal proqram uyğun Excel reyestrinin oxunması, məlumatların yoxlanması və lokal bazaya sinxronizasiyası üzrə mənbə kodunu ehtiva edir. Canlı portalda kart yaratmaq və fiziki oxuyucudan birbaşa avtomatik qeydiyyat ayrıca inteqrasiya mərhələsidir; hazırkı mənbə buraxılışı bu imkanların bütün avadanlıqlarda işlədiyinə zəmanət vermir.
+
+Texniki istinad: [BAS-IP rəsmi Wiegand məlumatı](https://bas-ip.com/?p=74487). Yalnız idarə etmək səlahiyyətiniz olan giriş sistemlərində və kartlarla işləyin.
+
 
 ## Yükləmə və işə salma
 
