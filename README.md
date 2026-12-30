@@ -41,6 +41,32 @@ Rahat İdarə layihəsinin RFID istiqaməti BAS-IP markalı və uyğun inteqrasi
 
 Wiegand RFID kart növü deyil, oxuyucu ilə idarəetmə avadanlığı arasında identifikator məlumatının ötürülməsi formatıdır. Uzun identifikatorun daha qısa formata çevrilməsi zamanı məlumatın bir hissəsinin itməsi və eyni nəticənin alınması mümkündür; bu, müşahidə olunan problemin mümkün izahıdır, istehsalçının daxili çevrilmə alqoritmi barədə təsdiqlənmiş iddia deyil. Wiegand 58 seçimi bütün kart və cihazlar üçün universal uyğunluq və ya kriptoqrafik təhlükəsizlik zəmanəti vermir.
 
+### Wiegand bitlərinin hesablanması və identifikatorun maksimum uzunluğu
+
+13,56 MHz kartın radio tezliyidir (13 560 000 Hz); identifikatorun bit və ya rəqəm sayını təyin etmir. Məsələn, MIFARE ailəsində 4 bayt (32 bit) və 7 bayt (56 bit) identifikatorlu variantlar mövcuddur. 1 bayt = 8 bit.
+
+Wiegand-ın burada nəzərdən keçirilən iki paritet bitli formatlarında:
+
+- Məlumat bitləri: n = çərçivənin ümumi bit sayı − 2.
+- Nəzəri qiymət sayı: 2ⁿ (sıfır daxil olmaqla).
+- İşarəsiz maksimum onluq qiymət: 2ⁿ − 1.
+- Maksimum onluq rəqəm sayı: floor(log₁₀(2ⁿ − 1)) + 1.
+
+| Wiegand formatı | Paritet bitləri | Məlumat bitləri | Məlumat həcmi | Nəzəri maksimum (DEC) | Maks. onluq rəqəm | Maks. HEX uzunluğu |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 26-bit | 2 | 24 | 3 bayt | 16 777 215 | 8 | 6 |
+| 34-bit | 2 | 32 | 4 bayt | 4 294 967 295 | 10 | 8 |
+| 58-bit | 2 | 56 | 7 bayt | 72 057 594 037 927 935 | 17 | 14 |
+
+Məsələn, Wiegand 58-də iki paritet biti çıxıldıqda 56 məlumat biti qalır: 58 − 2 = 56; 56 ÷ 8 = 7 bayt; 2⁵⁶ − 1 = 72 057 594 037 927 935 (17 onluq rəqəm). 7 baytlıq identifikator 14 HEX simvolu ilə ifadə edilə bilər.
+
+Paritet daxil olmaqla bütün çərçivə nəzəri işarəsiz ədəd kimi götürülərsə, yuxarı hədd 26 bit üçün 67 108 863 (8 rəqəm), 34 bit üçün 17 179 869 183 (11 rəqəm), 58 bit üçün 288 230 376 151 711 743 (18 rəqəm) olar. Bunlar identifikatorun maksimumu deyil: paritet bitləri məlumatın bir hissəsi sayılmır və bütün çərçivə kombinasiyaları etibarlı olmur.
+
+Yuxarıdakı hesablamalar bütün məlumat bitləri birlikdə işarəsiz ədəd kimi qəbul edildikdə doğrudur. Faktiki cihaz çıxışı obyekt kodu (facility code), kart nömrəsi, bayt ardıcıllığı, paritet və istehsalçının konfiqurasiyasından asılı ola bilər. Tam 7 baytlıq məlumatı 24 və ya 32 bitə itkisiz yerləşdirmək ümumi halda mümkün deyil; eyni qısa nəticəyə çevrilən fərqli identifikatorlar yarana bilər. Buna görə reyestrdə tam identifikatoru mətn kimi saxlamaq, əvvəldəki sıfırları qorumaq və uzun rəqəmləri Excel-də ədəd formasına çevirməmək vacibdir.
+
+Əlavə texniki istinadlar: [BAS-IP Wiegand formatları](https://bas-ip.com/articles/wiegand-protocol-in-access-control/), [NXP MIFARE UID emalı](https://www.nxp.com/docs/en/application-note/AN10927.pdf), [NXP 13,56 MHz MIFARE texniki sənədi](https://www.nxp.com/docs/en/data-sheet/MF1S50YYX_V1.pdf).
+
+
 ### Avtomatlaşdırma prinsipi
 
 1. RFID kart oxuyucusundan identifikator alınır.
