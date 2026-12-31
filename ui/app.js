@@ -84,7 +84,7 @@ function matrix(k,result,profile=false){
  return '<tr>'+keyCols.map(j=>{
  let x=row[j],value=esc(/^(Tarix|Ödəniş|Son tarix|Vaxt|Verilib|Dövr|Başlanğıc)$/i.test(h[j])?azDate.display(x):x)||'—'
  if(j===0&&linked(k)&&!profile&&x&&can('units'))value=btn('u',x,x,'link')
- if(j===11&&k==='Hesab girişləri')value+='<div class="credentials">'+(can('pdf')?btn('pdf','PDF',i):'')+(r[0]&&can('reveal')?(snap?.initial?.includes(i)?btn('initial','İlkin kod',JSON.stringify([i,r[0]]),'secret'):'<span>İlkin kod təsdiqlənməyib</span>'):'')+'</div>'
+ if(j===11&&k==='Hesab girişləri')value+='<div class="credentials">'+(can('pdf')?(snap?.pdf?.includes(i)?btn('pdf','PDF',i):'<span>PDF əlavə edilməyib</span>'):'')+(r[0]&&can('reveal')?(snap?.initial?.includes(i)?btn('initial','İlkin kod',JSON.stringify([i,r[0]]),'secret'):'<span>İlkin kod təsdiqlənməyib</span>'):'')+'</div>'
  if(k==='RFID kartları'&&j===20&&snap?.sync?.exceptions?.includes(r[0]))value='Təsdiqli istisna • '+value
  if(j===2&&k==='Mədaxil')value+=' '+btn('allocation','Bölgü',r[1],'link')
  else if(j>1&&String(x??'').length>43&&k!=='Hesab girişləri')value=detailButton(k,h,row,[j])
@@ -168,9 +168,11 @@ function snapshotUI(){
  clearTimeout(timer);timer=setTimeout(fill,100)
  return names.map(x=>btn('kindTab',x==='Mədaxil'?'Əməliyyatlar':x==='Mənzillər'?'Mənzillər · arxiv':x,x,x===kind?'':'soft')).join('')+'<input id="search" placeholder="'+(tab==='infra'?'Ad, IP, model, blok…':tab==='rf'?'Kart UID, mənzil, blok…':linked(kind)?'Mənzil ID, ev kodu və ya ad…':'Axtar…')+'" value="">'+(tab==='r'&&kind!=='Hesabat'?'<div class="dates">'+azDateField('from','Başlanğıc',from,'date',false,true)+azDateField('to','Son tarix',to,'date',false,true)+'</div>':'')+(linked(kind)?btn('missing',onlyMissing?'Hamısını göstər':'Əlaqəsiz'):'')+btn('clearFilters','Sıfırla')+(can('export')||grants.some(k=>k.endsWith('.export'))?btn('xlsx','Excel'):'')+'</nav><p>Portal və Excel • yalnız baxış • '+esc(azDate.timestamp(snap.time))+' • Yerli uçota daxil edilməyib</p>'+(tab==='rf'?mirrorUI():'')+'<div id="results">Yüklənir…</div>'
 }
-async function related(id){
+async function related(id,archiveOnly=false){
  let rows=''
- for(let k of ['Hesab girişləri','Mədaxil','Fakturalar','RFID kartları']){
+ const kinds=['Hesab girişləri','Mədaxil','Fakturalar','RFID kartları']
+ if(archiveOnly)kinds.unshift('Əmlaklar','Mənzillər')
+ for(let k of kinds){
  if(!snap?.counts[k])continue
  let r=await call('query',{kind:k,unit:id,size:20000})
  if(r.total)rows+='<details '+(k==='Hesab girişləri'?'open':'')+'><summary>'+k+' • '+r.total+'</summary>'+matrix(k,r,true)+'</details>'
@@ -313,8 +315,25 @@ document.onclick=async e=>{
  if(a==='p'){let r=data.p.find(x=>x[0]==v);let h=table('x',data.x.filter(x=>x[0]==v))
  if(can('reverse')&&r[5]==='Aktiv')form('reverse','Qəbz #'+Number(v),h+'<input type=hidden name=id value="'+Number(v)+'">'+field('reason'),'Ödənişi ləğv et')
  else{dlg.innerHTML=h;dlg.showModal()}}
- if(a==='u'||a==='d'){if(!data.u.some(x=>x[0]===v))throw 'Yerli profil tapılmadı';let r=data.u.find(x=>x[0]===v),b=data.b.filter(x=>x[1]===v)
- dlg.innerHTML='<h2>Mənzil ID '+esc(v)+' • Evin kodu '+esc(r[1]||'—')+'</h2><nav>'+(can('edit')&&can('accounts')?btn('edit','Düzəliş',v):'')+(can('pay')?btn('pay','Yerli ödəniş',v):'')+(can('invoice')||can('rates.create')?btn('service','Tarif',v):'')+'</nav>'+(await related(v))+profileData(v,r,b);dlg.scrollTop=0;dlg.showModal()}
+ if(a==='u'||a==='d'){
+  const currentView=main.firstElementChild
+  const r=data.u.find(x=>x[0]===v)
+  const connections=await related(v,!r)
+  if(!currentView?.isConnected)return
+  if(!r){
+   if(!connections)throw 'Mənzil profili tapılmadı'
+   dlg.innerHTML='<h2>Mənzil ID '+esc(v)+'</h2><p>Portal və Excel arxivi · yalnız baxış</p>'+connections
+  }else{
+   const bills=data.b.filter(x=>x[1]===v)
+   dlg.innerHTML='<h2>Mənzil ID '+esc(v)+' • Evin kodu '+esc(r[1]||'—')+'</h2><nav>'+
+    (can('edit')&&can('accounts')&&can('units')?btn('edit','Düzəliş',v):'')+
+    (can('pay')?btn('pay','Yerli ödəniş',v):'')+
+    (can('invoice')||can('rates.create')?btn('service','Tarif',v):'')+'</nav>'+
+    connections+profileData(v,r,bills)
+  }
+  dlg.scrollTop=0
+  if(!dlg.open)dlg.showModal()
+ }
  }catch(e){notify(e)}
 }
 let pending=[]
@@ -352,7 +371,14 @@ document.onsubmit=async e=>{
  else if(dlg.open){dlg.querySelector('.error')?.remove();let p=document.createElement('p');p.className='error';p.textContent=err;dlg.append(p)}else notify(err)}finally{button.disabled=false;el.removeAttribute('aria-busy');button.textContent=caption}
 }
 document.onchange=e=>{let {id,value:v}=e.target;if(!id)return;if(id==='af')af=v;if(id==='at')at=v;if(id==='fontScale'){localStorage.fontScale=v.slice(0,-1);document.documentElement.dataset.scale=localStorage.fontScale;return}if(id==='theme'){applyAppearance({'Açıq':'','Tünd':'dark','Matrix':'matrix','Mavi':'blue'}[v]);return}if(id==='kind'){kind=available(tab).find(x=>x===v)||available(tab)[0]||'';onlyMissing=false;search=''}if(id==='block')block=v;if(id==='size')size=+v||1e9;if(id==='filter')filter=v;if(id==='from')from=v;if(id==='to')to=v;if(id==='search')return;page=0;render()}
-document.oninput=e=>{if(e.target.id==='search'){search=e.target.value;page=0;render();let el=document.querySelector('#search');el.focus();el.setSelectionRange(search.length,search.length)}}
+function updateSearch(input){
+ const {value,selectionStart,selectionEnd,selectionDirection}=input
+ search=value;page=0;render()
+ const next=document.querySelector('#search')
+ if(next){next.focus();next.setSelectionRange(selectionStart,selectionEnd,selectionDirection)}
+}
+document.oninput=e=>{if(e.target.id==='search'&&!e.isComposing)updateSearch(e.target)}
+document.addEventListener('compositionend',e=>{if(e.target.id==='search'&&e.target.isConnected)updateSearch(e.target)})
 new MutationObserver(()=>{if(dlg.childElementCount&&!dlg.querySelector('.dismiss'))dlg.insertAdjacentHTML('afterbegin','<button type="button" class="dismiss" aria-label="Bağla" data-a="close">×</button>')}).observe(dlg,{childList:true})
 Object.assign(descriptions,{reveal:'İlkin kod',infrastructure:'İnfrastruktur',...Object.fromEntries(['bills','rates','debt','payments','units','accounts','infrastructure','cards','audit'].flatMap((k,i)=>['view','create','edit','export'].map((x,j)=>[k+'.'+x,['Faktura','Tarif','Borc','Ödəniş','Mənzil','Hesab','İnfrastruktur','RFID','Audit'][i]+' • '+['Baxış','Yarat','Düzəliş','İxrac'][j]])).filter(([k])=>["units","accounts","pdf","reveal","cards","infrastructure","payments","pay","invoice","reverse","report","export","audit","settings","backup","edit","bills.view","debt.view","rates.view","cards.export","payments.export","bills.export","debt.export","units.export","audit.export","accounts.export","infrastructure.export","rates.export","units.create","rates.create","rates.edit","bills.create"].includes(k)))})
 applyAppearance(localStorage.theme||'');login().catch(notify)

@@ -62,6 +62,25 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  return Ok(m)
  }
  let kind=f("kind");ensure!(allowed(kind,can),"İcazə yoxdur");
+ let period = if matches!(kind, "Mədaxil" | "Fakturalar")
+     && (!f("from").is_empty() || !f("to").is_empty())
+ {
+     let bound = |key| -> Result<Option<NaiveDate>> {
+         let value = f(key);
+         if value.is_empty() {
+             return Ok(None);
+         }
+         Ok(Some(NaiveDate::parse_from_str(day(value)?, "%Y-%m-%d")?))
+     };
+     let (from, to) = (bound("from")?, bound("to")?);
+     ensure!(
+         !matches!((from, to), (Some(from), Some(to)) if from > to),
+         "Tarix aralığını yoxlayın"
+     );
+     Some((from, to))
+ } else {
+     None
+ };
  let rows=v["tables"][kind].as_array().ok_or(anyhow::anyhow!("Bölmə yoxdur"))?;
  let search=f("query").to_lowercase();
  let mut result=vec![];let mut count=0;let mut sums=Map::<String,i64>::new();
@@ -74,9 +93,16 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  if (!f("unit").is_empty()&&id!=f("unit")) || (a["missing"]==true&&!id.is_empty()) || (!f("tx").is_empty()&&str_at(x,1)!=f("tx")) || (!f("block").is_empty()&&block!=f("block")){continue}
  if !search.is_empty() && !code.to_lowercase().contains(&search) && !x.as_array().unwrap().iter().any(|s|s.as_str().unwrap_or_default().to_lowercase().contains(&search)){continue}
  if matches!(kind,"Mədaxil"|"Fakturalar"){
- if !f("from").is_empty()||!f("to").is_empty(){
- let Ok(date)=NaiveDate::parse_from_str(str_at(x,15).get(..10).unwrap_or(""),"%d.%m.%Y")else{continue};
- let day=date.to_string();if day.as_str()<f("from")||(!f("to").is_empty()&&day.as_str()>f("to")){continue}
+ if let Some((from, to)) = period {
+     let date = str_at(x, 15).trim().get(..10).unwrap_or("");
+     let Ok(date) = NaiveDate::parse_from_str(date, "%d.%m.%Y")
+         .or_else(|_| NaiveDate::parse_from_str(date, "%Y-%m-%d"))
+     else {
+         continue;
+     };
+     if from.is_some_and(|start| date < start) || to.is_some_and(|end| date > end) {
+         continue;
+     }
  }
  if kind=="Mədaxil"{
  let amount=snapshot::cents(str_at(x,3))?;
@@ -105,4 +131,44 @@ pub fn export(d:&Db,v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool,dir:&Path)->Re
  excel(&p,&report)?;ensure!(read(&p)?.as_array().unwrap().len()==out.len());
  d.execute("insert into audit(actor,action,detail) values(?,'export',?)",params![a["actor"].as_str(),kind])?;
  Ok(json!(p))
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::*;
+
+    #[test]
+    fn archive_period_uses_same_rows_for_view_and_excel() -> Result<()> {
+        let root = std::env::temp_dir().join(format!(
+            "gencler-archive-period-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        std::fs::create_dir(&root)?;
+        let db = Db::open_in_memory()?;
+        db.execute_batch(include_str!("schema.sql"))?;
+        let payment = |id: &str, registered: &str, paid: &str| {
+            json!(["SYNTH",id,id,"25.50","Alış","Tamamlandı","","","","Bank",
+                   "","","","",registered,paid,"",""])
+        };
+        let snapshot = json!({"tables":{"Mədaxil":[
+            payment("lower", "31.01.2026", "2026-02-01 09:10"),
+            payment("upper", "01.03.2026", "28.02.2026 15:10"),
+            payment("outside", "15.02.2026", "01.03.2026"),
+            payment("unknown", "15.02.2026", "")
+        ]}});
+        let request = json!({
+            "kind":"Mədaxil","from":"2026-02-01","to":"2026-02-28",
+            "headers":vec!["Test";18],"actor":"qa"
+        });
+        let visible = query(&snapshot, &request, &|_| true, true)?;
+        assert_eq!(visible["total"], 2);
+        assert_eq!(visible["sums"]["Metod • Bank"], 5100);
+        let path = export(&db, &snapshot, &request, &|_| true, true, &root)?;
+        let exported = read(Path::new(path.as_str().unwrap()))?;
+        assert_eq!(exported.as_array().unwrap().len(), 3);
+        assert_eq!(exported[1][1], "lower");
+        assert_eq!(exported[2][1], "upper");
+        Ok(())
+    }
 }
