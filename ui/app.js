@@ -167,8 +167,10 @@ async function fill(){
 function openRfidCapture(){
  const panel=document.createElement('dialog')
  panel.className='inspector'
- panel.innerHTML='<button type="button" class="dismiss" aria-label="Bağla">×</button><h2>Yerli RFID jurnalı</h2><p>Sınaq üçün TSV faylı seçin. Hər sətirdə əvvəl jurnal vaxtı, sonra tab işarəsi və cihazın jurnal mətni olmalıdır. Yeni oxunuş burada görünəcək.</p><p role="status">Gözləyir</p><div class="actions"><button type="button">Faylı seç və başlat</button><button type="button" disabled>Dayandır</button></div>'
- const [close,start,stop]=panel.querySelectorAll('button')
+ panel.innerHTML='<button type="button" class="dismiss" aria-label="Bağla">×</button><h2>Yerli RFID jurnalı</h2><p>TSV faylında hər sətirdə jurnal vaxtı, tab işarəsi və cihazın jurnal mətni olmalıdır.</p><label class="permit"><input type="checkbox"> Yeni UID-ləri yerli qəbul reyestrinə yaz</label><p>Qəbul reyestrindəki kartlara mənzil və giriş icazəsi təyin edilmir.</p><p role="status">Gözləyir</p><div class="actions"><button type="button">Faylı seç və başlat</button><button type="button" disabled>Dayandır</button><button type="button">Qəbul reyestri · Excel</button></div><p class="capture-export"></p>'
+ const [close,start,stop,exportButton]=panel.querySelectorAll('button')
+ const automatic=panel.querySelector('input')
+ const exportStatus=panel.querySelector('.capture-export')
  const status=panel.querySelector('[role=status]')
  let active=false,timer
  function reset(){
@@ -176,6 +178,7 @@ function openRfidCapture(){
   clearTimeout(timer)
   start.disabled=false
   stop.disabled=true
+  automatic.disabled=false
  }
  async function poll(){
   if(!active||!panel.open)return
@@ -183,7 +186,8 @@ function openRfidCapture(){
    const result=await call('rfidCapturePoll')
    if(!active||!panel.open)return
    if(!result.running){reset();status.textContent='Dayandırılıb';return}
-   status.textContent=result.last?'Son oxunuş · '+result.last:'Yeni kart oxunuşu gözlənilir'
+   status.textContent=result.last?'Son oxunuş · '+result.last+
+    (result.autoRecord?(result.recorded?' · Reyestrə yazıldı':' · Artıq qeydə alınıb'):''):'Yeni kart oxunuşu gözlənilir'
    timer=setTimeout(poll,1000)
   }catch(err){reset();status.textContent=String(err)}
  }
@@ -191,8 +195,9 @@ function openRfidCapture(){
  panel.onclose=()=>{reset();panel.remove();void call('rfidCaptureStop').catch(()=>{})}
  start.onclick=async()=>{
   start.disabled=true
+  automatic.disabled=true
   try{
-   await call('rfidCaptureStart')
+   await call('rfidCaptureStart',{autoRecord:automatic.checked})
    if(!panel.open)return
    active=true;stop.disabled=false
    await poll()
@@ -202,6 +207,12 @@ function openRfidCapture(){
   reset()
   try{await call('rfidCaptureStop');status.textContent='Dayandırılıb'}
   catch(err){status.textContent=String(err)}
+ }
+ exportButton.onclick=async()=>{
+  exportButton.disabled=true
+  try{exportStatus.textContent='Fayl saxlandı · '+await call('rfidCaptureExport')}
+  catch(err){exportStatus.textContent=String(err)}
+  finally{exportButton.disabled=false}
  }
  document.body.append(panel)
  panel.showModal()

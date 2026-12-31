@@ -129,7 +129,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  let can=|k:&str|admin || grants.iter().any(|a|a==k);
  let allowed=match op{
- "rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"=>admin,
+ "rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
  "query"|"snapshot"|"archiveExport"=>true,"refresh"=>can("cards"),"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
@@ -146,10 +146,14 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
             .pick_file()
             .ok_or_else(|| anyhow::anyhow!("Fayl seçilmədi"))?;
         ensure!(s.expires_at > session::now(), "SESSION_EXPIRED");
-        return s.capture.start(path);
+        s.capture.start(path)?;
+        if a["autoRecord"] == true {
+            s.capture.enable_recording();
+        }
+        return Ok(s.capture.status());
     }
     "rfidCapturePoll" => {
-        let result = s.capture.poll();
+        let result = s.capture.poll_and_record(&mut d, &s.name);
         if result.is_err() {
             s.capture = Default::default();
         }
@@ -160,6 +164,19 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
         return Ok(s.capture.status());
     }
     "rfidCaptureStatus" => return Ok(s.capture.status()),
+    "rfidCaptureExport" => {
+        let mut statement = d.prepare("SELECT uid, first_seen, actor FROM rfid_intake ORDER BY first_seen, uid")?;
+        let mut report = vec![json!(["UID", "İlk oxunuş (UTC)", "Əməkdaş"])];
+        for row in statement.query_map([], |row| {
+            Ok([row.get::<_, String>(0)?, row.get(1)?, row.get(2)?])
+        })? {
+            report.push(json!(row?));
+        }
+        let filename = format!("RFID-jurnal-{}.xlsx", chrono::Utc::now().format("%Y%m%d-%H%M%S-%f"));
+        let destination = dir.join(filename);
+        excel(&destination, &json!(report))?;
+        return Ok(json!(destination));
+    }
     _ => {}
  }
  if op=="auditPage"{

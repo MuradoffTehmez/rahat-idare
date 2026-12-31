@@ -17,6 +17,8 @@ pub struct Capture {
     previous: BTreeSet<(String, String)>,
     recent: VecDeque<String>,
     last: Option<String>,
+    auto_record: bool,
+    recorded: bool,
 }
 
 fn journal(path: &Path) -> Result<BTreeSet<(String, String)>> {
@@ -28,7 +30,10 @@ fn journal(path: &Path) -> Result<BTreeSet<(String, String)>> {
 
     let mut rows = BTreeSet::new();
     // A producer may still be writing the final line.
-    for line in text.split_inclusive('\n').filter(|line| line.ends_with('\n')) {
+    for line in text
+        .split_inclusive('\n')
+        .filter(|line| line.ends_with('\n'))
+    {
         let Some((stamp, detail)) = line.trim_end().split_once('\t') else {
             continue;
         };
@@ -40,8 +45,10 @@ fn journal(path: &Path) -> Result<BTreeSet<(String, String)>> {
             continue;
         };
         ensure!(
-            !stamp.is_empty() && stamp.len() <= 64 &&
-                (1..=20).contains(&uid.len()) && uid.bytes().all(|b| b.is_ascii_digit()),
+            !stamp.is_empty()
+                && stamp.len() <= 64
+                && (1..=20).contains(&uid.len())
+                && uid.bytes().all(|b| b.is_ascii_digit()),
             "Jurnalda tarix və ya kart kodu düzgün deyil"
         );
         rows.insert((stamp.to_owned(), uid.to_owned()));
@@ -73,7 +80,38 @@ impl Capture {
     }
 
     pub fn status(&self) -> Value {
-        json!({"running":self.path.is_some(),"last":self.last})
+        json!({"running":self.path.is_some(),"last":self.last,
+               "autoRecord":self.auto_record,"recorded":self.recorded})
+    }
+
+    pub fn enable_recording(&mut self) {
+        self.auto_record = true;
+    }
+
+    pub fn poll_and_record(&mut self, db: &mut crate::Db, actor: &str) -> Result<Value> {
+        let previous = self.last.clone();
+        self.poll()?;
+        if self.last != previous {
+            self.recorded = false;
+            if let Some(uid) = self.last.as_deref().filter(|_| self.auto_record) {
+                let tx = db.transaction()?;
+                let inserted = tx.execute(
+                    "INSERT INTO rfid_intake(uid, actor)
+                     SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM cards WHERE uid = ?1)
+                     ON CONFLICT(uid) DO NOTHING",
+                    rusqlite::params![uid, actor],
+                )?;
+                if inserted == 1 {
+                    tx.execute(
+                        "INSERT INTO audit(actor, action, detail) VALUES (?, 'rfid_intake', '')",
+                        [actor],
+                    )?;
+                }
+                tx.commit()?;
+                self.recorded = inserted == 1;
+            }
+        }
+        Ok(self.status())
     }
 
     pub fn poll(&mut self) -> Result<Value> {
@@ -87,7 +125,10 @@ impl Capture {
         );
         let mut fresh = current.difference(&self.previous);
         if let Some((_, uid)) = fresh.next() {
-            ensure!(fresh.next().is_none(), "Birdən çox yeni oxunuş var. Yenidən başladın");
+            ensure!(
+                fresh.next().is_none(),
+                "Birdən çox yeni oxunuş var. Yenidən başladın"
+            );
             if !self.recent.contains(uid) {
                 self.last = Some(uid.clone());
                 self.recent.push_back(uid.clone());
@@ -143,21 +184,58 @@ mod tests {
         ));
         let mut admin = Session::default();
         let pw = "Synthetic test password only";
-        run(&root, &mut admin, json!({"op":"init","name":"owner","pw":pw}))?;
-        run(&root, &mut admin, json!({"op":"login","name":"owner","pw":pw}))?;
-        assert_eq!(run(&root, &mut admin, json!({"op":"rfidCaptureStatus"}))?["running"], false);
+        run(
+            &root,
+            &mut admin,
+            json!({"op":"init","name":"owner","pw":pw}),
+        )?;
+        run(
+            &root,
+            &mut admin,
+            json!({"op":"login","name":"owner","pw":pw}),
+        )?;
+        assert_eq!(
+            run(&root, &mut admin, json!({"op":"rfidCaptureStatus"}))?["running"],
+            false
+        );
         let journal = root.join("capture.tsv");
         std::fs::write(&journal, "")?;
         admin.capture.start(journal.clone())?;
-        std::fs::write(&journal, "1\tUnknown identifier 9007199254740993 (access card) used\n")?;
-        assert_eq!(run(&root, &mut admin, json!({"op":"rfidCapturePoll"}))?["last"], "9007199254740993");
-        assert_eq!(run(&root, &mut admin, json!({"op":"rfidCaptureStop"}))?["running"], false);
+        std::fs::write(
+            &journal,
+            "1\tUnknown identifier 9007199254740993 (access card) used\n",
+        )?;
+        assert_eq!(
+            run(&root, &mut admin, json!({"op":"rfidCapturePoll"}))?["last"],
+            "9007199254740993"
+        );
+        assert_eq!(
+            run(&root, &mut admin, json!({"op":"rfidCaptureStop"}))?["running"],
+            false
+        );
         for role in ["operator", "reviewer"] {
-            run(&root, &mut admin, json!({"op":"user","name":role,"role":role,"pw":pw}))?;
-            run(&root, &mut admin, json!({"op":"rights","name":role,"rights":["cards"]}))?;
+            run(
+                &root,
+                &mut admin,
+                json!({"op":"user","name":role,"role":role,"pw":pw}),
+            )?;
+            run(
+                &root,
+                &mut admin,
+                json!({"op":"rights","name":role,"rights":["cards"]}),
+            )?;
             let mut employee = Session::default();
-            run(&root, &mut employee, json!({"op":"login","name":role,"pw":pw}))?;
-            for op in ["rfidCaptureStart", "rfidCapturePoll", "rfidCaptureStop", "rfidCaptureStatus"] {
+            run(
+                &root,
+                &mut employee,
+                json!({"op":"login","name":role,"pw":pw}),
+            )?;
+            for op in [
+                "rfidCaptureStart",
+                "rfidCapturePoll",
+                "rfidCaptureStop",
+                "rfidCaptureStatus",
+            ] {
                 assert!(run(&root, &mut employee, json!({"op":op})).is_err());
             }
         }
@@ -165,6 +243,54 @@ mod tests {
         admin.expires_at = crate::session::now() - 1;
         assert!(run(&root, &mut admin, json!({"op":"rfidCapturePoll"})).is_err());
         assert_eq!(admin.capture.status()["running"], false);
+        Ok(())
+    }
+
+    #[test]
+    fn auto_capture_registers_once_and_exports_uid_as_text() -> Result<()> {
+        let root = std::env::temp_dir().join(format!(
+            "gencler-intake-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        let mut admin = Session::default();
+        let pw = "Synthetic intake password";
+        run(
+            &root,
+            &mut admin,
+            json!({"op":"init","name":"intake-admin","pw":pw}),
+        )?;
+        run(
+            &root,
+            &mut admin,
+            json!({"op":"login","name":"intake-admin","pw":pw}),
+        )?;
+        let path = root.join("fixture.tsv");
+        let baseline = "1\tUnknown identifier 7 (access card) used\n";
+        let uid = "09007199254740993";
+        for stamp in [2, 3] {
+            std::fs::write(&path, baseline)?;
+            admin.capture.start(path.clone())?;
+            admin.capture.enable_recording();
+            std::fs::write(
+                &path,
+                format!("{baseline}{stamp}\tUnknown identifier {uid} (access card) used\n"),
+            )?;
+            let result = run(&root, &mut admin, json!({"op":"rfidCapturePoll"}))?;
+            assert_eq!(result["last"], uid);
+            assert_eq!(result["recorded"], stamp == 2);
+            run(&root, &mut admin, json!({"op":"rfidCaptureStop"}))?;
+        }
+        let xlsx = run(&root, &mut admin, json!({"op":"rfidCaptureExport"}))?;
+        let rows = crate::read(Path::new(xlsx.as_str().unwrap()))?;
+        assert_eq!(rows[1][0], uid);
+        assert_eq!(rows.as_array().unwrap().len(), 2);
+        let db = crate::Db::open(root.join("Registry/main.sqlite"))?;
+        assert_eq!(crate::one(&db, "SELECT count(*) FROM rfid_intake")?, 1);
+        assert_eq!(
+            crate::one(&db, "SELECT count(*) FROM audit WHERE action='rfid_intake'")?,
+            1
+        );
         Ok(())
     }
 }
