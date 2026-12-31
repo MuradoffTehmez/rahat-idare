@@ -19,4 +19,9 @@ try{
  $out.Write([BitConverter]::GetBytes([long]$app.Length),0,8)
  $out.Write([BitConverter]::GetBytes([long]$web.Length),0,8)
 }finally{$out.Dispose()}
-Get-FileHash Final\Setup.exe | Format-List
+# Keep the user's primary installer synchronized with the validated package.
+$hash=(Get-FileHash -LiteralPath 'Final\Setup.exe').Hash
+Copy-Item -LiteralPath 'Final\Setup.exe' -Destination 'Setup.exe' -Force
+if((Get-FileHash -LiteralPath 'Setup.exe').Hash -ne $hash){throw 'Setup hash mismatch'}
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'SHA256.txt'),"$hash  Setup.exe"+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+Get-FileHash -LiteralPath 'Setup.exe' | Format-List

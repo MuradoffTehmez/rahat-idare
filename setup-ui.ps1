@@ -1,12 +1,15 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Cahan -Name WizardIdentity -MemberDefinition '[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string id);'
+[void][Cahan.WizardIdentity]::SetCurrentProcessExplicitAppUserModelID('Cahan.GenclerSeheri.Setup')
 [System.Windows.Forms.Application]::EnableVisualStyles()
 function Add-Text($parent,$caption,$x,$y,$w,$h,$size,$color,$bold) { $l=[System.Windows.Forms.Label]::new(); $l.Text=$caption; $l.SetBounds($x,$y,$w,$h); $style=if($bold){[System.Drawing.FontStyle]::Bold}else{[System.Drawing.FontStyle]::Regular}; $l.Font=[System.Drawing.Font]::new('Segoe UI',[single]$size,$style); $l.ForeColor=[System.Drawing.ColorTranslator]::FromHtml($color); $l.BackColor=[System.Drawing.Color]::Transparent; $parent.Controls.Add($l); return $l }
 $form=[System.Windows.Forms.Form]::new(); $form.Text='Gənclər şəhəri · Quraşdırma'; $form.ClientSize=[System.Drawing.Size]::new(720,430); $form.StartPosition='CenterScreen'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false; $form.MinimizeBox=$false; $form.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#EEF2F7')
 $left=[System.Windows.Forms.Panel]::new(); $left.SetBounds(24,24,226,382); $left.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#DCE8F7'); $form.Controls.Add($left)
 $right=[System.Windows.Forms.Panel]::new(); $right.SetBounds(250,24,446,382); $right.BackColor=[System.Drawing.Color]::White; $form.Controls.Add($right)
-$icon=[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_SETUP); if($null -ne $icon){$form.Icon=$icon}; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,22,170,100); $logo.SizeMode='Zoom'; try { if($env:GS_LOGO -and (Test-Path -LiteralPath $env:GS_LOGO)){ $logo.Image=[System.Drawing.Image]::FromFile($env:GS_LOGO) } elseif($icon){ $logo.Image=$icon.ToBitmap() } } catch { if($icon){$logo.Image=$icon.ToBitmap()} }; $left.Controls.Add($logo)
-[void](Add-Text $left 'Gənclər şəhəri' 28 135 185 66 18 '#20354A' $true)
+$icon=if($env:GS_ICON -and (Test-Path -LiteralPath $env:GS_ICON)){[System.Drawing.Icon]::new($env:GS_ICON)}else{[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_SETUP)}; $form.ShowIcon=$true; if($null -ne $icon){$form.Icon=$icon}; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,22,170,100); $logo.SizeMode='Zoom'; try { if($env:GS_LOGO -and (Test-Path -LiteralPath $env:GS_LOGO)){ $logo.Image=[System.Drawing.Image]::FromFile($env:GS_LOGO) } elseif($icon){ $logo.Image=$icon.ToBitmap() } } catch { if($icon){$logo.Image=$icon.ToBitmap()} }; $left.Controls.Add($logo)
+$complex=Add-Text $left 'Gənclər şəhəri' 18 132 190 34 17 '#20354A' $true; $complex.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$project=Add-Text $left 'Rahat İdarə' 18 174 190 28 13 '#52677D' $true; $project.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
 [void](Add-Text $left 'Yaşayış kompleksinin idarəetmə sistemi' 28 208 170 62 10 '#52677D' $false)
 [void](Add-Text $left 'İKT Departamenti' 28 331 170 24 9 '#52677D' $false)
 $heading=Add-Text $right 'Quraşdırmaya xoş gəlmisiniz' 34 34 375 42 17 '#20354A' $true
