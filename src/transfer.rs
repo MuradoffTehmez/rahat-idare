@@ -53,7 +53,7 @@ pub fn restore(d:&Db,v:&V)->Result<()>{
 }
 pub fn identity(r:&V)->String{
  use sha2::{Digest,Sha256};
- format!("{:x}",Sha256::digest(json!([r[0],r[10],r[2],r[8],r[9]]).to_string().as_bytes()))
+ crate::hex_lower(&Sha256::digest(json!([r[0],r[10],r[2],r[8],r[9]]).to_string().as_bytes()))
 }
 pub fn enroll_codes(db:&mut Db,p:&Path)->Result<usize>{
  let v=snapshot::get(db)?;

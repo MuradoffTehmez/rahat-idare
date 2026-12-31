@@ -56,7 +56,7 @@ fn excel_precision()->Result<()>{
  }
  std::fs::remove_file(p)?;Ok(())
 }
-pub fn fingerprint(p:&Path)->Result<String>{Ok(format!("{:x}",Sha256::digest(std::fs::read(p)?)))}
+pub fn fingerprint(p:&Path)->Result<String>{Ok(crate::hex_lower(&Sha256::digest(std::fs::read(p)?)))}
 fn stats(rows:&[Row],i:usize)->Result<i64>{rows.iter().try_fold(0,|a,r|Ok(a+cents(&r[i])?))}
 fn unique(rows:&[Row])->Result<()>{
  let mut seen=Set::new();for r in rows{ensure!(!r[0].is_empty() && seen.insert(&r[0]),"Təkrar və ya boş ID")}Ok(())
@@ -201,7 +201,7 @@ fn pdf_index(book:&Path,accounts:&[Row])->Result<Vec<Row>>{
  ensure!(Path::new(&rel).file_name().and_then(|x|x.to_str())==Some(r[12].as_str()),"PDF sətri {}",i+3);
  if let Ok(path)=pdf_path(book.parent().unwrap(),&rel){
  let bytes=std::fs::read(path)?;
- if bytes.starts_with(b"%PDF-"){hash=format!("{:x}",Sha256::digest(bytes));}
+ if bytes.starts_with(b"%PDF-"){hash=crate::hex_lower(&Sha256::digest(bytes));}
  }
  result.push(vec![rel,hash]);
  }

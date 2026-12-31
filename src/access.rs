@@ -28,7 +28,7 @@ pub fn admin(db:&mut Db,a:&V,actor:&str)->Result<V>{
  },
  "password"=>{
  let pw=a["pw"].as_str().unwrap_or("");ensure!(pw.chars().count()>=10,"Ən azı 10 simvol");
- let hash=Argon2::default().hash_password(pw.as_bytes(),&SaltString::generate(&mut rand_core::OsRng)).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
+ let hash=Argon2::default().hash_password(pw.as_bytes()).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
  tx.execute("update users set hash=? where name=?",params![hash,name])?;
  tx.execute("insert into staff_info(name,revision) values(?,1) on conflict(name) do update set revision=revision+1",[name])?;
  },_=>bail!("İcazə yoxdur")}
