@@ -60,7 +60,7 @@ def scan(base, head):
                     line_no = int(match.group(1))
                 elif line.startswith("+") and not line.startswith("+++"):
                     for name, pattern in PATTERNS.items():
-                        if path == GUARD and name == "private-acceptance" and line[1:].lstrip().startswith('"private-acceptance":'):
+                        if name == "private-acceptance" and ((path == GUARD and line[1:].lstrip().startswith('"private-acceptance":')) or (path == "scripts/check-public-diff.sh" and line[1:].startswith("private_acceptance="))):
                             continue
                         if re.search(pattern, line[1:]):
                             issues.add((path, line_no, name))
