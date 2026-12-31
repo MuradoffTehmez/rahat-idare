@@ -1,12 +1,8 @@
 #!/bin/sh
-# Local source-only guard. Install using git config core.hooksPath .githooks after the PR is merged.
+# Install locally: git config core.hooksPath .githooks
 set -eu
 remote="$1"
 root=$(git rev-parse --show-toplevel)
-if command -v python3 >/dev/null 2>&1; then py=python3
-elif command -v python >/dev/null 2>&1; then py=python
-elif command -v py >/dev/null 2>&1; then py="py -3"
-else echo "BLOCK: Python is required for the public source guard." >&2; exit 1; fi
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ -n "$remote_ref" ] || continue
   if [ "$remote_ref" = refs/heads/main ]; then
@@ -19,5 +15,5 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   else
     base="$remote_sha"
   fi
-  $py "$root/scripts/check_public_diff.py" "$base" "$local_sha" || exit 1
+  bash "$root/scripts/check-public-diff.sh" "$base" "$local_sha" || exit 1
 done
