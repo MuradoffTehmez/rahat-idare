@@ -8,7 +8,8 @@ $form=[System.Windows.Forms.Form]::new(); $form.Text='Gənclər şəhəri · Qur
 $left=[System.Windows.Forms.Panel]::new(); $left.SetBounds(24,24,226,382); $left.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#DCE8F7'); $form.Controls.Add($left)
 $right=[System.Windows.Forms.Panel]::new(); $right.SetBounds(250,24,446,382); $right.BackColor=[System.Drawing.Color]::White; $form.Controls.Add($right)
 $icon=if($env:GS_ICON -and (Test-Path -LiteralPath $env:GS_ICON)){[System.Drawing.Icon]::new($env:GS_ICON)}else{[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_SETUP)}; $form.ShowIcon=$true; if($null -ne $icon){$form.Icon=$icon}; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,22,170,100); $logo.SizeMode='Zoom'; try { if($env:GS_LOGO -and (Test-Path -LiteralPath $env:GS_LOGO)){ $logo.Image=[System.Drawing.Image]::FromFile($env:GS_LOGO) } elseif($icon){ $logo.Image=$icon.ToBitmap() } } catch { if($icon){$logo.Image=$icon.ToBitmap()} }; $left.Controls.Add($logo)
-[void](Add-Text $left 'Gənclər şəhəri' 28 135 185 66 18 '#20354A' $true)
+$complex=Add-Text $left 'Gənclər şəhəri' 18 132 190 34 17 '#20354A' $true; $complex.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$project=Add-Text $left 'Rahat İdarə' 18 174 190 28 13 '#52677D' $true; $project.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
 [void](Add-Text $left 'Yaşayış kompleksinin idarəetmə sistemi' 28 208 170 62 10 '#52677D' $false)
 [void](Add-Text $left 'İKT Departamenti' 28 331 170 24 9 '#52677D' $false)
 $heading=Add-Text $right 'Quraşdırmaya xoş gəlmisiniz' 34 34 375 42 17 '#20354A' $true

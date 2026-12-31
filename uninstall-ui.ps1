@@ -26,7 +26,8 @@ $form=[System.Windows.Forms.Form]::new(); $form.Text='Gənclər şəhəri - Sili
 $left=[System.Windows.Forms.Panel]::new(); $left.SetBounds(24,24,226,382); $left.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#DCEBF7'); $form.Controls.Add($left)
 $right=[System.Windows.Forms.Panel]::new(); $right.SetBounds(250,24,446,382); $right.BackColor=[System.Drawing.Color]::White; $form.Controls.Add($right)
 try { $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_UNINSTALL_EXE); if($null -ne $icon){$form.Icon=$icon; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,22,170,100); $logo.SizeMode='Zoom'; $logo.Image=if($env:GS_UNINSTALL_LOGO -and (Test-Path -LiteralPath $env:GS_UNINSTALL_LOGO)){[System.Drawing.Image]::FromFile($env:GS_UNINSTALL_LOGO)}else{$icon.ToBitmap()}; $left.Controls.Add($logo)} } catch {}
-[void](Add-Text $left 'Gənclər şəhəri' 18 135 190 66 17 '#20354A' $true)
+$complex=Add-Text $left 'Gənclər şəhəri' 18 132 190 34 17 '#20354A' $true; $complex.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$project=Add-Text $left 'Rahat İdarə' 18 174 190 28 13 '#52677D' $true; $project.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
 [void](Add-Text $left 'Yaşayış kompleksinin idarəetmə sistemi' 28 208 170 62 10 '#52677D' $false)
 [void](Add-Text $left 'İKT Departamenti' 28 331 170 24 9 '#52677D' $false)
 $heading=Add-Text $right 'Proqramı silmək' 34 34 375 42 17 '#20354A' $true
