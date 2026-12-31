@@ -11,7 +11,7 @@ rusqlite={version="0.37",features=["bundled","backup"]}
 argon2="0.5"
 rand_core={version="0.6",features=["getrandom"]}
 calamine="0.31"
-rust_xlsxwriter="0.90"
+rust_xlsxwriter="0.107"
 chrono="0.4"
 rfd="0.15"
 anyhow="1"
