@@ -181,7 +181,16 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  if s.cache.is_none(){let mut raw=snapshot::get(&d)?;if raw["localOnly"]==true{raw=V::Null;}sync::overlay(&d,&mut raw)?;s.cache=Some(archive::prepare(raw)?);}
  let v=s.cache.as_ref().unwrap();
  if op=="archiveExport"{let mut input=a.clone();input["actor"]=json!(&s.name);return archive::export(&d,v,&input,&can,admin,&dir)}
- let mut result=archive::query(v,&a,&can,admin)?;if op=="snapshot"&&can("accounts")&&can("reveal")&&!result.is_null(){result["initial"]=json!(d.prepare("select idx from initial_codes")?.query_map([],|r|r.get::<_,usize>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);}return Ok(result)
+ let mut result=archive::query(v,&a,&can,admin)?;
+ if op=="snapshot"&&can("accounts")&&!result.is_null(){
+  if can("reveal"){
+   result["initial"]=json!(d.prepare("select idx from initial_codes")?.query_map([],|r|r.get::<_,usize>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+  }
+  if can("pdf"){
+   result["pdf"]=json!(d.prepare("select idx from documents order by idx")?.query_map([],|r|r.get::<_,usize>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+  }
+ }
+ return Ok(result)
  }
  if op=="list"{return Ok(json!({
  "u":if can("units"){rows(&d,if can("accounts"){"select * from units order by block,floor+0,num+0"}else{"select id,code,complex,building,block,floor,num,kind,area,state,'','','','' from units order by block,floor+0,num+0"})?}else{json!([])},
