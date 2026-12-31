@@ -1,6 +1,6 @@
 /* Administrator-only V5 registration dashboard. All source data is rendered as plain text. */
 const rfidRegistration=(()=>{
- let root=null,api=null,model=null,mode='main',selection='',query='',busy=false,pollTimer=null
+ let root=null,api=null,model=null,mode='main',selection='',query='',busy=false,pollTimer=null,operationError='',statusError=''
  const element=(tag,text='',cls='')=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
  const button=(text,action,cls='soft')=>{const b=element('button',text,cls);b.type='button';b.onclick=action;return b}
  const isMainComplete=a=>a.slots.includes(1)&&a.slots.includes(2)
@@ -20,13 +20,15 @@ const rfidRegistration=(()=>{
   return a?{...a,slot:a.slots.includes(1)?2:1}:null
  }
  const addMetric=(grid,label,value,note='')=>{const card=element('article','','rfid-metric');card.append(element('small',label),element('strong',String(value)),element('span',note,'muted'));grid.append(card)}
- function reportError(err){if(root?.isConnected){const el=root.querySelector('[data-rfid-error]');if(el)el.textContent=String(err)}}
+ function errorText(){return [operationError,statusError].filter(Boolean).join(' · ')}
+ function errorElement(){const el=element('p',errorText(),'error');el.dataset.rfidError='';el.setAttribute('role','alert');return el}
+ function reportError(err,status=false){if(status)statusError=String(err);else operationError=String(err);if(root?.isConnected){const el=root.querySelector('[data-rfid-error]');if(el)el.textContent=errorText()}}
  async function reload(){
   if(!root?.isConnected||busy)return
   const current=root
-  try{const data=await api.call('rfidRegistrationStatus');if(current!==root||!current.isConnected)return;model=data;paint()}catch(err){reportError(err)}
+  try{const data=await api.call('rfidRegistrationStatus');if(current!==root||!current.isConnected)return;model=data;statusError='';paint()}catch(err){if(current===root&&current.isConnected)reportError(err,true)}
  }
- async function execute(fn){if(busy)return;busy=true;try{await fn()}catch(err){reportError(err)}finally{busy=false;await reload()}}
+ async function execute(fn){if(busy)return;busy=true;try{await fn();operationError=''}catch(err){reportError(err)}finally{busy=false;await reload()}}
  function stopPolling(){clearTimeout(pollTimer);pollTimer=null}
  async function poll(){
   if(!root?.isConnected){stopPolling();try{await api?.call('rfidCaptureStop')}catch(_){};return}
@@ -100,7 +102,7 @@ const rfidRegistration=(()=>{
   const stop=button('Dayandır',()=>execute(async()=>{stopPolling();await api.call('rfidCaptureStop')}))
   start.disabled=!!model.capture?.running;stop.disabled=!model.capture?.running
   controls.append(start,stop,button('Qəbul reyestri Excel',()=>execute(async()=>{const path=await api.call('rfidCaptureExport');api.notify('Fayl saxlandı: '+path)})))
-  const error=element('p','','error');error.dataset.rfidError=''
+  const error=errorElement()
   systems.append(live,controls,error);body.append(task,systems);root.append(body)
   root.append(element('h3','Son təsdiqlənmiş əməliyyatlar'))
   if(!model.log?.length)root.append(element('p','Təsdiqlənmiş jurnal qeydi yoxdur.','muted'))
@@ -111,7 +113,7 @@ const rfidRegistration=(()=>{
    table.append(head,tbody);wrap.append(table);root.append(wrap)
   }
  }
- function mount(el,bridge){if(!el)return;root=el;api=bridge;root.append(element('p','Reyestr yüklənir…','muted'));reload()}
+ function mount(el,bridge){if(!el)return;root=el;api=bridge;root.append(element('p','Reyestr yüklənir…','muted'),errorElement());reload()}
  return {mount,reload,totals,target}
 })()
 if(typeof module!=='undefined')module.exports=rfidRegistration
