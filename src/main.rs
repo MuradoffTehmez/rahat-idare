@@ -2,6 +2,9 @@
 mod snapshot;
 mod sync;
 mod bundle;
+mod access;
+mod archive;
+mod transfer;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -25,7 +28,7 @@ fn protect(bytes:&[u8],encrypt:bool)->Result<Vec<u8>>{
  }
 }
 #[derive(Default)]
-struct Session{name:String,role:String,demo:bool,registry:bool,pending:Option<(V,PathBuf,bool)>}
+struct Session{name:String,role:String,revision:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>}
 fn rows(db:&Db,q:&str)->Result<V>{
  let mut st=db.prepare(q)?;
  let n=st.column_count();
@@ -79,62 +82,79 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let op=f("op");
  if op=="isolated"{return Ok(json!(std::env::args().nth(1).as_deref()==Some("--isolated-test")))}
  if op=="logout"{*s=Session::default();return Ok(V::Null)}
- if s.name.is_empty(){s.demo=a["demo"]==true;s.registry=a["registry"]==true}
- let dir=dir.join(if s.demo{"Demo"}else if s.registry{"Registry"}else{"Real"});
+ ensure!(a["demo"]!=true && a["registry"]!=false,"Profil dəyişikliyi qadağandır");
+ let dir=dir.join("Registry");
  std::fs::create_dir_all(&dir)?;
- let mut d=Db::open(dir.join("main.sqlite"))?;
+ let path=dir.join("main.sqlite");
+ let new=std::fs::File::create_new(&path).is_ok();
+ let mut d=Db::open(&path)?;
  ensure!(one(&d,"pragma user_version")?<=1);
  d.execute_batch(include_str!("schema.sql"))?;
- let empty=one(&d,"select count(*) from users")?==0;
+ if new{d.execute("insert or ignore into enrollment values(1,1)",[])?;}
+ let empty=one(&d,"select count(*) from users")?==0 && one(&d,"select count(*) from enrollment where permitted=1")?==1;
  if op=="status"{return Ok(json!(empty))}
  let name=f("name");let pw=a["pw"].as_str().unwrap_or("");
- if op=="login"{
+ if op=="login"{ensure!(s.name.is_empty(),"Əvvəlcə çıxış edin");
  let (h,role):(String,String)=d.query_row("select hash,role from users where name=?",[name],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|anyhow::anyhow!("Giriş alınmadı"))?;
  ensure!(Argon2::default().verify_password(pw.as_bytes(),&PasswordHash::new(&h).map_err(|_|anyhow::anyhow!("Hesab"))?).is_ok(),"Giriş alınmadı");
+ let tx=d.transaction()?;
+ tx.execute("insert or ignore into staff_info(name,display) values(?1,?1)",[name])?;
+ ensure!(tx.execute("update staff_info set last_login=CURRENT_TIMESTAMP where name=? and active=1",[name])?==1,"Giriş alınmadı");
+ s.revision=tx.query_row("select revision from staff_info where name=?",[name],|r|r.get(0))?;
+ tx.execute("insert into audit(actor,action,detail) values(?,'login','')",[name])?;tx.commit()?;
  s.name=name.into();s.role=role;return Ok(json!(s.role))
  }
  let init=op=="init" && empty;
  ensure!(init || !s.name.is_empty(),"Giriş tələb olunur");
- const ACTIONS:[&str;15]=["units","accounts","pdf","cards","payments","pay","invoice","reverse","report","export","audit","settings","backup","users","edit"];
+ use access::ACTIONS;
  let admin=s.role=="admin";
  let mut grants=vec![];
  if !init{
+ ensure!(d.query_row("select count(*) from staff_info where name=? and revision=? and active=1",params![s.name,s.revision],|r|r.get::<_,i64>(0))?==1,"Sessiya bağlanıb");
  ensure!(d.query_row("select role from users where name=?",[&s.name],|r|r.get::<_,String>(0))?==s.role);
  let mut st=d.prepare("select action from rights where name=?")?;
  grants=st.query_map([&s.name],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
  }
  let can=|k:&str|admin || grants.iter().any(|a|a==k);
  let allowed=match op{
- "init"=>init,"list"|"snapshot"|"change"|"me"=>true,
- "pdf"=>can("pdf")&&can("accounts"),"pay"=>can("pay"),"reverse"=>can("reverse"),
- "user"=>can("users")&&(admin||f("role")!="admin"),"export"=>can("export")&&can("report"),
- "backup"=>can("backup"),"bill"|"service"|"end"=>can("invoice"),
- "read"|"import"|"edit"=>can("edit")&&can("accounts")&&can("units"),"refresh"=>can("cards"),
- "staff"=>can("users"),"source"=>can("settings")&&admin,
- _=>admin};
+ "query"|"snapshot"|"archiveExport"=>true,"refresh"=>can("cards"),"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
+ "init"=>init,"list"|"folder"|"change"|"me"=>true,
+ "pay"=>can("pay"),"reverse"=>can("reverse"),
+ "user"=>admin,"export"=>can("export")&&can("report"),
+ "backup"=>can("backup"),"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
+ "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
+ "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
+ "reveal"=>can("accounts")&&can("reveal"),_=>false};
  ensure!(allowed,"İcazə yoxdur");
- if op=="me"{return Ok(if admin{json!(ACTIONS)}else{json!(grants)})}
- if op=="staff"{return rows(&d,"select name,role,coalesce((select group_concat(action) from rights where name=users.name),'') from users order by name")}
- if op=="rights"{
- ensure!(admin && name!=s.name);
- let tx=d.transaction()?;
- ensure!(tx.query_row("select role from users where name=?",[name],|r|r.get::<_,String>(0))?!="admin","Admin qorunur");
- let list:Vec<String>=serde_json::from_value(a["rights"].clone())?;
- tx.execute("delete from rights where name=?",[name])?;
- for k in &list{ensure!(ACTIONS.contains(&k.as_str()));tx.execute("insert into rights values(?,?)",params![name,k])?;}
- tx.execute("insert into audit(actor,action,detail) values(?,'rights',?)",params![s.name,format!("{} {}",name,list.join(","))])?;tx.commit()?;return Ok(V::Null)
+ if op=="auditPage"{
+ let term=format!("%{}%",f("query"));
+ let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp)>=?2) and (?3='' or date(stamp)<=?3)";
+ let n:i64=d.query_row(&format!("select count(*) {sql}"),params![term,f("from"),f("to")],|r|r.get(0))?;
+ let mut st=d.prepare(&format!("select * {sql} order by id desc limit ?4 offset ?5"))?;
+ let mut rows=vec![];
+ let mut rs=st.query(params![term,f("from"),f("to"),a["size"].as_u64().unwrap_or(40).min(20000),a["offset"].as_u64().unwrap_or(0)])?;
+ while let Some(r)=rs.next()?{rows.push(json!([r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,Option<String>>(3)?,r.get::<_,Option<String>>(4)?]));}
+ return Ok(json!({"total":n,"rows":rows}))
  }
- if op=="v5"{
- ensure!(admin && one(&d,"select count(*) from mirror")?==1);
- let chrome=PathBuf::from(std::env::var_os("ProgramFiles").unwrap()).join("Google/Chrome/Application/chrome.exe");
- ensure!(chrome.is_file(),"Chrome tapılmadı");
- d.execute("insert into audit(actor,action,detail) values(?,'V5','Chrome')",[&s.name])?;
- std::process::Command::new(chrome).arg("chrome-extension://ncbbbjjmkdgklepgeekjpgojjfboglnk/portal.html").spawn()?;
- return Ok(V::Null)
+ if op=="me"{return Ok(if admin{json!(ACTIONS)}else{json!(grants)})}
+ if matches!(op,"staff"|"account"|"password"|"rights"){ensure!(admin);return access::admin(&mut d,&a,&s.name)}
+ if matches!(op,"enrollCodes"|"approveException"){
+ ensure!(admin && a["confirm"]==true);
+ let p=PathBuf::from(d.query_row("select path from mirror",[],|r|r.get::<_,String>(0))?);
+ if op=="enrollCodes"{return Ok(json!(transfer::enroll_codes(&mut d,&p)?))}
+ sync::approve(&d,&p,f("code"),&s.name)?;return Ok(json!(true))
  }
  if op=="refresh"||op=="source"{
  let selected=if op=="source"{ensure!(s.role=="admin");Some(rfd::FileDialog::new().add_filter("Excel",&["xlsx"]).pick_file().ok_or(anyhow::anyhow!("İmtina"))?)}else{None};
+ if admin && selected.is_none() && one(&d,"select count(*) from approved_access")?==0 && dir.join("comparison.dpapi").is_file(){
+ let cfg:V=serde_json::from_slice(&protect(&std::fs::read(dir.join("comparison.dpapi"))?,false)?)?;
+ let path=PathBuf::from(d.query_row("select path from mirror",[],|r|r.get::<_,String>(0))?);
+ if path.is_file() && cfg["hash"]==snapshot::fingerprint(&path)?{
+ sync::approve(&d,&path,cfg["unit"].as_str().unwrap_or_default(),&s.name)?;
+ }
+ }
  let result=sync::refresh(&mut d,selected,&s.name)?;
+ if !result.is_null(){s.cache=None;}
  return Ok(json!(!result.is_null()))
  }
  if op=="pdf"{
@@ -144,29 +164,33 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  std::process::Command::new(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("explorer.exe")).arg(path).creation_flags(0x08000000).spawn()?;
  return Ok(V::Null)
  }
- if op=="snapshot"{
- let mut v=snapshot::get(&d)?;sync::overlay(&d,&mut v)?;
- if !v.is_null(){v.as_object_mut().unwrap().remove("docs");if s.role!="admin"{v.as_object_mut().unwrap().remove("sync");}}
- if !admin && !v.is_null(){
- let t=v["tables"].as_object_mut().unwrap();
- t.retain(|k,_|match k.as_str(){
- "Borclar"|"Fakturalar"|"Mədaxil"|"Hesabat"|"Əlaqələr"|"Bölgü"=>can("report"),
- "Sakin hesabları"|"Hesab girişləri"|"Sakinlər"=>can("accounts"),
- "Mərtəbələr"=>can("units"),"RFID kartları"|"Əməliyyat jurnalı"=>can("cards"),_=>false});
- if !can("report"){v["stats"]=json!({});}
- if v["tables"].as_object().unwrap().is_empty(){return Ok(V::Null)}
+ if op=="initial"{
+ let i=a["index"].as_u64().ok_or(anyhow::anyhow!("Hesab"))? as usize;
+ let v=snapshot::get(&d)?;let account=&v["tables"]["Hesab girişləri"][i];ensure!(account[0]==a["unit"] && !f("unit").is_empty());
+ let raw:Vec<u8>=d.query_row("select secret from initial_codes where idx=? and identity=?",params![i,transfer::identity(account)],|r|r.get(0)).map_err(|_|anyhow::anyhow!("İlkin kod təsdiqlənməyib. Orijinal PDF-i açın."))?;
+ d.execute("insert into audit(actor,action,detail) values(?,'initial',?)",params![s.name,i])?;
+ return Ok(json!(String::from_utf8(protect(&raw,false)?)?))
  }
- return Ok(v)
+ if op=="folder"{
+ let p=PathBuf::from(f("path")).canonicalize()?;
+ ensure!(p.parent()==Some(dir.canonicalize()?.as_path()) && p.is_file());
+ std::process::Command::new(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("explorer.exe")).arg(&dir).spawn()?;return Ok(V::Null)
+ }
+ if matches!(op,"snapshot"|"query"|"archiveExport"){
+ if s.cache.is_none(){let mut raw=snapshot::get(&d)?;if raw["localOnly"]==true{raw=V::Null;}sync::overlay(&d,&mut raw)?;s.cache=Some(archive::prepare(raw)?);}
+ let v=s.cache.as_ref().unwrap();
+ if op=="archiveExport"{let mut input=a.clone();input["actor"]=json!(&s.name);return archive::export(&d,v,&input,&can,admin,&dir)}
+ let mut result=archive::query(v,&a,&can,admin)?;if op=="snapshot"&&can("accounts")&&can("reveal")&&!result.is_null(){result["initial"]=json!(d.prepare("select idx from initial_codes")?.query_map([],|r|r.get::<_,usize>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);}return Ok(result)
  }
  if op=="list"{return Ok(json!({
  "u":if can("units"){rows(&d,if can("accounts"){"select * from units order by block,floor+0,num+0"}else{"select id,code,complex,building,block,floor,num,kind,area,state,'','','','' from units order by block,floor+0,num+0"})?}else{json!([])},
- "b":if can("report")||can("invoice"){rows(&d,"select *,total-paid,case when total=paid then 'Ödənilib' when paid=0 then 'Açıq' else 'Qismən' end from ledger order by id desc")?}else{json!([])},
+ "b":if can("bills.view")||can("report")||can("invoice"){rows(&d,"select *,total-paid,case when total=paid then 'Ödənilib' when paid=0 then 'Açıq' else 'Qismən' end from ledger order by id desc")?}else{json!([])},
  "p":if can("payments")||can("report"){rows(&d,"select id,payer,unit,amount,day,case when reason is null then 'Aktiv' else 'Ləğv' end,'Mədaxil',method,actor,ref,note,reason from payments order by id desc")?}else{json!([])},
  "x":if can("payments")||can("report"){rows(&d,"select * from parts")?}else{json!([])},
- "t":if can("report")||can("invoice"){rows(&d,"select * from services")?}else{json!([])},
- "h":if can("audit"){rows(&d,"select * from audit order by id desc")?}else{json!([])}
+ "t":if can("rates.view")||can("report")||can("invoice"){rows(&d,"select * from services")?}else{json!([])},
+ "h":json!([])
  }))}
- if op=="export"{d.execute("insert into audit(actor,action,detail) values(?,'export','Excel')",[&s.name])?;
+ if op=="export"{ensure!(day(f("from"))?<=day(f("to"))?);d.execute("insert into audit(actor,action,detail) values(?,'export','Excel')",[&s.name])?;
  let mut v=rows(&d,"select p.id,p.day,p.unit,u.block,p.payer,p.method,p.amount/100.0,p.actor,p.ref from payments p join units u on u.id=p.unit where reason is null order by day")?;
  let r=v.as_array_mut().unwrap();r.retain(|x|{let t=x[1].as_str().unwrap();t>=f("from") && t<=f("to") && (f("block")=="" || x[3]==f("block"))});
  r.insert(0,json!(["ID","Tarix","Mənzil ID","Blok","Ödəyici","Üsul","AZN","Operator","İstinad"]));
@@ -183,7 +207,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  summary.push(json!([f("from"),f("to"),f("block"),m,total as f64/100.]));
  }
  let v=json!({"1 Mədaxil":v,"2 Dövrün fakturaları":bills,"3 Cari açıq borc":debt,"4 Yekun":summary});
- let p=dir.join(format!("Hesabat-{}.xlsx",Local::now().format("%s-%f")));excel(&p,&v)?;return Ok(json!(p))
+ let p=dir.join(format!("Hesabat-{}.xlsx",Local::now().format("%s-%f")));excel(&p,&v)?;ensure!(read(&p)?.as_array().unwrap().len()==v["1 Mədaxil"].as_array().unwrap().len());return Ok(json!(p))
  }
  if op=="change"{
  ensure!(pw.chars().count()>=10);
@@ -194,27 +218,23 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  
  if op=="seal"{d.execute("insert into audit(actor,action,detail) values(?,'seal','gsdata')",[&s.name])?;
- let mut v=snapshot::get(&d)?;sync::overlay(&d,&mut v)?;v.as_object_mut().map(|m|m.remove("sync"));ensure!(!v.is_null(),"Mənbə yoxdur");
- let p=dir.join(format!("Reyestr-{}.gsdata",Local::now().format("%s-%f")));
+ let mut v=snapshot::get(&d)?;
+ if v.is_null(){v=json!({"version":2,"tables":{"Hesab girişləri":[]},"docs":[],"stats":{},"time":Local::now().to_rfc3339(),"localOnly":true,"origin":"GSL1"});}else{sync::overlay(&d,&mut v)?;v.as_object_mut().unwrap().remove("sync");}
+ v["origin"]=json!("GSL1");v["operations"]=transfer::capture(&d)?;
+ v["units"]=rows(&d,"select * from units order by id")?;
+ let p=dir.join(format!("Yerli-{}.gsdata",Local::now().format("%s-%f")));
  bundle::save(&d,&v,&p,pw)?;return Ok(json!(p))
  }
- if op=="preview"||op=="openpack"{
- s.pending=None;ensure!(one(&d,"select count(*) from units")?==0,"Boş profil seçin");
- let (v,path)=if op=="preview"{
- let x=rfd::FileDialog::new().set_title("Reyestr Excel").add_filter("Excel",&["xlsx"]).pick_file().ok_or(anyhow::anyhow!("İmtina"))?;
- let folder=rfd::FileDialog::new().set_title("Portal ixracları").pick_folder().ok_or(anyhow::anyhow!("İmtina"))?;
- (snapshot::parse(&x,&folder)?,x.parent().unwrap().to_path_buf())
- }else{
- let p=rfd::FileDialog::new().add_filter("Reyestr",&["gsdata"]).pick_file().ok_or(anyhow::anyhow!("İmtina"))?;
- (bundle::open(&p,pw,None)?,p)
- };
- let result=snapshot::summary(&v);s.pending=Some((v,path,op=="openpack"));return Ok(result)
+ if op=="openpack"{
+ s.pending=None;ensure!(one(&d,"select count(*) from units")?==0&&one(&d,"select count(*) from users")?==1&&one(&d,"select count(*) from audit where action not in ('init','login')")?==0,"Yalnız boş iş bazasına köçürülə bilər");
+ let path=rfd::FileDialog::new().add_filter("Yerli uçot",&["gsdata"]).pick_file().ok_or(anyhow::anyhow!("İmtina"))?;
+ let v=bundle::open(&path,pw,None)?;
+ let result=local_preview(&v)?;s.pending=Some((v,path,true));return Ok(result)
  }
- if op=="commit"{let (v,path,encrypted)=s.pending.take().ok_or(anyhow::anyhow!("Ön baxış"))?;snapshot::write(&mut d,&v,&s.name,&path,if encrypted{Some(pw)}else{None})?;return Ok(json!("OK"))}
+ if op=="commit"{ensure!(a["confirm"]==true);let (v,path,encrypted)=s.pending.take().ok_or(anyhow::anyhow!("Ön baxış"))?;local_preview(&v)?;backup(&d,&dir)?;snapshot::write(&mut d,&v,&s.name,&path,if encrypted{Some(pw)}else{None})?;if encrypted&&v.get("operations").is_some(){*s=Session::default();return Ok(json!("SWITCH"))}return Ok(json!("OK"))}
  if op=="backup"{d.execute("insert into audit(actor,action,detail) values(?,'backup','SQLite')",[&s.name])?;return Ok(json!(backup(&d,&dir)?))}
- if op=="read"{return match rfd::FileDialog::new().add_filter("Excel",&["xlsx","xls"]).pick_file(){Some(p)=>read(&p),None=>Ok(V::Null)}}
 
- if op=="restore"{
+ if op=="restore"{ensure!(a["confirm"]==true,"Bərpanı təsdiqləyin");
  let file=PathBuf::from(f("path"));
  ensure!(file.canonicalize()?.parent()==Some(dir.canonicalize()?.as_path()) && file.file_name().unwrap().to_string_lossy().starts_with("Arxiv-"));
  let src=Db::open_with_flags(&file,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -237,18 +257,18 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  tx.commit()?;return Ok(json!(result))
  }
  "restore"=>{
- for t in ["documents","mirror","cards","snapshot","codes","parts","payments","bills","services","units"]{tx.execute(&format!("delete from {t}"),[])?;}
- for t in ["units","services","bills","payments","parts","codes","snapshot","cards","mirror","documents"]{tx.execute(&format!("insert into {t} select * from old.{t}"),[])?;}
- validate(&tx)?;detail=f("path").into()
+ for t in ["initial_codes","approved_access","documents","mirror","cards","snapshot","codes","parts","payments","bills","services","units"]{tx.execute(&format!("delete from {t}"),[])?;}
+ for t in ["units","services","bills","payments","parts","codes","snapshot","cards","mirror","documents","approved_access","initial_codes"]{tx.execute(&format!("insert into {t} select * from old.{t}"),[])?;}
+ s.cache=None;validate(&tx)?;detail=f("path").into()
  }
  "init"|"user"=>{
  ensure!(!name.is_empty() && pw.chars().count()>=10 && (op!="init" || (init && one(&tx,"select count(*) from users")?==0)),"Ad və ən azı 10 simvolluq şifrə");
  let hash=Argon2::default().hash_password(pw.as_bytes(),&SaltString::generate(&mut rand_core::OsRng)).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
  tx.execute("insert into users values(?,?,?)",params![name,hash,if init{"admin"}else{f("role")}])?;
  detail=name.into();
- if init && s.demo{for i in 1..=6{let b=(64+i as u8) as char;
- unit(&tx,&json!([format!("TEST{i}"),format!("D{i}"),"DEMO","1",b.to_string(),"1","1","Mənzil","60","Test","Nümunə","","",""]))?;
- tx.execute("insert into services(unit,title,fee,start,finish) values(?,'Demo xidmət',2500,'2020-01','')",[format!("TEST{i}")])?;}}
+ tx.execute("insert into staff_info(name,display,created) values(?1,?1,CURRENT_TIMESTAMP)",[name])?;
+ if init{ensure!(tx.execute("update enrollment set permitted=0 where id=1 and permitted=1",[])?==1,"İlk giriş bağlanıb");}
+
  }
  "edit"=>{let r:Vec<String>=serde_json::from_value(a["row"].clone())?;ensure!(r.len()==14 && !r[1].is_empty() && !r[4].is_empty() && !r[6].is_empty());ensure!(tx.query_row("select count(*) from units where code=? and id<>?",params![r[1],r[0]],|x|x.get::<_,i64>(0))?==0,"Təkrar kod");ensure!(tx.execute("update units set code=?2,complex=?3,building=?4,block=?5,floor=?6,num=?7,kind=?8,area=?9,state=?10,owner=?11,resident=?12,phone=?13,username=?14 where id=?1",rusqlite::params_from_iter(r.iter()))?==1);detail=r[0].clone()}
  "import"=>{let r=a["rows"].as_array().ok_or(anyhow::anyhow!("Excel"))?;for x in r{unit(&tx,x)?}detail=r.len().to_string()}
@@ -280,10 +300,11 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  Ok(json!(detail))
 }
 #[tauri::command]
-async fn api(app:tauri::AppHandle,state:tauri::State<'_,Mutex<Session>>,a:V)->Result<V,String>{
+async fn api(app:tauri::AppHandle,state:tauri::State<'_,std::sync::Arc<Mutex<Session>>>,a:V)->Result<V,String>{
  let mut path=app.path().app_local_data_dir().map_err(|e|e.to_string())?;
- if std::env::args().nth(1).as_deref()==Some("--isolated-test"){path=path.join(format!("Test-{}",std::process::id()));}
- run(&path,&mut *state.lock().map_err(|_|"Sessiya")?,a).map_err(|e|e.to_string())
+ if std::env::args().nth(1).as_deref()==Some("--isolated-test"){path=qa_path(&path);}
+ let cloned=state.inner().clone();
+ tauri::async_runtime::spawn_blocking(move||run(&path,&mut *cloned.lock().map_err(|_|"Sessiya")?,a).map_err(|e|e.to_string())).await.map_err(|e|e.to_string())?
 }
 #[tauri::command]
 fn appearance(window:tauri::WebviewWindow,glass:bool,dark:bool)->bool{
@@ -291,6 +312,24 @@ fn appearance(window:tauri::WebviewWindow,glass:bool,dark:bool)->bool{
  if glass{window.set_effects(EffectsBuilder::new().effect(Effect::Acrylic).color(if dark{Color(18,32,47,175)}else{Color(218,236,245,172)}).build()).is_ok()}
  else{window.set_effects(None).is_ok()}
 }
-fn main(){tauri::Builder::default().manage(Mutex::new(Session::default())).invoke_handler(tauri::generate_handler![api,appearance]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
+fn local_preview(v:&V)->Result<V>{
+ ensure!(v["origin"]=="GSL1" && v["tables"].as_object().is_some_and(|t|t.keys().all(|k|archive::allowed(k,&|_|true))) && v["operations"].is_object(),"Yalnız yeni iş bazası qəbul edilir");
+  let mut counts=json!({"PDF":v["docs"].as_array().map(Vec::len),"Mənzil":v["units"].as_array().ok_or(anyhow::anyhow!("Paket"))?.len()});
+ for (t,title) in [("users","Əməkdaş"),("bills","Faktura"),("payments","Ödəniş"),("audit","Audit"),("services","Xidmət")]{counts[title]=json!(v["operations"][t].as_array().ok_or(anyhow::anyhow!("Paket"))?.len());}
+ Ok(json!({"counts":counts,"time":v["time"]}))
+}
+fn qa_path(base:&Path)->PathBuf{
+ if let Ok(run)=std::env::var("GS_QA_RUN"){
+ if run.len()==16&&run.bytes().all(|b|b.is_ascii_digit()){return std::env::temp_dir().join(format!("Gencler-QA-{run}"))}
+ }
+ base.join("Isolated-QA")
+}
+fn main(){
+ let isolated=std::env::args().nth(1).as_deref()==Some("--isolated-test");
+ let dir=PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("az.gencler.local");
+ let dir=if isolated{qa_path(&dir)}else{dir};let _lock=match access::lock(&dir){Ok(f)=>f,Err(_)=>return};
+ tauri::Builder::default().setup(move|app|{
+ {let w=app.get_webview_window("main").unwrap();if isolated{w.set_title("Gənclər şəhəri • SINAQ")?;}std::fs::write(dir.join("window.info"),format!("{} {}",std::process::id(),w.hwnd()?.0 as isize))?;}
+ Ok(())}).manage(std::sync::Arc::new(Mutex::new(Session::default()))).invoke_handler(tauri::generate_handler![api,appearance]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
 
 include!("tests.rs");

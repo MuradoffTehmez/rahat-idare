@@ -10,7 +10,16 @@ fn full_cycle()->Result<()>{
  act!("op":"init","name":"A","pw":pw)?;
  assert!(act!("op":"login","name":"A","pw":"bad").is_err());
  act!("op":"login","name":"A","pw":pw)?;
+ assert!(act!("op":"login","name":"A","pw":pw).is_err());
+ assert!(act!("op":"init","name":"B","pw":pw,"registry":false).is_err());
+ assert!(act!("op":"account","name":"A","active":false,"role":"admin").is_err());
  for role in ["operator","reviewer"]{act!("op":"user","name":role,"role":role,"pw":pw)?;}
+ assert_eq!(act!("op":"staff")?.as_array().unwrap().len(),3);
+ act!("op":"account","name":"reviewer","active":false,"role":"reviewer")?;
+ let mut session=Session::default();
+ assert!(run(&dir,&mut session,json!({"op":"login","name":"reviewer","pw":pw})).is_err());
+ act!("op":"account","name":"reviewer","active":true,"role":"reviewer")?;
+ act!("op":"password","name":"reviewer","pw":pw)?;
  assert_eq!(act!("op":"list")?["u"],json!([]));
  let row=json!(["AA","3001","TEST","","C","1","1","","","","","","",""]);
  let path=dir.join("example.xlsx");excel(&path,&json!([vec!["column";14],row]))?;
@@ -45,14 +54,38 @@ fn full_cycle()->Result<()>{
  let exported=read(Path::new(p.as_str().unwrap()))?;
  assert_eq!(exported.as_array().unwrap().len(),3);
  assert_eq!(exported[1][6].as_str().unwrap().parse::<f64>()?+exported[2][6].as_str().unwrap().parse::<f64>()?,50.);
+ let list=act!("op":"auditPage","query":"login","size":1)?;
+ assert_eq!(list["rows"].as_array().unwrap().len(),1);
+ assert_eq!(act!("op":"auditPage","from":"2999-12-31")?["total"],0);
  let bak=act!("op":"backup")?;
  act!("op":"reverse","id":"2","reason":"test")?;
  assert_eq!(act!("op":"list")?["b"][0][8],2500);
  assert!(act!("op":"reverse","id":"2","reason":"test").is_err());
- act!("op":"restore","path":bak)?;
+ {
+ use sha2::{Digest,Sha256};
+ act!("op":"rights","name":"operator","rights":["payments"])?;
+ let src=Db::open(dir.join("Registry/main.sqlite"))?;
+ let pdf=b"%PDF-1.4\n% synthetic test\n%%EOF";
+ src.execute("insert into documents values(0,?)",[protect(pdf,true)?])?;
+ let manifest=json!({"version":2,"tables":{"Hesab girişləri":[["AA"]]},"stats":{},"docs":[["sample.pdf",format!("{:x}",Sha256::digest(pdf))]],"units":rows(&src,"select * from units")?,"operations":transfer::capture(&src)?});
+ let path=dir.join("sample.gsdata");
+ bundle::save(&src,&manifest,&path,&pw)?;
+ assert!(bundle::open(&path,"incorrect-password",None).is_err());
+ let mut dst=Db::open_in_memory()?;dst.execute_batch(include_str!("schema.sql"))?;
+ dst.execute_batch("insert into users values('new','unused','admin')")?;
+ snapshot::write(&mut dst,&manifest,"new",&path,Some(&pw))?;
+ assert_eq!(one(&dst,"select count(*) from rights where action='payments'")?,1);
+ assert_eq!(one(&dst,"select count(*) from payments where reason is not null")?,1);
+ assert_eq!(one(&dst,"select sum(total-paid) from ledger")?,3899);
+ assert!(one(&dst,"select count(*) from audit")?>one(&src,"select count(*) from audit")?);
+ let enc:Vec<u8>=dst.query_row("select body from documents where idx=0",[],|r|r.get(0))?;
+ assert_eq!(protect(&enc,false)?,pdf);
+ ensure!(snapshot::get(&dst)?.get("operations").is_none());
+ }
+ act!("op":"restore","confirm":true,"path":bak)?;
  assert_eq!(act!("op":"list")?["b"],v["b"]);
  std::fs::write(bak.as_str().unwrap(),b"bad")?;
- assert!(act!("op":"restore","path":bak).is_err());
+ assert!(act!("op":"restore","confirm":true,"path":bak).is_err());
  Ok(())
 }
 }
