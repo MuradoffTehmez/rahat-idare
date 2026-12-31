@@ -100,7 +100,9 @@ pub fn export(d:&Db,v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool,dir:&Path)->Re
  if out[0].as_array().unwrap().len()==x.len()+1{x.insert(1,row[1].clone());}
  out.push(json!(x))}
  let p=dir.join(format!("Portal-{}.xlsx",Local::now().format("%s-%f")));
- excel(&p,&json!(out))?;ensure!(read(&p)?.as_array().unwrap().len()==out.len());
+ let mut report=json!(out);
+ format_report_dates(&mut report);
+ excel(&p,&report)?;ensure!(read(&p)?.as_array().unwrap().len()==out.len());
  d.execute("insert into audit(actor,action,detail) values(?,'export',?)",params![a["actor"].as_str(),kind])?;
  Ok(json!(p))
 }
