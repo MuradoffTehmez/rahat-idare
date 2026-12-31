@@ -6,6 +6,7 @@ mod access;
 mod archive;
 mod transfer;
 mod session;
+mod rfid_capture;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -30,7 +31,7 @@ fn protect(bytes:&[u8],encrypt:bool)->Result<Vec<u8>>{
  }
 }
 #[derive(Default)]
-struct Session{name:String,role:String,revision:i64,expires_at:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>}
+struct Session{name:String,role:String,revision:i64,expires_at:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>,capture:rfid_capture::Capture}
 fn rows(db:&Db,q:&str)->Result<V>{
  let mut st=db.prepare(q)?;
  let n=st.column_count();
@@ -128,6 +129,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  let can=|k:&str|admin || grants.iter().any(|a|a==k);
  let allowed=match op{
+ "rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"=>admin,
  "query"|"snapshot"|"archiveExport"=>true,"refresh"=>can("cards"),"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
@@ -137,6 +139,29 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
  ensure!(allowed,"İcazə yoxdur");
+ match op {
+    "rfidCaptureStart" => {
+        let path = rfd::FileDialog::new()
+            .add_filter("Yerli jurnal", &["tsv", "log", "txt"])
+            .pick_file()
+            .ok_or_else(|| anyhow::anyhow!("Fayl seçilmədi"))?;
+        ensure!(s.expires_at > session::now(), "SESSION_EXPIRED");
+        return s.capture.start(path);
+    }
+    "rfidCapturePoll" => {
+        let result = s.capture.poll();
+        if result.is_err() {
+            s.capture = Default::default();
+        }
+        return result;
+    }
+    "rfidCaptureStop" => {
+        s.capture = Default::default();
+        return Ok(s.capture.status());
+    }
+    "rfidCaptureStatus" => return Ok(s.capture.status()),
+    _ => {}
+ }
  if op=="auditPage"{
  let term=format!("%{}%",f("query"));
  let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp)>=?2) and (?3='' or date(stamp)<=?3)";

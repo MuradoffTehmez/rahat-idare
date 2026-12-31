@@ -9,7 +9,7 @@ function applyAppearance(value){
 let grants=[],syncing=false,lastConflict='',staff=[]
 const can=k=>role==='admin'||grants.includes(k)
 const descriptions={units:'Mənzillər',accounts:'Sakin hesabları',pdf:'PDF (hesablarla)',cards:'RFID baxış',payments:'Ödəniş tarixçəsi',pay:'Ödəniş yaz',invoice:'Tarif və faktura',reverse:'Ləğv',report:'Hesabat və maliyyə tarixçəsi',export:'İxrac və çap',audit:'Audit',settings:'Yerli görünüş sazlamaları',backup:'Tam baza arxivi • məxfi',edit:'Mənzil düzəlişi (mənzil və hesablarla)'}
-const visible=k=>available(k).length>0||({a:true,z:true,h:can('audit'),o:can('report'),r:can('report'),u:can('units'),b:can('invoice')||can('report'),t:can('invoice')||can('report'),p:can('payments')||can('report')||can('pay'),d:can('report')&&can('units')})[k]
+const visible=k=>available(k).length>0||(k==='rf'&&role==='admin')||({a:true,z:true,h:can('audit'),o:can('report'),r:can('report'),u:can('units'),b:can('invoice')||can('report'),t:can('invoice')||can('report'),p:can('payments')||can('report')||can('pay'),d:can('report')&&can('units')})[k]
 async function tick(){
  if(!role||syncing||!snap||!can('cards'))return
  syncing=true
@@ -164,6 +164,48 @@ async function fill(){
  box.innerHTML=cards(Object.fromEntries(Object.entries(res.sums).map(([key,x])=>[key,money(x)])))+(res.total?matrix(k,res):'<article>'+(k==='Admin kartları'&&!search?'Bu mənbədə admin kartı yoxdur. Sakin kartları ayrıca göstərilir.':'Nəticə tapılmadı.')+'</article>')+pager(res.total)
  }catch(e){box.textContent=String(e)}
 }
+function openRfidCapture(){
+ const panel=document.createElement('dialog')
+ panel.className='inspector'
+ panel.innerHTML='<button type="button" class="dismiss" aria-label="Bağla">×</button><h2>Yerli RFID jurnalı</h2><p>Sınaq üçün TSV faylı seçin. Hər sətirdə əvvəl jurnal vaxtı, sonra tab işarəsi və cihazın jurnal mətni olmalıdır. Yeni oxunuş burada görünəcək.</p><p role="status">Gözləyir</p><div class="actions"><button type="button">Faylı seç və başlat</button><button type="button" disabled>Dayandır</button></div>'
+ const [close,start,stop]=panel.querySelectorAll('button')
+ const status=panel.querySelector('[role=status]')
+ let active=false,timer
+ function reset(){
+  active=false
+  clearTimeout(timer)
+  start.disabled=false
+  stop.disabled=true
+ }
+ async function poll(){
+  if(!active||!panel.open)return
+  try{
+   const result=await call('rfidCapturePoll')
+   if(!active||!panel.open)return
+   if(!result.running){reset();status.textContent='Dayandırılıb';return}
+   status.textContent=result.last?'Son oxunuş · '+result.last:'Yeni kart oxunuşu gözlənilir'
+   timer=setTimeout(poll,1000)
+  }catch(err){reset();status.textContent=String(err)}
+ }
+ close.onclick=()=>panel.close()
+ panel.onclose=()=>{reset();panel.remove();void call('rfidCaptureStop').catch(()=>{})}
+ start.onclick=async()=>{
+  start.disabled=true
+  try{
+   await call('rfidCaptureStart')
+   if(!panel.open)return
+   active=true;stop.disabled=false
+   await poll()
+  }catch(err){reset();status.textContent=String(err)}
+ }
+ stop.onclick=async()=>{
+  reset()
+  try{await call('rfidCaptureStop');status.textContent='Dayandırılıb'}
+  catch(err){status.textContent=String(err)}
+ }
+ document.body.append(panel)
+ panel.showModal()
+}
 function snapshotUI(){
  if(!snap)return '</nav><article>Açılış balansı məlum deyil. '+(role==='admin'?btn('openpack','Məlumat paketini aç'):'')+'</article>'
  let names=available(tab);if(!names.length)return '</nav><p>Baxış icazəsi yoxdur</p>'
@@ -229,13 +271,14 @@ function render(){
  let html='<aside>'+brand+'<small>GƏNCLƏR ŞƏHƏRİ</small>'+sideMenu()+'<small>●  Oflayn · yerli baza</small></aside><section><header><b>'+(isolated?'SINAQ • ':available(tab).length&&!local?'':'Yerli • ')+labels[tab]+'</b>'+btn('profile','','','soft')+(can('export')?btn('print','PDF / Çap'):'')+'</header><h2 class="print">Gənclər şəhəri • '+labels[tab]+' '+esc(block)+'</h2><nav>'
  if(!['a','h','z','infra','rf'].includes(tab)&&!(tab==='o'&&snap?.stats)&&!(tab==='t'&&available('t').length&&!local))html+='<select id="block"><option value="">Bütün bloklar</option>'+opts([...new Set(data.u.map(x=>x[4]))],block)+'</select>'
  let archive=available(tab).length&&(!local||['z','infra','rf'].includes(tab))
+ if(tab==='rf'&&admin)html+=btn('rfidCaptureOpen','Yerli jurnal oxunuşu')
  if(available(tab).length&&['b','p','d','t','r'].includes(tab))html+=btn('ledger',local?'Portal tarixçəsinə bax':'Yerli uçota keç')
  if(tab==='h'){
  html+='<input id="search" placeholder="İşçi, əməliyyat və ya qeyd" value=""><label>Başlanğıc<input id="af" type=date value="'+af+'"></label><label>Son tarix<input id="at" type=date value="'+at+'"></label>'+btn('clearFilters','Sıfırla')+'</nav><div id="auditPage">Yüklənir…</div>';clearTimeout(timer);timer=setTimeout(fill,100)
  }else if(tab==='o'&&snap?.stats){
  let s=snap.stats,m=snap.match
  html+='</nav><p>Portal tarixçəsi • '+esc(snap.time)+' • Yerli əməliyyatlardan ayrıdır</p>'+cards({'Fakturalar':snap.counts.Fakturalar,'Hesablanıb':money(s['Hesablanıb']),'Ödənib':money(s['Ödənib']),'Borc':money(s['Qalıq']),'Açıq fakturalar':s['Açıq faktura'],'Borclu əmlak':snap.counts.Borclar,'Yığım':s['Hesablanıb']?(100*s['Ödənib']/s['Hesablanıb']).toFixed(2)+'%':'—'})+'<article><h3>Tutuşdurma</h3>'+m.exact+' / '+snap.counts.Borclar+' borc sətri uyğundur. Əlaqəsiz '+m.invoices[3]+' faktura • '+money(m.invoices[2])+' qalıq və '+m.payments+' əməliyyat • '+money(m.gross)+' bütün istiqamətlər üzrə. Bu məbləğlər cəmlərə daxildir.</article><h3>Yerli uçot</h3>'+cards({'Faktura':bs.length,'Ödəniş':ps.length,'Yerli borc':money(sum(bs,8))})+table('p',ps.slice(0,8))
- }else if(archive||tab==='z'){html+=snapshotUI()}else if('or'.includes(tab)){
+ }else if(archive||tab==='z'||tab==='rf'&&admin){html+=snapshotUI()}else if('or'.includes(tab)){
  let total=sum(b,6),paid=sum(b,7),income=sum(p,3),before=sum(bs.filter(x=>x[4]<from),6)-sum(ps.filter(x=>x[4]<from&&x[5]==='Aktiv'),3)
  html+='<div class="dates"><label>Başlanğıc<input type="date" id="from" value="'+from+'"></label><label>Son tarix<input type="date" id="to" value="'+to+'"></label></div>'+(can('export')?btn('export','Excel • hesabat'):'')+(can('backup')?btn('backup','Arxivlə'):'')+'</nav><h3>'+from+' — '+to+' · '+esc(block||'Bütün bloklar')+'</h3>'+cards({'Mədaxil':money(income),'Dövrün fakturaları':money(total),'Əvvəlki borc':money(before),'Dövr sonu borc':money(before+total-income),...Object.fromEntries(['Nağd','Bank','Terminal','Digər'].map(m=>[m,money(sum(p.filter(x=>x[7]===m),3))]))})+'<h3>Dövrün fakturaları üzrə cari vəziyyət</h3>'+cards({'Bağlı / açıq':b.filter(x=>!x[8]).length+' / '+b.filter(x=>x[8]).length,'Yığım':total?(100*paid/total).toFixed(1)+'%':'—','Qalıq':money(total-paid),'Ümumi borc':money(sum(bs,8))})+'<h3>Aylıq mədaxil • son 6 aktiv ay</h3>'+[...new Set(ps.filter(x=>x[5]==='Aktiv').map(x=>x[4].slice(0,7)))].sort().slice(-6).map(m=>'<article>'+m+'　'+money(sum(ps.filter(x=>x[5]==='Aktiv'&&x[4].startsWith(m)),3))+'</article>').join('')+'<h3>Əməliyyatlar • '+p.length+'</h3>'+table('p',tab==='o'?p.slice(0,8):p)+'<p>Daxili hesabat • Ləğv edilənlər çıxılıb. Depozit qəbul edilmir.</p>'
  }else if(tab==='a'){
@@ -265,6 +308,7 @@ document.onclick=async e=>{
  const el=e.target.closest('button[data-a]');if(!el)return
  let {a,v}=el.dataset
  try{
+ if(a==='rfidCaptureOpen'&&role==='admin'){openRfidCapture();return}
  if(a==='rowinfo'||a==='allocation')return detailsPanel(a,v)
  if(a==='clearFilters'){search=filter=block=af=at='';onlyMissing=false;page=0;from=mo+'-01';to=today;render();return}
  if(a==='close'){if(back){let id=back;back='';a='u';v=id}else dlg.close()}
