@@ -46,6 +46,16 @@ header b{font-size:1.5rem;margin-right:auto}
 nav:empty,.credentials:empty,.cards:empty{display:none}
 nav{align-items:end}
 .dates{display:flex;gap:9px;flex-wrap:wrap}
+.az-date label>span{display:flex;gap:4px}
+.az-date input[type=text]{width:min(9em,100%)}
+.az-date button{padding-inline:8px}
+.az-calendar{width:min(390px,94vw)}
+.az-calendar .actions{align-items:end}
+.az-calendar .actions label{flex:1 1 5em}
+.calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.calendar-days>span{padding:6px 0;color:var(--muted)}
+.calendar-days>button{padding-inline:0}
+.calendar-days>button[aria-pressed=true]{background:var(--chosen);color:var(--ink)}
 #search{flex:1 1 230px;max-width:440px}
 footer{justify-content:flex-end;color:var(--muted)}
 article,.scroll,dialog,.login,details{background:var(--paper);border-radius:12px;border:1px solid var(--line);padding:16px;min-width:0;margin-bottom:12px;overflow-wrap:anywhere}

@@ -64,6 +64,82 @@ fn backup(d:&Db,dir:&Path)->Result<PathBuf>{
  ensure!(!p.exists());d.backup("main",&p,None)?;
  validate(&Db::open(&p)?)?;Ok(p)
 }
+fn format_report_dates(report: &mut V) {
+    if let Some(sheets) = report.as_object_mut() {
+        for sheet in sheets.values_mut() {
+            format_report_dates(sheet);
+        }
+        return;
+    }
+    let Some(rows) = report.as_array_mut() else { return };
+    let Some((header, body)) = rows.split_first_mut() else { return };
+    let Some(columns) = header.as_array() else { return };
+    for (index, title) in columns.iter().enumerate() {
+        let month_only = title == "Dövr";
+        if !month_only && !matches!(title.as_str(), Some(
+            "Tarix" | "Ödəniş" | "Başlanğıc" | "Son" | "Son tarix" | "Verilib" | "Vaxt"
+        )) {
+            continue;
+        }
+        for row in body.iter_mut() {
+            let Some(cell) = row.get_mut(index) else { continue };
+            let Some(value) = cell.as_str() else { continue };
+            let formatted = if month_only {
+                NaiveDate::parse_from_str(&format!("{value}-01"), "%Y-%m-%d")
+                    .ok().map(|date| date.format("%m.%Y").to_string())
+            } else {
+                let Some(text) = value.get(..10) else { continue };
+                NaiveDate::parse_from_str(text, "%Y-%m-%d")
+                    .or_else(|_| NaiveDate::parse_from_str(text, "%d.%m.%Y"))
+                    .ok()
+                    .and_then(|date| {
+                        if value.len() == 10 {
+                            Some(date.format("%d.%m.%Y").to_string())
+                        } else {
+                            value.get(11..16).filter(|time| chrono::NaiveTime::parse_from_str(time,"%H:%M").is_ok())
+                                .map(|time| format!("{} {time}", date.format("%d.%m.%Y")))
+                        }
+                    })
+            };
+            if let Some(formatted) = formatted {
+                *cell = json!(formatted);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn excel_reports_show_azerbaijani_date_order() -> Result<()> {
+    let root = std::env::temp_dir().join(format!(
+        "gencler-date-format-{}-{}",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir(&root)?;
+    let file = root.join("dates.xlsx");
+    let filtered = json!({"Hesabat":[["Başlanğıc","Son","Tarix","Dövr","UID"],
+        ["2026-12-01","2026-12-31","31.12.2026 23:10:00","2026-12","000001"]]});
+    let mut export = filtered.clone();
+    format_report_dates(&mut export);
+    excel(&file, &export)?;
+    assert_eq!(read(&file)?[1], json!(["01.12.2026","31.12.2026","31.12.2026 23:10","12.2026","000001"]));
+    assert_eq!(filtered["Hesabat"][1][1], "2026-12-31");
+    let mut session = Session::default();
+    let pw = "Synthetic date fixture";
+    run(&root, &mut session, json!({"op":"init","name":"date-test","pw":pw}))?;
+    run(&root, &mut session, json!({"op":"login","name":"date-test","pw":pw}))?;
+    let db = Db::open(root.join("Registry/main.sqlite"))?;
+    db.execute_batch("INSERT INTO audit(stamp,actor,action) VALUES
+        ('2026-12-30 23:30:00','date-test','midnight-fixture'),
+        ('2026-12-31 20:00:00','date-test','midnight-fixture');")?;
+    let page = run(&root, &mut session, json!({
+        "op":"auditPage","query":"midnight-fixture","from":"2026-12-31","to":"2026-12-31"
+    }))?;
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["rows"][0][1], "2026-12-30 23:30:00");
+    Ok(())
+}
 fn excel(p:&Path,v:&V)->Result<()>{
  let mut w=rust_xlsxwriter::Workbook::new();
  let sheets=if v.is_object(){v.as_object().unwrap().iter().map(|(k,v)|(k.as_str(),v)).collect::<Vec<_>>()}else{vec![("Data",v)]};
@@ -165,8 +241,8 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
     }
     "rfidCaptureStatus" => return Ok(s.capture.status()),
     "rfidCaptureExport" => {
-        let mut statement = d.prepare("SELECT uid, first_seen, actor FROM rfid_intake ORDER BY first_seen, uid")?;
-        let mut report = vec![json!(["UID", "İlk oxunuş (UTC)", "Əməkdaş"])];
+        let mut statement = d.prepare("SELECT uid, strftime('%d.%m.%Y %H:%M',first_seen,'+4 hours'), actor FROM rfid_intake ORDER BY first_seen, uid")?;
+        let mut report = vec![json!(["UID", "İlk oxunuş (Bakı vaxtı)", "Əməkdaş"])];
         for row in statement.query_map([], |row| {
             Ok([row.get::<_, String>(0)?, row.get(1)?, row.get(2)?])
         })? {
@@ -181,7 +257,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  if op=="auditPage"{
  let term=format!("%{}%",f("query"));
- let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp)>=?2) and (?3='' or date(stamp)<=?3)";
+ let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp,'+4 hours')>=?2) and (?3='' or date(stamp,'+4 hours')<=?3)";
  let n:i64=d.query_row(&format!("select count(*) {sql}"),params![term,f("from"),f("to")],|r|r.get(0))?;
  let mut st=d.prepare(&format!("select * {sql} order by id desc limit ?4 offset ?5"))?;
  let mut rows=vec![];
@@ -268,7 +344,8 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let total=r.iter().filter(|x|x[5]==m).map(|x|(x[6].as_f64().unwrap()*100.).round() as i64).sum::<i64>();
  summary.push(json!([f("from"),f("to"),f("block"),m,total as f64/100.]));
  }
- let v=json!({"1 Mədaxil":v,"2 Dövrün fakturaları":bills,"3 Cari açıq borc":debt,"4 Yekun":summary});
+ let mut v=json!({"1 Mədaxil":v,"2 Dövrün fakturaları":bills,"3 Cari açıq borc":debt,"4 Yekun":summary});
+ format_report_dates(&mut v);
  let p=dir.join(format!("Hesabat-{}.xlsx",Local::now().format("%s-%f")));excel(&p,&v)?;ensure!(read(&p)?.as_array().unwrap().len()==v["1 Mədaxil"].as_array().unwrap().len());return Ok(json!(p))
  }
  if op=="change"{
