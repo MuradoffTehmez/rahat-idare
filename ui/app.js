@@ -25,7 +25,7 @@ setInterval(async()=>{
  let current=await call('me')
  if([...current].sort().join()!==[...grants].sort().join()){dlg.close();document.querySelectorAll('dialog.inspector').forEach(p=>{p.close();p.remove()});await call('logout');snap=null;role='';data={};staff=[];await login();return}
  await tick()
- }catch(e){}
+ }catch(e){if(String(e).includes('SESSION_EXPIRED')||String(e).includes('Sessiya bağlanıb')||String(e).includes('Giriş tələb olunur')){dlg.close();document.querySelectorAll('dialog.inspector').forEach(p=>{p.close();p.remove()});try{await call('logout')}catch(_){};snap=null;grants=[];staff=[];data={};role=name='';await login();}}
 },30000)
 function mirrorUI(){
  let m=snap?.sync
@@ -208,6 +208,7 @@ function form(op,title,fields,ok='Yadda saxla'){dlg.scrollTop=0;dlg.innerHTML='<
 function notify(e){let el=document.createElement('div');el.className='toast';el.textContent=e;document.body.append(el);el.onclick=()=>el.remove();setTimeout(()=>el.remove(),8000)}
 async function login(){
  isolated=await call('isolated');const first=await call('status')
+ if(!first){const saved=await call('resume');if(saved){name=saved.name;role=saved.role;grants=await call('me');tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return}}
  main.innerHTML='<section class="login"><div class="identity">'+brand+'<small>CAHAN İNŞAAT MMC</small><h1>Gənclər şəhəri</h1><p>Yaşayış kompleksinin idarəetmə sistemi</p><span class="environment">'+(isolated?'SINAQ · ayrıca baza':'Oflayn · yerli reyestr')+'</span></div>'+
  '<div class="sign"><h2>'+(first?'İlk administrator':'Sistemə giriş')+'</h2><p>'+(first?'Bu kompüterdə yerli idarəçi hesabı yaradın.':'Yerli əməkdaş hesabınızla daxil olun.')+'</p>'+
  '<form data-op="'+(first?'init':'login')+'">'+field('name')+field('pw','password')+'<p role="alert" class="error"></p><button>'+(first?'İlk administratoru yarat':'Daxil ol')+'</button></form><small>İKT Departamenti · Muradov Təhməz</small></div></section>'
