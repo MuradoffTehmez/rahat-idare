@@ -318,7 +318,7 @@ document.onclick=async e=>{
 }
 let pending=[]
 document.onsubmit=async e=>{
- e.preventDefault();let el=e.target,op=el.dataset.op,v=Object.fromEntries(new FormData(el)),button=el.querySelector('button')
+ e.preventDefault();let el=e.target,op=el.dataset.op,v=Object.fromEntries(new FormData(el)),button=el.querySelector('button:not([type=button])')
  if(button.disabled)return;button.disabled=true
  const status=el.querySelector('[role=alert]'),caption=button.textContent
  if(status){status.textContent='';button.textContent='Yoxlanılır…';el.setAttribute('aria-busy','true')}
