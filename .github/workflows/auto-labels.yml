@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/auto-labels.yml']
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 permissions:
   issues: write
@@ -17,7 +19,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Apply project labels
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             // Trusted default-branch code only. No PR checkout, code execution or content interpolation.
@@ -229,6 +231,8 @@ jobs:
                   await github.rest.issues.updateLabel({...scope, name, color, description});
                 }
               }
+            }
+            if (bootstrap || context.eventName === 'schedule') {
               const items = await github.paginate(github.rest.issues.listForRepo, {...scope, state: 'open', per_page: 100});
               for (const item of items) await label(item.number, item.title, Boolean(item.pull_request), item.user?.login);
             } else if (context.payload.pull_request) {
