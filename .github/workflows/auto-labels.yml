@@ -1,0 +1,222 @@
+name: Automatic issue and PR labels
+on:
+  issues:
+    types: [opened, edited, reopened]
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/auto-labels.yml']
+  workflow_dispatch:
+permissions:
+  issues: write
+  pull-requests: write
+jobs:
+  categorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Apply project labels
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            // Trusted default-branch code only. No PR checkout, code execution or content interpolation.
+            const palette = {
+              "area: accessibility": [
+                "f143ab",
+                "Əlçatanlıq və oxunaqlılıq"
+              ],
+              "type: bug": [
+                "d73a4a",
+                "Xəta və işləməyən funksiya"
+              ],
+              "type: documentation": [
+                "0075ca",
+                "Sənədləşmə və istifadə qaydaları"
+              ],
+              "status: duplicate": [
+                "cfd3d7",
+                "Təkrarlanan müraciət"
+              ],
+              "type: feature": [
+                "a2eeef",
+                "Yeni funksiya və təkmilləşdirmə"
+              ],
+              "contribution: starter": [
+                "7057ff",
+                "Yeni iştirakçı üçün uyğun iş"
+              ],
+              "contribution: help wanted": [
+                "008672",
+                "İştirakçı köməyi tələb olunur"
+              ],
+              "status: invalid": [
+                "e4e669",
+                "Əsaslandırılmamış və ya etibarsız müraciət"
+              ],
+              "type: question": [
+                "d876e3",
+                "Sual və izah tələbi"
+              ],
+              "status: wontfix": [
+                "8b949e",
+                "İcra olunmayacaq müraciət"
+              ],
+              "type: refactor": [
+                "5319e7",
+                "Kod strukturunun təkmilləşdirilməsi"
+              ],
+              "type: test": [
+                "0e8a16",
+                "Sınaq və keyfiyyət yoxlaması"
+              ],
+              "type: maintenance": [
+                "bfdadc",
+                "Texniki qulluq və konfiqurasiya"
+              ],
+              "area: ui-ux": [
+                "1d76db",
+                "İnterfeys və istifadə rahatlığı"
+              ],
+              "area: rust": [
+                "dea584",
+                "Rust mənbə kodu"
+              ],
+              "area: rfid": [
+                "006b75",
+                "RFID və kart reyestri"
+              ],
+              "area: database": [
+                "0052cc",
+                "Məlumat bazası və arxiv"
+              ],
+              "area: security": [
+                "b60205",
+                "Təhlükəsizlik və məlumat qoruması"
+              ],
+              "area: installer": [
+                "fbca04",
+                "Windows quraşdırıcı və paketləmə"
+              ],
+              "area: ci": [
+                "c5def5",
+                "GitHub Actions və avtomatik yoxlama"
+              ],
+              "area: dependencies": [
+                "6f42c1",
+                "Kitabxana və asılılıq yeniləmələri"
+              ],
+              "status: needs-triage": [
+                "f9d0c4",
+                "Kateqoriyanın dəqiqləşdirilməsi tələb olunur"
+              ]
+            };
+            const aliases = {
+              "accessibility": "area: accessibility",
+              "bug": "type: bug",
+              "documentation": "type: documentation",
+              "duplicate": "status: duplicate",
+              "enhancement": "type: feature",
+              "good first issue": "contribution: starter",
+              "help wanted": "contribution: help wanted",
+              "invalid": "status: invalid",
+              "question": "type: question",
+              "wontfix": "status: wontfix"
+            };
+            function classify(title, paths, isPR) {
+              const t = String(title || "").toLowerCase();
+              const labels = new Set();
+              const add = (label, condition) => { if (condition) labels.add(label); };
+              add("type: bug", /^(fix|bug)(?:\(|:|\])|^\[(bug|xəta)\]|xəta|işləmir|crash|regression/.test(t));
+              add("type: feature", /^(feat|feature)(?:\(|:|\])|^\[(feat|feature|təklif)\]|yeni funksiya|təkmilləşdirmə/.test(t));
+              add("type: documentation", /^docs(?:\(|:)|^\[docs\]|sənədləşmə|documentation|readme/.test(t));
+              add("type: refactor", /^refactor(?:\(|:)|refaktor|refactor/.test(t));
+              add("type: test", /^test(?:\(|:)|sınaq|testlər|testing/.test(t));
+              add("type: maintenance", /^(ci|chore|build)(?:\(|:)|asılılıq|dependabot|dependency|dependencies/.test(t));
+              add("type: question", /^\[(question|sual)\]|^sual:|\?$/.test(t));
+              add("area: ui-ux", /ui[ /-]?ux|interfeys|dizayn|cədvəl|zebra|theme|mövzu/.test(t));
+              add("area: rust", /\brust\b/.test(t));
+              add("area: rfid", /rfid|wiegand|bas-ip|kart reyestr/.test(t));
+              add("area: database", /sqlite|database|məlumat bazası|verilənlər bazası|arxiv/.test(t));
+              add("area: security", /security|təhlükəsizlik|codeql|məxfi məlumat/.test(t));
+              add("area: installer", /installer|setup|quraşdırıcı|paketləmə/.test(t));
+              add("area: ci", /\bci\b|github actions|workflow|avtomatik yoxlama/.test(t));
+              add("area: dependencies", /dependabot|dependency|dependencies|asılılıq/.test(t));
+              add("area: accessibility", /accessibility|əlçatanlıq/.test(t));
+              if (isPR) for (const path of paths) {
+                add("area: ui-ux", /^(ui|icons)\//.test(path));
+                add("area: rust", /\.rs$/.test(path));
+                add("area: rfid", /^src\/(?:access|sync|snapshot|rfid)[^/]*\.rs$/.test(path));
+                add("area: database", /^src\/(?:schema\.sql|archive\.rs|snapshot\.rs|sync\.rs)$/.test(path));
+                add("area: security", /^SECURITY\.md$|^src\/(?:access|bundle|transfer)\.rs$|^\.githooks\/|^scripts\/check.public.diff|codeql/i.test(path));
+                add("area: installer", /^(?:setup\.rs|uninstall\.rs|package\.ps1|build-local\.ps1|tauri\.conf\.json|brand\.)/.test(path));
+                add("area: ci", /^\.github\/(?:workflows|dependabot\.yml)/.test(path));
+                add("area: dependencies", /^(Cargo\.toml|Cargo\.lock|\.github\/dependabot\.yml)$/.test(path));
+                add("type: documentation", /\.md$|^docs\//i.test(path));
+                add("type: test", /(^|\/)tests?(\/|\.rs$)/.test(path));
+              }
+              if (!isPR && ![...labels].some(x => x.startsWith("type:"))) labels.add("status: needs-triage");
+              if (isPR && labels.size === 0) labels.add("status: needs-triage");
+              return [...labels];
+            }
+            const scope = context.repo;
+            const existing = new Set((await github.paginate(github.rest.issues.listLabelsForRepo, {...scope, per_page: 100})).map(l => l.name));
+            const bootstrap = context.eventName === 'push' || context.eventName === 'workflow_dispatch';
+            if (bootstrap) {
+              for (const [oldName, newName] of Object.entries(aliases)) {
+                if (existing.has(oldName) && !existing.has(newName)) {
+                  const [color, description] = palette[newName];
+                  await github.rest.issues.updateLabel({...scope, name: oldName, new_name: newName, color, description});
+                  existing.delete(oldName);
+                  existing.add(newName);
+                } else if (existing.has(oldName) && existing.has(newName)) {
+                  core.warning('Both legacy and canonical labels exist; preserving both for manual review.');
+                }
+              }
+            }
+            async function ensureLabel(name) {
+              if (existing.has(name)) return;
+              const [color, description] = palette[name];
+              try { await github.rest.issues.createLabel({...scope, name, color, description}); }
+              catch (error) {
+                if (error.status !== 422) throw error;
+                await github.rest.issues.getLabel({...scope, name});
+              }
+              existing.add(name);
+            }
+            async function label(number, title, isPR) {
+              // Only use GitHub metadata, never execute contributor title content.
+              const prefix = (isPR ? 'PR #' : 'Issue #') + number + ' — ';
+              const current = String(title || '');
+              const clean = current.replace(/^(?:(?:PR|Issue)\s*)?#\d+\s*(?:[—:-]\s*)?/i, '');
+              if (!current.startsWith(prefix)) {
+                const updatedTitle = (prefix + clean).slice(0, 256);
+                if (isPR) await github.rest.pulls.update({...scope, pull_number: number, title: updatedTitle});
+                else await github.rest.issues.update({...scope, issue_number: number, title: updatedTitle});
+              }
+              const files = isPR ? await github.paginate(github.rest.pulls.listFiles, {...scope, pull_number: number, per_page: 100}) : [];
+              const selected = classify(clean, files.map(file => file.filename), isPR);
+              const assigned = new Set((await github.paginate(github.rest.issues.listLabelsOnIssue, {...scope, issue_number: number, per_page: 100})).map(l => l.name));
+              const missing = selected.filter(name => !assigned.has(name));
+              for (const name of missing) await ensureLabel(name);
+              if (missing.length) await github.rest.issues.addLabels({...scope, issue_number: number, labels: missing});
+              core.info('Processed #' + number + ': ' + missing.length + ' new labels.');
+            }
+            if (bootstrap) {
+              for (const name of Object.keys(palette)) {
+                await ensureLabel(name);
+                const {data: current} = await github.rest.issues.getLabel({...scope, name});
+                const [color, description] = palette[name];
+                if (current.color !== color || current.description !== description) {
+                  await github.rest.issues.updateLabel({...scope, name, color, description});
+                }
+              }
+              const items = await github.paginate(github.rest.issues.listForRepo, {...scope, state: 'open', per_page: 100});
+              for (const item of items) await label(item.number, item.title, Boolean(item.pull_request));
+            } else if (context.payload.pull_request) {
+              const pr = context.payload.pull_request;
+              await label(pr.number, pr.title, true);
+            } else if (context.payload.issue) {
+              const issue = context.payload.issue;
+              await label(issue.number, issue.title, false);
+            }
