@@ -6,6 +6,7 @@ mod access;
 mod archive;
 mod transfer;
 mod session;
+mod rfid_capture;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -30,7 +31,7 @@ fn protect(bytes:&[u8],encrypt:bool)->Result<Vec<u8>>{
  }
 }
 #[derive(Default)]
-struct Session{name:String,role:String,revision:i64,expires_at:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>}
+struct Session{name:String,role:String,revision:i64,expires_at:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>,capture:rfid_capture::Capture}
 fn rows(db:&Db,q:&str)->Result<V>{
  let mut st=db.prepare(q)?;
  let n=st.column_count();
@@ -204,7 +205,8 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  let can=|k:&str|admin || grants.iter().any(|a|a==k);
  let allowed=match op{
- "query"|"snapshot"|"archiveExport"=>true,"refresh"=>can("cards"),"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
+ "rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
+ "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
  "user"=>admin,"export"=>can("export")&&can("report"),
@@ -213,6 +215,46 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
  ensure!(allowed,"İcazə yoxdur");
+ match op {
+    "rfidCaptureStart" => {
+        let path = rfd::FileDialog::new()
+            .add_filter("Yerli jurnal", &["tsv", "log", "txt"])
+            .pick_file()
+            .ok_or_else(|| anyhow::anyhow!("Fayl seçilmədi"))?;
+        ensure!(s.expires_at > session::now(), "SESSION_EXPIRED");
+        s.capture.start(path)?;
+        if a["autoRecord"] == true {
+            s.capture.enable_recording();
+        }
+        return Ok(s.capture.status());
+    }
+    "rfidCapturePoll" => {
+        let result = s.capture.poll_and_record(&mut d, &s.name);
+        if result.is_err() {
+            s.capture = Default::default();
+        }
+        return result;
+    }
+    "rfidCaptureStop" => {
+        s.capture = Default::default();
+        return Ok(s.capture.status());
+    }
+    "rfidCaptureStatus" => return Ok(s.capture.status()),
+    "rfidCaptureExport" => {
+        let mut statement = d.prepare("SELECT uid, strftime('%d.%m.%Y %H:%M',first_seen,'+4 hours'), actor FROM rfid_intake ORDER BY first_seen, uid")?;
+        let mut report = vec![json!(["UID", "İlk oxunuş (Bakı vaxtı)", "Əməkdaş"])];
+        for row in statement.query_map([], |row| {
+            Ok([row.get::<_, String>(0)?, row.get(1)?, row.get(2)?])
+        })? {
+            report.push(json!(row?));
+        }
+        let filename = format!("RFID-jurnal-{}.xlsx", chrono::Utc::now().format("%Y%m%d-%H%M%S-%f"));
+        let destination = dir.join(filename);
+        excel(&destination, &json!(report))?;
+        return Ok(json!(destination));
+    }
+    _ => {}
+ }
  if op=="auditPage"{
  let term=format!("%{}%",f("query"));
  let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp,'+4 hours')>=?2) and (?3='' or date(stamp,'+4 hours')<=?3)";

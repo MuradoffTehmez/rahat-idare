@@ -117,3 +117,50 @@ pub fn approve(d:&Db,p:&Path,code:&str,actor:&str)->Result<()>{
  tx.execute("insert into audit(actor,action,detail) values(?,'RFID • yerli müqayisə istisnası',?)",params![actor,id])?;
  tx.commit()?;Ok(())
 }
+
+#[test]
+fn v5_workbook_live_mirror_keeps_full_uid_and_retries_unchanged_source() -> Result<()> {
+ use rust_xlsxwriter::Workbook;
+ use std::time::{SystemTime,Duration};
+ fn workbook(path:&Path, uid:Option<&str>, age:u64)->Result<()> {
+  let mut w=Workbook::new();
+  let units=w.add_worksheet().set_name("Mənzillər")?;
+  units.write_string(4,1,"U")?.write_string(4,2,"C")?;
+  let cards=w.add_worksheet().set_name("RFID kartları")?;
+  cards.write_string(6,1,"C")?.write_string(6,2,"A")?
+       .write_string(6,5,"2")?.write_string(6,6,if uid.is_some(){"1"}else{"0"})?
+       .write_string(6,14,"TEST-A")?;
+  if let Some(uid)=uid {
+   cards.write_string(6,9,uid)?.write_string(6,15,"TEST-A")?;
+  }
+  let journal=w.add_worksheet().set_name("Əməliyyat jurnalı")?;
+  journal.write_string(0,0,"Tarix")?;
+  if let Some(uid)=uid {
+   journal.write_string(1,0,"2026-01-01 10:00:00")?.write_string(1,1,"C")?
+          .write_string(1,4,uid)?.write_string(1,5,"TEST-A")?
+          .write_string(1,6,"Aktiv")?.write_string(1,7,"Göndərildi")?;
+  }
+  w.add_worksheet().set_name("Admin kartları")?.write_string(0,0,"Başlıq")?;
+  w.add_worksheet().set_name("Mərtəbələr")?.write_string(0,0,"Başlıq")?;
+  w.save(path)?;
+  std::fs::OpenOptions::new().write(true).open(path)?.set_modified(SystemTime::now()-Duration::from_secs(age))?;
+  Ok(())
+ }
+ let root=std::env::temp_dir().join(format!("gencler-v5-{}-{}",std::process::id(),chrono::Utc::now().timestamp_nanos_opt().unwrap()));
+ std::fs::create_dir(&root)?;
+ let path=root.join("v5-fixture.xlsx");
+ let mut db=Db::open_in_memory()?;
+ db.execute_batch(include_str!("schema.sql"))?;
+ db.execute("insert into snapshot values(1,?)",[json!({"tables":{"Mənzillər":[["U","U","C"]]}}).to_string()])?;
+ db.execute("insert into units(id,code) values('U','C')",[])?;
+ workbook(&path,None,10)?;
+ assert_eq!(refresh(&mut db,Some(path.clone()),"administrator")?["cards"],0);
+ let uid="09007199254740993";
+ workbook(&path,Some(uid),5)?;
+ assert_eq!(refresh(&mut db,None,"administrator")?["cards"],1);
+ assert!(refresh(&mut db,None,"administrator")?.is_null());
+ let stored:String=db.query_row("select uid from cards",[],|r|r.get(0))?;
+ assert_eq!(stored,uid);
+ assert_eq!(one(&db,"select count(*) from cards")?,1);
+ Ok(())
+}
