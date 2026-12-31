@@ -205,7 +205,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  let can=|k:&str|admin || grants.iter().any(|a|a==k);
  let allowed=match op{
- "rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
+ "rfidRegistrationStatus"|"rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
  "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
@@ -239,6 +239,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
         s.capture = Default::default();
         return Ok(s.capture.status());
     }
+    "rfidRegistrationStatus" => return rfid_capture::registration_status(&d,&s.capture),
     "rfidCaptureStatus" => return Ok(s.capture.status()),
     "rfidCaptureExport" => {
         let mut statement = d.prepare("SELECT uid, strftime('%d.%m.%Y %H:%M',first_seen,'+4 hours'), actor FROM rfid_intake ORDER BY first_seen, uid")?;

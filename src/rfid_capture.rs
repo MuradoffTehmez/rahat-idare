@@ -236,6 +236,7 @@ mod tests {
                 "rfidCaptureStop",
                 "rfidCaptureStatus",
                 "rfidCaptureExport",
+                "rfidRegistrationStatus",
                 "refresh",
                 "source",
             ] {
@@ -296,4 +297,52 @@ mod tests {
         );
         Ok(())
     }
+}
+
+fn apartment_block(code: &str) -> Option<char> {
+    let c=code.as_bytes();
+    if c.len()!=4 || !c.iter().all(u8::is_ascii_digit) || !(b'1'..=b'6').contains(&c[0]) { return None; }
+    let b=c[0]-b'0';
+    let floor=(c[1]-b'0')*10+(c[2]-b'0');
+    let apt=c[3]-b'0';
+    let max_floor=if b<3 {9} else if b<5 {11} else {13};
+    let max_apt=if b<5 {8} else {7};
+    if floor<2 || floor>max_floor || apt<1 || apt>max_apt { return None; }
+    Some(char::from(b'A'+b-1))
+}
+
+/// Read the actual authorized local registry, not estimated figures or test placeholders.
+pub fn registration_status(db: &crate::Db, capture: &Capture) -> Result<Value> {
+    use std::collections::BTreeMap;
+    let mut snapshot=crate::snapshot::get(db)?;
+    crate::sync::overlay(db,&mut snapshot)?;
+    let planned=snapshot["tables"]["Mənzillər"].as_array().map(|rows|rows.iter().filter_map(|row|row[0].as_str()).collect::<std::collections::BTreeSet<_>>());
+    let mut expected=BTreeMap::new();
+    for row in snapshot["tables"]["RFID kartları"].as_array().into_iter().flatten() {
+        if let (Some(id),Some(group))=(row[0].as_str(),row[14].as_str()) {
+            expected.insert(id.to_owned(),group.to_owned());
+        }
+    }
+    let mut slots=BTreeMap::<String,Vec<i64>>::new();
+    let mut statement=db.prepare("SELECT unit,slot FROM cards ORDER BY unit,slot")?;
+    for item in statement.query_map([],|r| Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?)))? {
+        let (id,slot)=item?;
+        if (1..=4).contains(&slot){slots.entry(id).or_default().push(slot);}
+    }
+    let mut statement=db.prepare("SELECT id,coalesce(code,''),coalesce(nullif(resident,''),owner,'') FROM units ORDER BY code,id")?;
+    let mut apartments=Vec::new();
+    for item in statement.query_map([],|r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?)))? {
+        let (id,code,name)=item?;
+        if planned.as_ref().is_some_and(|ids|!ids.contains(id.as_str())){continue;}
+        let Some(block)=apartment_block(&code) else {continue};
+        apartments.push(json!({"id":id,"code":code,"name":name,"block":block.to_string(),
+            "slots":slots.get(&id).cloned().unwrap_or_default(),"groups":expected.get(&id).cloned().unwrap_or_default()}));
+    }
+    let mut log=Vec::new();
+    for row in snapshot["tables"]["Əməliyyat jurnalı"].as_array().into_iter().flatten().rev().take(10) {
+        log.push(json!({"time":row[1],"code":row[2],"slot":row[4],"uid":row[5]}));
+    }
+    let admin_count=snapshot["sync"]["admin"].as_u64().or_else(||snapshot["tables"]["Admin kartları"].as_array().map(|rows|rows.iter().filter_map(|row|row[2].as_str()).filter(|uid|!uid.is_empty()).collect::<std::collections::BTreeSet<_>>().len() as u64));
+    Ok(json!({"apartments":apartments,"sourceConfigured":snapshot["sync"].is_object(),
+        "sourceTime":snapshot["sync"]["time"],"adminCards":admin_count,"capture":capture.status(),"log":log}))
 }
