@@ -2,6 +2,7 @@ use super::snapshot::sheet;
 use super::*;
 use std::collections::{BTreeMap as Map,BTreeSet as Set};
 use std::time::UNIX_EPOCH;
+fn groups(s:&str)->Set<&str>{s.split(',').map(str::trim).collect()}
 fn stamp(p:&Path)->Result<i64>{
  Ok(p.metadata()?.modified()?.duration_since(UNIX_EPOCH)?.as_millis() as i64)
 }
@@ -14,6 +15,9 @@ fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<
  codes.insert(r[2].as_str().unwrap_or_default().to_string(),r[0].as_str().unwrap_or_default().to_string());
  }
  ensure!(rows.len()==codes.len() && !rows.is_empty(),"Mənzil sayı dəyişib");
+ let mut standards=Map::<String,Map<String,usize>>::new();
+ for r in rows{*standards.entry(r[1].clone()).or_default().entry(r[13].clone()).or_default()+=1;}
+ let mut exceptions=vec![];
  let mut seen=Set::new();let mut normalized=vec![];
  for r in rows{
  let id=codes.get(&r[0]).ok_or(anyhow::anyhow!("Kod fərqi"))?;
@@ -21,6 +25,15 @@ fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<
  let count=[8,9].iter().filter(|&&j|!r[j].is_empty()).count();
  ensure!(r[5].parse::<usize>()?==count && r[4].parse::<usize>()?==2,"Kart sayı uyğun deyil");
  if count==2{complete+=1}else if next.is_empty(){next=id.clone()}
+ if !r[13].is_empty(){
+ let typical=standards[&r[1]].iter().max_by_key(|(_,n)|*n).unwrap().0;
+ if typical!=&r[13]{
+ ensure!(tx.query_row("select count(*) from approved_access where unit=? and expected=?",params![id,r[13]],|z|z.get::<_,i64>(0))?==1,"Təsdiqlənməmiş qeyri-standart icazə");
+ exceptions.push(id.clone());
+ }
+ for (uid,actual) in [(8,14),(9,16)]{
+ if !r[uid].is_empty(){ensure!(groups(&r[actual])==groups(&r[13]),"Faktiki qrup fərqi");}
+ }}
  let mut row=r.clone();row.insert(0,id.clone());normalized.push(row);
  for j in [8,9]{
  let uid=&r[j];if uid.is_empty(){continue}
@@ -43,7 +56,7 @@ fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<
  ensure!(events.len()>=prev["Əməliyyat jurnalı"].as_array().unwrap().len() && admin.len()==prev["Admin kartları"].as_array().unwrap().len() && floors.len()==prev["Mərtəbələr"].as_array().unwrap().len(),"Natamam fayl");
  ensure!(modified>=one(&tx,"select modified from mirror")?,"Köhnə mənbə");
  }
- let meta=json!({"path":p,"time":Local::now().to_rfc3339(),"cards":cardcount,"full":complete,"total":rows.len(),"next":next,"current":current,"hash":hash});
+ let meta=json!({"exceptions":exceptions,"path":p,"time":Local::now().to_rfc3339(),"admin":uids.len()-cardcount,"cards":cardcount,"full":complete,"total":rows.len(),"next":next,"current":current,"hash":hash});
  let body=json!({"RFID kartları":normalized,"Əməliyyat jurnalı":events,"Admin kartları":admin,"Mərtəbələr":floors});
  tx.execute("insert or replace into mirror values(1,?,?,?,?,?)",params![p.to_str().unwrap(),modified,hash,meta.to_string(),body.to_string()])?;
  tx.execute("insert into audit(actor,action,detail) values(?,'RFID',?)",params![actor,meta.to_string()])?;
@@ -89,4 +102,18 @@ fn card_update()->Result<()>{
  row[9]="00000000000002AB".into();run(row.clone(),4)?;
  row[8].clear();row[5]="1".into();ensure!(run(row,5).is_err());
  ensure!(one(&db,"select count(*) from cards")?==2);Ok(())
+}
+pub fn approve(d:&Db,p:&Path,code:&str,actor:&str)->Result<()>{
+ let rows=sheet(p,"RFID kartları",7,"BCDEFGHIJKLMNOPQRST")?;
+ let mut selected=rows.iter().filter(|x|x[0]==code);
+ let r=selected.next().ok_or(anyhow::anyhow!("Ev kodu tapılmadı"))?;
+ ensure!(selected.next().is_none()&&!r[13].is_empty()&&r[13]==r[14]&&r[14]==r[16]&&r[18]=="Uyğundur");
+ ensure!(rows.iter().filter(|x|x[1]==r[1]&&x[13]==r[13]).count()==1);
+ let snapshot=snapshot::get(d)?;
+ let units=snapshot["tables"]["Mənzillər"].as_array().unwrap();
+ let id=units.iter().find(|x|x[2]==code).and_then(|x|x[0].as_str()).ok_or(anyhow::anyhow!("ID yoxdur"))?;
+ let tx=d.unchecked_transaction()?;
+ tx.execute("insert into approved_access(unit,expected) values(?,?)",params![id,r[13]])?;
+ tx.execute("insert into audit(actor,action,detail) values(?,'RFID • yerli müqayisə istisnası',?)",params![actor,id])?;
+ tx.commit()?;Ok(())
 }

@@ -34,12 +34,30 @@ fn install(smoke:bool)->io::Result<()>{
  fs::write(&dll_tmp,include_bytes!("WebView2Loader.dll"))?;
  fs::rename(dll_tmp,loader)?;
  fs::rename(tmp,&exe)?;
- if !smoke && !ps(r#"$ErrorActionPreference='Stop';$w=New-Object -ComObject WScript.Shell;$l=$w.CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'Gencler Seheri.lnk'));$l.TargetPath=$env:GS_APP;$l.Save()"#,&exe)?{return Err(io::Error::other("Start menyusu"))}
+ fs::write(dir.join("Uninstall.exe"),include_bytes!("uninstaller-stub.exe"))?;
+ if !smoke && !ps(r#"
+ $ErrorActionPreference='Stop'
+ $dir=Split-Path -Parent $env:GS_APP
+ $programs=[Environment]::GetFolderPath('Programs')
+ $w=New-Object -ComObject WScript.Shell
+ $path=Join-Path $programs 'Gənclər şəhəri.lnk'
+ $old=Join-Path $programs 'Gencler Seheri.lnk'
+ if((Test-Path -LiteralPath $old) -and !(Test-Path -LiteralPath $path) -and $w.CreateShortcut($old).TargetPath -eq $env:GS_APP){Rename-Item -LiteralPath $old -NewName 'Gənclər şəhəri.lnk'}
+ $l=$w.CreateShortcut($path)
+ if($l.TargetPath -and $l.TargetPath -ne $env:GS_APP){throw 'Start menyusunda eyni adlı başqa proqram var'}
+ $l.TargetPath=$env:GS_APP;$l.WorkingDirectory=$dir;$l.IconLocation=$env:GS_APP+',0';$l.Save()
+ $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\az.gencler.local'
+ New-Item -Path $key -Force|Out-Null
+ $fields=@{DisplayName='Gənclər şəhəri';DisplayVersion='0.2.0';Publisher='Cahan İnşaat MMC • İKT Departamenti';InstallLocation=$dir;DisplayIcon=$env:GS_APP+',0';UninstallString=('"'+(Join-Path $dir 'Uninstall.exe')+'"')}
+ foreach($k in $fields.Keys){New-ItemProperty -Path $key -Name $k -Value $fields[$k] -PropertyType String -Force|Out-Null}
+ foreach($k in 'NoModify','NoRepair'){New-ItemProperty -Path $key -Name $k -Value 1 -PropertyType DWord -Force|Out-Null}
+ if((Get-ItemProperty $key).InstallLocation -ne $dir -or !(Test-Path -LiteralPath $path)){exit 1}
+ "#,&exe)?{return Err(io::Error::other("Windows qeydiyyatı tamamlanmadı"))}
  Ok(())
 }
 fn main(){
  let smoke=std::env::args().nth(1).as_deref()==Some("--smoke");
  if !smoke && msg("Gənclər şəhəri tətbiqi cari istifadəçi üçün quraşdırılsın? Lazım gələrsə Microsoft WebView2 də quraşdırılacaq. Yeniləmə zamanı tətbiqi bağlayın.",36)!=6{return}
  if let Err(e)=install(smoke){if !smoke{msg(&e.to_string(),16);}std::process::exit(1)}
- if !smoke{msg("Hazırdır. Start menyusundan Gencler Seheri seçin.",64);}
+ if !smoke{msg("Hazırdır. Start menyusundan Gənclər şəhəri seçin.",64);}
 }

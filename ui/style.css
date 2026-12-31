@@ -22,4 +22,64 @@ body.dark.matrix.glass.native{background:#06150da6}
 .matrix strong,.matrix small,.matrix .link{color:#71e8ab}
 }
 @media print{body,body.dark,body.glass{background:#fff!important;color:#000!important;color-scheme:light}}
+@media screen{
+body{--stripe:#f2f7ff;--hover:#d9ecff;--chosen:#b7ddfa;--muted:#466485;--rail:#173247}
+body.dark{--stripe:#1b354d;--hover:#264966;--chosen:#305c7e;--muted:#bdd7ed;--rail:#091926}
+body.dark.matrix{--stripe:#112f23;--hover:#1c4834;--chosen:#27563d;--muted:#89e9ba;--rail:#091c13}
+*{scrollbar-color:var(--muted) var(--bg);scrollbar-width:auto}
+aside{background:var(--rail)}
+body :is(select,option,input,textarea,button.soft,details,dialog){color:var(--ink);background-color:var(--paper);border-color:var(--line)}
+body select{max-width:min(100%,310px);min-width:90px;text-overflow:ellipsis}
+body button.link,body small:not(aside small){color:var(--muted)}
+body .scroll{max-height:clamp(190px,54vh,720px);max-width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+body .scroll:focus-visible{outline:2px solid var(--muted)}
+body table{border-collapse:separate;border-spacing:0}
+tbody>tr{--row:var(--paper)}
+tbody>tr:nth-child(even){--row:var(--stripe)}
+tbody>tr:hover{--row:var(--hover)}
+tbody>tr:focus-within,tbody>tr[aria-selected=true]{--row:var(--chosen)}
+body table tbody tr>td{background:var(--row);color:var(--ink);vertical-align:top}
+body table thead th{position:sticky;top:0;z-index:2;background:var(--rail);color:white}
+body table :is(th,td):first-child{position:sticky;left:0;z-index:1;max-width:220px;white-space:normal;overflow-wrap:anywhere;box-shadow:1px 0 var(--line)}
+body table thead th:first-child{z-index:3}
+td details[open]{min-width:235px;max-width:45vw;white-space:normal;overflow-wrap:anywhere}
+dialog{max-height:90dvh;overflow:auto;width:min(1060px,94vw)}
+dialog .dismiss{position:sticky;top:0;float:right;z-index:8;font-size:21px;padding:4px 12px}
+dialog>h2{margin-top:0;padding-right:46px}
+dialog:has(.secret){overflow-wrap:anywhere}
+nav{flex-wrap:wrap}
+}
+@media print{.secret,.dismiss,button:not(.link){display:none!important}table,tr,td,th,article,details{background:white!important;color:black!important}th,td{position:static!important;white-space:normal!important;overflow-wrap:anywhere}table{table-layout:fixed;width:100%}.scroll{max-height:none!important;overflow:visible!important}}
+
+@media screen {
+header{z-index:6}
+body :is(.chooser,.chooser button){background:var(--paper);color:var(--ink);border:1px solid var(--line);text-align:left}
+.chooser{position:fixed;inset:auto;margin:0;border-radius:12px;padding:6px;box-shadow:0 8px 25px #06182b38}
+.chooser input,.chooser button{width:100%;padding:8px}
+.chooser>div{overflow:auto;max-height:min(210px,38vh);margin-top:6px}
+body .chooser button[aria-selected=true]{background:var(--chosen)}
+body .chooser button:hover,body .soft:hover{background:var(--hover)}
+body .linked :is(th,td):first-child{width:110px;min-width:110px;max-width:110px}
+body .linked :is(th,td):nth-child(2){position:sticky;left:110px;z-index:1;box-shadow:1px 0 var(--line)}
+body .linked th:nth-child(2){z-index:3}
+.credentials{display:flex;align-items:center;gap:5px;font-size:12px;padding-top:5px}
+.credentials button{padding:6px}
+.permit{display:flex;align-items:center;padding:8px;border-bottom:1px solid var(--line)}
+.permit input{accent-color:var(--accent)}
+dt{font-weight:650;color:var(--muted)}
+dd{margin:4px 0 12px}
+body .cards article:first-child,body .active{background:var(--accent)}
+body button:not(.soft,.link):hover{filter:brightness(1.13)}
+body.dark{--accent:#096e68}
+body.dark.matrix{--accent:#12603e}
+body.dark.matrix button:hover{background:#166842;color:#fff}
+body .toast{background:var(--rail);color:white;z-index:9}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(2,1fr)}section{padding:0 14px}strong{font-size:18px}}
+}
+@media print{td details{white-space:normal}.credentials,.chooser{display:none!important}}
+
+.fields{display:grid;grid-template-columns: minmax(110px,1fr) minmax(150px,2fr) minmax(110px,1fr) minmax(150px,2fr);gap:8px}
+.fields dd{margin:0}
+details>summary{cursor:pointer}
+@media screen{dialog nav{padding:6px 0 12px}dialog nav button{margin-right:6px}td details{padding:2px 6px;margin:0;box-shadow:none}table tbody tr td{padding:10px 12px}body .scroll:has(.linked){max-height:clamp(185px,48vh,650px)}.login p{line-height:1.45}}
 

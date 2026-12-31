@@ -11,15 +11,50 @@ pub fn sheet(p:&Path,name:&str,start:u32,letters:&str)->Result<Vec<Row>>{
  ensure!(a.height()<100000 && a.width()<200);
  let mut out=vec![];
  for i in start-1..=a.end().unwrap_or_default().0{
+ for b in letters.bytes(){
+ if matches!((name,b),("RFID kartları",b'J'|b'K')|("Admin kartları",b'D')|("Əməliyyat jurnalı",b'E')){
+ if let Some(cell)=a.get_value((i,(b-b'A') as u32)){
+ ensure!(matches!(cell,calamine::Data::String(_)|calamine::Data::Empty),"{}!{}{} • UID mətn olmalıdır. Rəqəm bərpa edilmir.",name,b as char,i+1);
+ }}}
  let row:Row=letters.bytes().map(|b|a.get_value((i,(b-b'A') as u32)).map(|x|x.to_string().trim().to_string()).unwrap_or_default()).collect();
  if row.iter().any(|s|!s.is_empty()){out.push(row)}
  }
  Ok(out)
 }
-fn cents(s:&str)->Result<i64>{
- let x=s.replace(',',"").parse::<f64>()?*100.;
- ensure!(x.is_finite() && x.abs()<1e13 && (x-x.round()).abs()<0.001,"Qəpik dəqiqliyi");
- Ok(x.round() as i64)
+pub fn cents(s:&str)->Result<i64>{
+ let s=s.trim();let neg=s.starts_with('-');let raw=s.strip_prefix('-').unwrap_or(s);
+ let (whole,frac)=if let Some(pair)=raw.split_once('.') {pair}else{raw.split_once(',').unwrap_or((raw,""))};
+ let groups=whole.split(',').collect::<Vec<_>>();
+ ensure!(groups.len()==1||groups[0].len()<=3&&groups[1..].iter().all(|x|x.len()==3),"Minlik formatı");
+ let whole=groups.concat();
+ ensure!(!whole.is_empty()&&whole.len()<=11&&frac.len()<=2&&whole.bytes().chain(frac.bytes()).all(|b|b.is_ascii_digit()),"Məbləğ formatı • iki qəpik rəqəmi");
+ let n=whole.parse::<i64>()?*100+format!("{:0<2}",frac).parse::<i64>()?;
+ Ok(if neg{-n}else{n})
+}
+#[test]
+fn excel_precision()->Result<()>{
+ let p=std::env::temp_dir().join(format!("precision-{}.xlsx",std::process::id()));
+ let ids=["9007199254740992","9007199254740993","12345678901234561","12345678901234562","00000000000001AB"];
+ let db=Db::open_in_memory()?;db.execute_batch("create table mirror_test(uid text primary key)")?;
+ for bad in [false,true]{
+ let mut w=rust_xlsxwriter::Workbook::new();
+ let s=w.add_worksheet();s.write_number(0,0,25.50)?.write_string(1,0,"25.50")?.write_string(2,0,"25,50")?;
+ let tabs=[("RFID kartları",9,"J"),("Admin kartları",3,"D"),("Əməliyyat jurnalı",4,"E")];
+ for (tab,col,_) in tabs{let sh=w.add_worksheet();sh.set_name(tab)?;
+ for (i,id) in ids.iter().enumerate(){sh.write_string(i as u32,col,*id)?;}
+ if bad{sh.write_number(5,col,12345678901234561.0)?;}}
+ w.save(&p)?;
+ for x in sheet(&p,"#",1,"A")?{assert_eq!(cents(&x[0])?,2550)}
+ for (tab,_,letter) in tabs{let rows=sheet(&p,tab,1,letter);
+ if bad{assert!(rows.unwrap_err().to_string().contains(&format!("{tab}!{letter}6")));continue}
+ for x in rows?{db.execute("insert or ignore into mirror_test values(?)",[&x[0]])?;}}
+ let found=db.prepare("select uid from mirror_test order by rowid")?.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+ assert_eq!(found,ids);
+ let export=p.with_extension("export.xlsx");
+ let table=json!(found.iter().map(|id|vec![id]).collect::<Vec<_>>());
+ excel(&export,&table)?;assert_eq!(read(&export)?,table);std::fs::remove_file(export)?;
+ }
+ std::fs::remove_file(p)?;Ok(())
 }
 pub fn fingerprint(p:&Path)->Result<String>{Ok(format!("{:x}",Sha256::digest(std::fs::read(p)?)))}
 fn stats(rows:&[Row],i:usize)->Result<i64>{rows.iter().try_fold(0,|a,r|Ok(a+cents(&r[i])?))}
@@ -30,8 +65,8 @@ fn key(r:&Row,idx:&[usize])->String{idx.iter().map(|&i|r[i].as_str()).collect::<
 fn lookup(r:&Vec<Row>,idx:&[usize])->Map<String,String>{
  let mut m=Map::new();for row in r{m.entry(key(row,idx)).and_modify(|v:&mut String|v.clear()).or_insert(row[0].clone());}m
 }
-pub fn parse(path:&Path,folder:&Path)->Result<V>{
- let mut hashes=vec![fingerprint(path)?];
+pub fn parse(path:&Path)->Result<V>{
+ let hashes=vec![fingerprint(path)?];
  let mut tables=Map::<String,Vec<Row>>::new();
  for (name,start,cols) in [
  ("Mənzillər",5,"BCDEFGHIJKL"),("Əmlaklar",7,"BCDEFGHIJK"),
@@ -51,109 +86,36 @@ pub fn parse(path:&Path,folder:&Path)->Result<V>{
  let ids:Map<_,_>=props.iter().map(|r|(r[0].clone(),r[1].clone())).collect();
  let codes=lookup(main,&[1]);ensure!(codes.len()==main.len());
  for r in main.iter().chain(&tables["Sakin hesabları"]){ensure!(ids.get(&r[0])==Some(&r[1]),"Əmlak ID / kod uyğunluğu")}
- let addr=lookup(props,&[2,3,4,5]);let short=lookup(props,&[2,3,5]);
- let norm=|x:String|x.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
- let mut names=Map::<String,String>::new();
- for p in props{
- let mut add=|n:String|{
- if !n.is_empty(){let k=format!("{}:{}",key(p,&[2,3,5]),norm(n));
- let old=names.entry(k).or_insert(p[0].clone());if *old!=p[0]{old.clear()}}
- };
- add(p[6].clone());
- for acc in &tables["Sakin hesabları"]{if acc[0]==p[0]{add(format!("{} {}",acc[2],acc[3]));}}
- for acc in &tables["Hesab girişləri"]{if addr.get(&key(acc,&[3,4,5,6]))==Some(&p[0]){add(format!("{} {}",acc[7],acc[8]));}}
- }
- let link=|x:&Row,col:&[usize],i:usize|{
- let a=key(x,col);let k=format!("{}:{}",a,norm(format!("{} {}",x[i],x[i+1])));
- names.get(&k).or_else(||short.get(&a))
- };
+ let addr=lookup(props,&[2,3,4,5]);let usernames=lookup(&tables["Sakin hesabları"],&[8]);
  let mut units=vec![];
  for p in props{
- let m=main.iter().find(|r|r[0]==p[0]);
+ let m=main.iter().find(|r|r[0]==p[0]);if m.is_none(){continue}
  let get=|i:usize|m.map(|r|r[i].clone()).unwrap_or_default();
  let complex=tables["Hesab girişləri"].iter().find(|r|addr.get(&key(r,&[3,4,5,6]))==Some(&p[0])).map(|r|r[2].clone()).unwrap_or_default();
  units.push(json!([p[0],p[1],complex,p[2],p[3],p[4],p[5],p[8],p[7],"",p[6],get(5),get(6),get(10)]));
  }
- let mut files=vec![];
- for entry in std::fs::read_dir(folder)?{
- let p=entry?.path();let n=p.file_name().unwrap().to_string_lossy().to_lowercase();
- if !n.ends_with(".xlsx"){continue}
- let spec=if n.contains("-transactions-with-invoices-"){("Bölgü",4,"ABCDEFGHIJKLMN")}
- else if n.contains("-transactions-"){("Mədaxil",4,"ABCDEFGHIJKLMNOPQ")}
- else if n.contains("-invoices-"){("Fakturalar",4,"ABCDEFGHIJKLMNOPQRSTU")}
- else if n.starts_with("borclu-"){("Borclar",4,"ABCDEFGHIJKLMNO")}
- else if n.starts_with("gencler seherciyi-"){("Hesabat",1,"ABCDEFGHIJKLMN")}
- else{continue};files.push((p,spec))
- }
- files.sort();
- let mut detail=Map::<String,Row>::new();let mut parts=Map::<String,Vec<Row>>::new();
- for (p,(name,start,letters)) in files{
- hashes.push(fingerprint(&p)?);
- let mut r=sheet(&p,"#",start,letters)?;
- if name=="Hesabat"{tables.insert(name.into(),r);continue}
- r.retain(|x|!x[0].is_empty());unique(&r)?;
- if name=="Bölgü"{
- let mut group=Map::<String,Vec<Row>>::new();
- for x in sheet(&p,"Faktura sətirləri",4,"ABCDEFGHIJKLM")?{if !x[0].is_empty(){group.entry(x[0].clone()).or_default().push(x)}}
- for x in r{
- let id=x[0].clone();let mut items=group.remove(&id).unwrap_or_default();items.sort();
- if let Some(old)=parts.get(&id){ensure!(old==&items && detail[&id]==x,"Ziddiyyətli bölgü")}
- detail.insert(id.clone(),x);parts.insert(id,items);
- }
- ensure!(group.is_empty(),"Sahibsiz bölgü");
- }else{ensure!(tables.insert(name.into(),r).is_none(),"Təkrar ixrac faylı")}
- }
  let mut stats_map=Map::<String,i64>::new();
  let mut q=|k:&str,v:i64|{stats_map.insert(k.into(),v);};
- for k in ["Fakturalar","Mədaxil","Borclar","Hesabat"]{ensure!(tables.contains_key(k),"Çatışmır {k}")}
- let b=&tables["Fakturalar"];let t=&tables["Mədaxil"];let d=&tables["Borclar"];
- let bills:Set<_>=b.iter().map(|r|r[0].clone()).collect();
- let payments:Map<_,_>=t.iter().map(|r|(r[0].clone(),r)).collect();
- q("PDF",docs.iter().filter(|r|!r[1].is_empty()).count() as i64);
- q("Hesablanıb",stats(b,10)?);q("Ödənib",stats(b,11)?);q("Qalıq",stats(b,12)?);q("Borclular üzrə",stats(d,12)?);
- q("Açıq faktura",b.iter().filter(|x|cents(&x[12]).unwrap_or(0)>0).count() as i64);
- q("Borclular üzrə açıq",d.iter().map(|x|x[13].parse::<i64>().unwrap_or(0)).sum());
- q("Fərqli məbləğ",b.iter().filter(|r|cents(&r[10]).unwrap()-cents(&r[11]).unwrap()!=cents(&r[12]).unwrap()).count() as i64);
- q("Ödənişlər • bütün statuslar",stats(t,2)?);
- let mut by=Map::<String,i64>::new();
- for x in t{*by.entry(format!("{} / {}",x[3],x[4])).or_default()+=cents(&x[2])?}
- for (k,v) in by{q(&k,v)}
- q("Sənəd ID-si boş olan bölgü",parts.values().flatten().filter(|x|x[7].is_empty()).count() as i64);
- let mut mismatch=0;let mut links=0;let mut missing=0;
- for (id,r) in &detail{
- let t=payments.get(id).ok_or(anyhow::anyhow!("Tranzaksiya tapılmadı"))?;
- ensure!(r[1]==t[1] && cents(&r[2])?==cents(&t[2])?,"Tranzaksiya fərqi");
- let mut sum=0;
- for a in &parts[id]{if !bills.contains(&a[7]){missing+=1}if !a[12].is_empty(){sum+=cents(&a[12])?}}
- if sum!=cents(&r[2])?{mismatch+=1}links+=sum;
- }
- q("Bölgü cəmi",links);q("Fərqli bölgü",mismatch);q("Faktura tapılmadı",missing);
- let all_cards:Vec<_>=tables["RFID kartları"].iter().flat_map(|x|[&x[8],&x[9]]).chain(tables["Admin kartları"].iter().map(|x|&x[2])).filter(|x|!x.is_empty()).collect();
- q("Kart",all_cards.len() as i64);q("Unikal kart",all_cards.iter().collect::<Set<_>>().len() as i64);
- q("Unikal istifadəçi adı",tables["Hesab girişləri"].iter().map(|x|&x[9]).collect::<Set<_>>().len() as i64);
- q("Əlavə hesab sətri",tables["Sakin hesabları"].len() as i64-ids.len() as i64);
- q("Kodsuz",ids.values().filter(|x|x.is_empty()).count() as i64);
- q("Təkrar kod",(ids.values().filter(|x|!x.is_empty()).count()-ids.values().filter(|x|!x.is_empty()).collect::<Set<_>>().len()) as i64);
- let known:Map<_,_>=detail.iter().filter(|(_,x)|ids.contains_key(&x[8])).map(|(k,x)|(k.clone(),x[8].clone())).collect();
- tables.insert("Əlaqələr".into(),parts.into_values().flatten().collect());
- tables.insert("Bölgü".into(),detail.into_values().collect());
- for (k,rr) in &mut tables{
+ q("PDF",docs.iter().filter(|row|!row[1].is_empty()).count() as i64);
+ q("Mənzil",units.len() as i64);
+ q("Əlavə əmlak",props.len() as i64-units.len() as i64);
+  for (k,rr) in &mut tables{
  let mut unknown=0;
  for x in rr.iter_mut(){
  let id=match k.as_str(){
- "Hesab girişləri"=>addr.get(&key(x,&[3,4,5,6])),
+ "Hesab girişləri"=>addr.get(&key(x,&[3,4,5,6])).filter(|v|!v.is_empty()).or_else(||{
+ let u=usernames.get(&x[9])?;
+ if !x[9].is_empty()&&!u.is_empty()&&codes.get(&x[1])==Some(u){Some(u)}else{None}
+ }),
  "Sakinlər"|"RFID kartları"=>codes.get(&x[0]),
  "Əməliyyat jurnalı"=>codes.get(&x[1]),
- "Fakturalar"=>link(x,&[5,6,4],7),
- "Mədaxil"=>known.get(&x[0]).or_else(||link(x,&[11,12,10],5)),
- "Bölgü"|"Əlaqələr"=>known.get(&x[0]),
- "Borclar"|"Sakin hesabları"|"Mənzillər"|"Əmlaklar"=>ids.get_key_value(&x[0]).map(|(id,_)|id),
+ "Sakin hesabları"|"Mənzillər"|"Əmlaklar"=>ids.get_key_value(&x[0]).map(|(id,_)|id),
  _=>continue}.cloned().unwrap_or_default();
  if id.is_empty(){unknown+=1}x.insert(0,id);
  }
  if unknown>0{q(&format!("Uyğunlaşmadı • {k}"),unknown)}
  }
- Ok(json!({"version":2,"docs":docs,"stats":stats_map,"units":units,"tables":tables,"hashes":hashes,"time":Local::now().to_rfc3339()}))
+ ensure!(hashes[0]==fingerprint(path)?,"Mənbə dəyişib");Ok(json!({"version":2,"origin":"GSL1","docs":docs,"stats":stats_map,"units":units,"tables":tables,"hashes":hashes,"time":Local::now().to_rfc3339()}))
 }
 
 pub fn summary(v:&V)->V{
@@ -171,40 +133,11 @@ pub fn write(d:&mut Db,v:&V,actor:&str,base:&Path,password:Option<&str>)->Result
  tx.execute("insert into units values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rusqlite::params_from_iter(r.iter()))?;
  }
  if let Some(pw)=password{ensure!(crate::bundle::open(base,pw,Some(&tx))?==*v,"Paket dəyişib")}else{crate::bundle::local(&tx,v,base)?;}
- tx.execute("insert into snapshot values(1,?)",[v.to_string()])?;
+ let mut public=v.clone();
+ if let Some(private)=public.as_object_mut().unwrap().remove("operations"){crate::transfer::restore(&tx,&private)?;}
+ tx.execute("insert into snapshot values(1,?)",[public.to_string()])?;
  tx.execute("insert into audit(actor,action,detail) values(?,'snapshot',?)",params![actor,summary(v).to_string()])?;
  validate(&tx)?;tx.commit()?;Ok(())
-}
-#[cfg(test)]
-#[test]
-#[ignore]
-fn reconcile()->Result<()>{
- let root=PathBuf::from(std::env::var("LOCALAPPDATA")?).join("az.gencler.local");
- let x=PathBuf::from(std::env::var("GS_BOOK")?);
- let v=parse(&x,&root.join("Sources-20261230"))?;
- let pw=SaltString::generate(&mut rand_core::OsRng).to_string();
- let blob=seal(&v,&pw)?;ensure!(unseal(&blob,"wrong-password").is_err());
- let restored=unseal(&blob,&pw)?;ensure!(restored==v);
- let mut db=Db::open_in_memory()?;db.execute_batch(include_str!("schema.sql"))?;
- write(&mut db,&v,"test",x.parent().unwrap(),None)?;document(&db,x.parent().unwrap(),"test",0)?;let meta=sync::refresh(&mut db,Some(x.clone()),"test")?;ensure!(meta["cards"].is_number());ensure!(sync::refresh(&mut db,None,"test")?.is_null());ensure!(write(&mut db,&v,"test",x.parent().unwrap(),None).is_err());
- let pack=root.join(format!("Test-{}.gsdata",Local::now().format("%s-%f")));
- crate::bundle::save(&db,&v,&pack,&pw)?;
- ensure!(crate::bundle::open(&pack,"wrong-password",None).is_err());
- let mut other=Db::open_in_memory()?;other.execute_batch(include_str!("schema.sql"))?;
- write(&mut other,&v,"test",&pack,Some(&pw))?;
- ensure!(one(&other,"select count(*) from documents")?==v["docs"].as_array().unwrap().len() as i64);
- std::fs::remove_file(&pack)?;
- ensure!(v["stats"]["Qalıq"]==v["stats"]["Borclular üzrə"] && v["stats"]["Açıq faktura"]==v["stats"]["Borclular üzrə açıq"] && v["stats"]["Fərqli məbləğ"]==0);
- ensure!(v["tables"]["Fakturalar"].as_array().unwrap().len()==5494 && v["tables"]["Mədaxil"].as_array().unwrap().len()==4801 && v["stats"]["PDF"]==465);
- ensure!(fingerprint(&x)?==v["hashes"][0]);
- let mut summary=summary(&v);summary["hashes"]=V::Null;println!("{summary}");
- if std::env::var("GS_PREPARE").is_ok(){
- ensure!(!root.join("Registry").exists());let dest=root.join(format!("Stage-{}",Local::now().format("%s-%f")));std::fs::create_dir(&dest)?;
- let mut real=Db::open(dest.join("main.sqlite"))?;real.execute_batch(include_str!("schema.sql"))?;
- write(&mut real,&v,"İlkin idxal",x.parent().unwrap(),None)?;sync::refresh(&mut real,Some(x.clone()),"İlkin idxal")?;
- ensure!(one(&real,"select count(*) from users")?+one(&real,"select count(*) from bills")?+one(&real,"select count(*) from payments")?==0);ensure!(one(&real,"select count(*) from documents")?==465 && one(&real,"select count(*) from units")?==460);validate(&real)?;drop(real);std::fs::rename(&dest,root.join("Registry"))?;
- }
- Ok(())
 }
 
 pub fn cipher(pw:&str,salt:&[u8])->Result<aes_gcm::Aes256Gcm>{
@@ -280,4 +213,3 @@ pub fn document(d:&Db,root:&Path,actor:&str,index:usize)->Result<PathBuf>{
  d.execute("insert into audit(actor,action,detail) values(?,'PDF',?)",params![actor,format!("N{}",index+3)])?;
  Ok(p)
 }
-
