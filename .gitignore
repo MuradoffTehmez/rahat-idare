@@ -6,6 +6,9 @@
 !/Cargo.lock
 !/build.rs
 !/setup.rs
+!/uninstall.rs
+!/setup-ui.ps1
+!/uninstall-ui.ps1
 !/tauri.conf.json
 !/README.md
 !/LICENSE
