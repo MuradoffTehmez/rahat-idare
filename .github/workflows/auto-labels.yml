@@ -194,7 +194,14 @@ jobs:
               core.info('Processed #' + number + ': ' + missing.length + ' new labels.');
             }
             if (bootstrap) {
-              for (const name of Object.keys(palette)) await ensureLabel(name);
+              for (const name of Object.keys(palette)) {
+                await ensureLabel(name);
+                const {data: current} = await github.rest.issues.getLabel({...scope, name});
+                const [color, description] = palette[name];
+                if (current.color !== color || current.description !== description) {
+                  await github.rest.issues.updateLabel({...scope, name, color, description});
+                }
+              }
               const items = await github.paginate(github.rest.issues.listForRepo, {...scope, state: 'open', per_page: 100});
               for (const item of items) await label(item.number, item.title, Boolean(item.pull_request));
             } else if (context.payload.pull_request) {
