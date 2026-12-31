@@ -58,3 +58,5 @@
 **/*backup*
 **/target/
 **/node_modules/
+src/tests.rs
+src/snapshot.rs
