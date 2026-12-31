@@ -1,9 +1,10 @@
 function applyAppearance(value){
- if(!['dark','matrix'].includes(value))value=''
+ document.documentElement.dataset.scale=['90','100','110','120','130'].includes(localStorage.fontScale)?localStorage.fontScale:'100'
+ if(!['dark','matrix','blue'].includes(value))value=''
  document.body.className=value==='matrix'?'dark matrix':value
  localStorage.theme=value
  let glass=localStorage.glass==='1'&&!matchMedia('(forced-colors: active), (prefers-reduced-transparency: reduce)').matches
- document.body.classList.toggle('glass',glass);window.__TAURI__.core.invoke('appearance',{glass,dark:!!value}).then(ok=>document.body.classList.toggle('native',glass&&ok)).catch(()=>{})
+ document.body.classList.toggle('glass',glass);window.__TAURI__.core.invoke('appearance',{glass,dark:['matrix','dark'].includes(value)}).then(ok=>document.body.classList.toggle('native',glass&&ok)).catch(()=>{})
 }
 let grants=[],syncing=false,lastConflict='',staff=[]
 const can=k=>role==='admin'||grants.includes(k)
@@ -28,7 +29,7 @@ setInterval(async()=>{
 },30000)
 function mirrorUI(){
  let m=snap?.sync
- return (lastConflict?'<p class="error">'+esc(lastConflict)+'</p>':'')+(m?'<details '+(kind==='RFID kartları'?'open':'')+'><summary>RFID • '+m.full+' / '+m.total+' mənzil • '+m.cards+' sakin kartı + '+(snap.counts['Admin kartları']||0)+' admin kartı</summary><p>Son jurnal sətri üzrə mənzil ID '+esc(m.current)+' · İlk natamam ID '+esc(m.next||'yoxdur')+'</p><p>'+esc(m.time)+'<br>'+esc(m.path||'')+'</p>'+btn('syncNow','Yenilə')+(tab==='a'&&role==='admin'?btn('approve','Təsdiqli istisna')+btn('enroll','İlkin kodları bağla'):'')+'</details>':'')
+ return (lastConflict?'<p class="error">'+esc(lastConflict)+'</p>':'')+(m?'<details '+(tab==='a'?'open':'')+'><summary>RFID • '+m.full+' / '+m.total+' mənzil • '+m.cards+' sakin kartı + '+(snap.counts['Admin kartları']||0)+' admin kartı</summary><p>Son jurnal sətri üzrə mənzil ID '+esc(m.current)+' · İlk natamam ID '+esc(m.next||'yoxdur')+'</p><p>Son yenilənmə · '+esc(m.time)+'<br>'+esc(m.path||'')+'</p>'+btn('syncNow','Yenilə')+(tab==='a'&&role==='admin'?btn('approve','Təsdiqli istisna')+btn('enroll','İlkin kodları bağla'):'')+'</details>':'')
 }
 let isolated=false,registry=true,snap=null,kind='Fakturalar',onlyMissing=false
 const brand='<img class="brand" src="brand.png" alt="Cahan İnşaat">'
@@ -85,20 +86,73 @@ function matrix(k,result,profile=false){
  if(j===0&&linked(k)&&!profile&&x&&can('units'))value=btn('u',x,x,'link')
  if(j===11&&k==='Hesab girişləri')value+='<div class="credentials">'+(can('pdf')?btn('pdf','PDF',i):'')+(r[0]&&can('reveal')?(snap?.initial?.includes(i)?btn('initial','İlkin kod',JSON.stringify([i,r[0]]),'secret'):'<span>İlkin kod təsdiqlənməyib</span>'):'')+'</div>'
  if(k==='RFID kartları'&&j===20&&snap?.sync?.exceptions?.includes(r[0]))value='Təsdiqli istisna • '+value
- if(j===2&&k==='Mədaxil')value+='<details data-tx="'+esc(r[1])+'"><summary>Bölgü</summary></details>'
- if(j>1&&String(x??'').length>43&&k!=='Hesab girişləri')value='<details><summary>Ətraflı</summary>'+value+'</details>'
+ if(j===2&&k==='Mədaxil')value+=' '+btn('allocation','Bölgü',r[1],'link')
+ else if(j>1&&String(x??'').length>43&&k!=='Hesab girişləri')value=detailButton(k,h,row,[j])
+ if(({Fakturalar:[12,13,14],Borclar:[12,13,14],Mədaxil:[4],Xidmətlər:[2,3]}[k]||[]).includes(j)){
+  const raw=String(x??'').trim()
+  if(/^-?\d+([.,]\d{1,2})?$/.test(raw))value='<span class="amount">'+Number(raw.replace(',','.')).toLocaleString('az-AZ',{minimumFractionDigits:2})+' ₼</span>'
+ }
  return '<td>'+value+'</td>'
- }).join('')+(hidden.length?'<td><details><summary>Bax</summary><dl>'+hidden.filter(j=>!['ID','Kod'].includes(h[j])||row[j]!==row[h[j]==='ID'?0:1]).map(j=>'<dt>'+esc(h[j])+'</dt><dd>'+esc(row[j]||'—')+'</dd>').join('')+'</dl></details></td>':'')+'</tr>'
+ }).join('')+(hidden.length?'<td>'+detailButton(k,h,row,hidden)+'</td>':'')+'</tr>'
  }).join('')+'</tbody></table></div>'
 }
-document.addEventListener('toggle',async e=>{
- let x=e.target;if(!x.open||!x.dataset.tx||x.children.length>1)return
- try{let res=await call('query',{kind:'Əlaqələr',tx:x.dataset.tx,size:20000});x.insertAdjacentHTML('beforeend',res.total?matrix('Əlaqələr',res,true):'Bölgü təqdim edilməyib')}catch(err){notify(err)}
-},true)
+function detailButton(k,h,row,indices){
+ const pairs=indices.filter(j=>!['ID','Kod'].includes(h[j])||row[j]!==row[h[j]==='ID'?0:1]).map(j=>[h[j],row[j]])
+ return btn('rowinfo','Bax',JSON.stringify([k,row[0],pairs]),'soft')
+}
+async function detailsPanel(a,v){
+ const panel=document.createElement('dialog')
+ panel.className='inspector'
+ panel.innerHTML='<button type="button" class="dismiss" aria-label="Bağla">×</button><h2></h2><div>Yüklənir…</div>'
+ panel.firstChild.onclick=()=>panel.close()
+ panel.onclose=()=>panel.remove()
+ document.body.append(panel);panel.showModal()
+ const content=panel.lastChild,title=panel.querySelector('h2')
+ if(a==='allocation'){
+  title.textContent='Ödəniş bölgüsü · '+v
+  try{
+   const res=await call('query',{kind:'Əlaqələr',tx:v,size:20000})
+   content.innerHTML=res.total?matrix('Əlaqələr',res,true):'Bölgü təqdim edilməyib'
+  }catch(err){content.textContent=String(err)}
+  return
+ }
+ const [k,id,pairs]=JSON.parse(v)
+ title.textContent=k+' · '+(id||'Ətraflı')
+ const groups=new Map()
+ for(const [key,value] of pairs){
+  const group=/IP|MAC|DNS|Şəbəkə|Gateway|Port|Mask/i.test(key)?'Şəbəkə':/Wiegand|Serial|Seriya|Firmware|Versiya/i.test(key)?'Avadanlıq':/İcazə|Faktiki|Yoxlama/i.test(key)?'İcazələr':'Məlumat'
+  if(!groups.has(group))groups.set(group,[])
+  groups.get(group).push('<div><dt>'+esc(key)+'</dt><dd>'+esc(value??'—')+'</dd></div>')
+ }
+ content.innerHTML=Array.from(groups,([g,items])=>'<h3>'+g+'</h3><dl class="facts">'+items.join('')+'</dl>').join('')
+}
+function pager(n){
+ const pages=Math.max(1,Math.ceil(n/size))
+ const move=(a,label,off)=>'<button type="button" data-a="'+a+'" data-v="'+n+'" '+(off?'disabled':'')+'>'+label+'</button>'
+ return '<footer>'+n+' sətir '+move('prev','‹ Əvvəlki',!page)+(page+1)+' / '+pages+move('next','Növbəti ›',page+1>=pages)+'<select id="size" aria-label="Səhifədə sətir sayı">'+opts([40,45,80,'Hamısı'],size>80?'Hamısı':size)+'</select></footer>'
+}
+function sideMenu(){
+ const groups=[['','o'],['Sakinlər və əmlak','zu'],['RFID və infrastruktur',['rf','infra']],['Maliyyə','tbpd'],['Hesabat və audit','rh'],['Sistem','a']]
+ return groups.map(([title,items])=>{
+  const links=Array.from(items).filter(visible).map(k=>btn('nav',labels[k],k,k===tab?'active':'')).join('')
+  return links&&((title?'<small>'+title+'</small>':'')+links)
+ }).join('')
+}
+function displayCell(k,i,c){
+ if(k==='h'&&i===1&&/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d$/.test(c)){
+  const d=new Date(c.replace(' ','T')+'Z')
+  if(!isNaN(d))return d.toLocaleString('az-AZ',{timeZone:'Asia/Baku'})
+ }
+ if(k==='h'&&i===3)return esc(({login:'Giriş',logout:'Çıxış',unit:'Mənzil',pay:'Ödəniş',bill:'Faktura',backup:'Ehtiyat nüsxə',restore:'Bərpa',edit:'Düzəliş',user:'Yeni əməkdaş',rights:'İcazələr',reverse:'Ləğv',pdf:'PDF baxışı'})[c]||c)
+ return esc(/^\d{4}-\d\d-\d\d$/.test(c)&&({p:[4],t:[4,5],d:[4],b:[4,5]}[k]||[]).includes(i)?c.split('-').reverse().join('.'):c)
+}
+
+
+
 async function auditPage(){
  let box=document.querySelector('#auditPage');if(!box)return
  try{let q=await call('auditPage',{query:search,from:af,to:at,offset:page*size,size})
- box.innerHTML=table('h',q.rows)+'<footer>'+q.total+' sətir '+btn('prev','‹')+(page+1)+' / '+Math.max(1,Math.ceil(q.total/size))+btn('next','›',q.total)+'<select id="size">'+opts([40,45,80,'Hamısı'],size>80?'Hamısı':size)+'</select></footer>'}catch(err){box.textContent=String(err)}
+ box.innerHTML=table('h',q.rows)+pager(q.total)}catch(err){box.textContent=String(err)}
 }
 let af='',at=''
 async function fill(){
@@ -107,7 +161,7 @@ async function fill(){
  let k=kind
  try{
  let res=await call('query',request());if(!box.isConnected)return
- box.innerHTML=cards(Object.fromEntries(Object.entries(res.sums).map(([key,x])=>[key,money(x)])))+matrix(k,res)+'<footer>'+res.total+' sətir '+btn('prev','‹')+(page+1)+' / '+Math.max(1,Math.ceil(res.total/size))+btn('next','›',res.total)+'<select id="size">'+opts([40,45,80,'Hamısı'],size>80?'Hamısı':size)+'</select></footer>'
+ box.innerHTML=cards(Object.fromEntries(Object.entries(res.sums).map(([key,x])=>[key,money(x)])))+(res.total?matrix(k,res):'<article>'+(k==='Admin kartları'&&!search?'Bu mənbədə admin kartı yoxdur. Sakin kartları ayrıca göstərilir.':'Nəticə tapılmadı.')+'</article>')+pager(res.total)
  }catch(e){box.textContent=String(e)}
 }
 function snapshotUI(){
@@ -115,7 +169,7 @@ function snapshotUI(){
  let names=available(tab);if(!names.length)return '</nav><p>Baxış icazəsi yoxdur</p>'
  if(!names.includes(kind))kind=names[0]
  clearTimeout(timer);timer=setTimeout(fill,100)
- return names.map(x=>btn('kindTab',x==='Mədaxil'?'Əməliyyatlar':x,x,x===kind?'':'soft')).join('')+'<input id="search" placeholder="ID, ev kodu, axtarış…" value="'+esc(search)+'">'+(tab==='r'&&kind!=='Hesabat'?'<input type=date id=from value="'+from+'"><input type=date id=to value="'+to+'">':'')+(linked(kind)?btn('missing',onlyMissing?'Hamısını göstər':'Əlaqəsiz'):'')+(can('export')||grants.some(k=>k.endsWith('.export'))?btn('xlsx','Excel'):'')+'</nav><p>Portal və Excel • yalnız baxış • '+esc(snap.time)+' • Yerli uçota daxil edilməyib</p>'+(tab==='rf'?mirrorUI():'')+'<div id="results">Yüklənir…</div>'
+ return names.map(x=>btn('kindTab',x==='Mədaxil'?'Əməliyyatlar':x==='Mənzillər'?'Mənzillər · arxiv':x,x,x===kind?'':'soft')).join('')+'<input id="search" placeholder="'+(tab==='infra'?'Ad, IP, model, blok…':tab==='rf'?'Kart UID, mənzil, blok…':linked(kind)?'Mənzil ID, ev kodu və ya ad…':'Axtar…')+'" value="'+esc(search)+'">'+(tab==='r'&&kind!=='Hesabat'?'<div class="dates"><label>Başlanğıc<input type=date id=from value="'+from+'"></label><label>Son tarix<input type=date id=to value="'+to+'"></label></div>':'')+(linked(kind)?btn('missing',onlyMissing?'Hamısını göstər':'Əlaqəsiz'):'')+btn('clearFilters','Sıfırla')+(can('export')||grants.some(k=>k.endsWith('.export'))?btn('xlsx','Excel'):'')+'</nav><p>Portal və Excel • yalnız baxış • '+esc(snap.time)+' • Yerli uçota daxil edilməyib</p>'+(tab==='rf'?mirrorUI():'')+'<div id="results">Yüklənir…</div>'
 }
 async function related(id){
  let rows=''
@@ -126,7 +180,7 @@ async function related(id){
  }
  return rows
 }
-function saved(path){dlg.innerHTML='<h2>Fayl saxlandı</h2><p>'+esc(path)+'</p>'+btn('folder','Qovluğu aç',path)+btn('close','Bağla');dlg.showModal()}
+function saved(path){dlg.innerHTML='<h2>Fayl saxlandı</h2><p>'+esc(path)+'</p>'+btn('folder','Qovluğu aç',path);dlg.showModal()}
 
 
 
@@ -145,22 +199,24 @@ function saved(path){dlg.innerHTML='<h2>Fayl saxlandı</h2><p>'+esc(path)+'</p>'
 const main=document.querySelector('main'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),money=x=>(x/100).toLocaleString('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₼',sum=(r,i)=>r.reduce((a,b)=>a+b[i],0),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),mo=today.slice(0,7)
 let demo=false,role='',name='',data={},tab='o',block='',search='',page=0,size=40,from=mo+'-01',to=today,focus='',sheet,filter=''
 const call=(op,v={})=>window.__TAURI__.core.invoke('api',{a:{op,demo,registry,...v}})
-const labels={z:'Sakinlər və hesablar',rf:'RFID kartları',infra:'İnfrastruktur',o:'İcmal',u:'Mənzillər',t:'Xidmətlər',b:'Fakturalar',p:'Ödənişlər',d:'Borclar',r:'Ay sonu',h:'Audit',a:'Ayarlar'}
-const cols={u:'ID|Kod|Kompleks / MTK|Bina|Blok|Mərtəbə|№|Növ|Sahə m²|Vəziyyət|Mülkiyyətçi|Sakin|Əlaqə|İstifadəçi',b:'№|Mənzil ID|Xidmət|Dövr|Verilib|Son tarix|Məbləğ|Ödənib|Qalıq|Status',p:'ID|Ödəyici|Mənzil ID|Məbləğ|Tarix|Status|Əməliyyat|Üsul|Operator|İstinad|Qeyd|Ləğv səbəbi',t:'ID|Mənzil ID|Xidmət|Tarif|Başlanğıc|Son',d:'Mənzil ID|Kod|Blok|Sakin|İlk son tarix|Açıq say|Hesablanıb|Ödənib|Borc',h:'ID|Vaxt UTC|İstifadəçi|Əməliyyat|Məlumat',x:'Ödəniş|Faktura|Məbləğ'}
+const labels={z:'Sakinlər və hesablar',rf:'RFID kartları',infra:'İnfrastruktur',o:'İcmal',u:'Yerli mənzillər',t:'Xidmətlər',b:'Fakturalar',p:'Ödənişlər',d:'Borclar',r:'Ay sonu',h:'Audit',a:'Ayarlar'}
+const cols={u:'ID|Kod|Kompleks / MTK|Bina|Blok|Mərtəbə|№|Növ|Sahə m²|Vəziyyət|Mülkiyyətçi|Sakin|Əlaqə|İstifadəçi',b:'№|Mənzil ID|Xidmət|Dövr|Verilib|Son tarix|Məbləğ|Ödənib|Qalıq|Status',p:'ID|Ödəyici|Mənzil ID|Məbləğ|Tarix|Status|Əməliyyat|Üsul|Operator|İstinad|Qeyd|Ləğv səbəbi',t:'ID|Mənzil ID|Xidmət|Tarif|Başlanğıc|Son',d:'Mənzil ID|Kod|Blok|Sakin|İlk son tarix|Açıq faktura|Hesablanıb|Ödənib|Borc',h:'ID|Vaxt · Naxçıvan|İstifadəçi|Əməliyyat|Məlumat',x:'Ödəniş|Faktura|Məbləğ'}
 const az={active:'Vəziyyət',display:'Əməkdaşın adı',old:'Cari şifrə',code:'Yalnız ilkin kod',unit:'Mənzil ID',payer:'Ödəyici',amount:'Məbləğ (₼)',day:'Tarix',ref:'Unikal qəbz / istinad',note:'Qeyd',method:'Üsul',name:'İstifadəçi adı',pw:'Şifrə (10+ simvol)',title:'Xidmət adı',start:'İlk ay',finish:'Son ay',period:'Hesab ayı',issued:'Verilmə tarixi',due:'Son ödəmə tarixi',id:'Faktura № (boş — avtomatik)',reason:'Ləğv səbəbi',role:'Səlahiyyət',path:'Arxiv faylının tam yolu'}
-const btn=(a,t,v='',c='')=>'<button type="button" class="'+c+'" data-a="'+a+'" data-v="'+esc(v)+'">'+esc(t)+'</button>',opts=(list,v)=>list.map(x=>'<option '+(x==v?'selected':'')+'>'+esc(x)+'</option>').join(''),field=(k,t='text',v='',required=true)=>'<label>'+esc(az[k]||k)+(Array.isArray(t)?'<select name="'+k+'">'+opts(t,v)+'</select>':'<input autocomplete="off" '+(k==='unit'?'list="units"':'')+' name="'+k+'" type="'+t+'" value="'+esc(v)+'" '+(required?'required':'')+'>')+'</label>'
+const btn=(a,t,v='',c='')=>'<button type="button" class="'+c+'" data-a="'+a+'" data-v="'+esc(v)+'">'+esc(t)+'</button>',opts=(list,v)=>list.map(x=>'<option '+(x==v?'selected':'')+'>'+esc(x)+'</option>').join(''),field=(k,t='text',v='',required=true)=>'<label>'+esc(k==='ID'?'Mənzil ID':k==='Kod'?'Evin kodu':az[k]||k)+(required&&!Array.isArray(t)?' *':'')+(Array.isArray(t)?'<select name="'+k+'">'+opts(t,v)+'</select>':'<input autocomplete="off" '+(k==='unit'?'list="units"':'')+' name="'+k+'" type="'+t+'" value="'+esc(v)+'" '+(required?'required':'')+'>')+'</label>'
 const dlg=document.createElement('dialog');document.body.append(dlg)
-function form(op,title,fields,ok='Yadda saxla'){dlg.scrollTop=0;dlg.innerHTML='<h2>'+title+'</h2><form data-op="'+op+'">'+fields+'<footer><button>'+ok+'</button><button type="button" data-a="close" class="soft">Bağla</button></footer></form>';dlg.showModal()}
+function form(op,title,fields,ok='Yadda saxla'){dlg.scrollTop=0;dlg.innerHTML='<h2>'+title+'</h2><form data-op="'+op+'">'+fields+'<footer><button>'+ok+'</button></footer></form>';dlg.showModal()}
 function notify(e){let el=document.createElement('div');el.className='toast';el.textContent=e;document.body.append(el);el.onclick=()=>el.remove();setTimeout(()=>el.remove(),8000)}
 async function login(){
  isolated=await call('isolated');const first=await call('status')
- main.innerHTML='<section class="login">'+brand+'<small>CAHAN İNŞAAT MMC • İKT</small><h1>Gənclər şəhəri</h1><p>'+(isolated?'SINAQ • ayrıca baza':'Yerli reyestr • Oflayn')+'</p><form data-op="'+(first?'init':'login')+'">'+field('name')+field('pw','password')+'<button>'+(first?'İlk administratoru yarat':'Daxil ol')+'</button></form>'+'<p>Muradov Təhməz</p></section>'
+ main.innerHTML='<section class="login"><div class="identity">'+brand+'<small>CAHAN İNŞAAT MMC</small><h1>Gənclər şəhəri</h1><p>Yaşayış kompleksinin idarəetmə sistemi</p><span class="environment">'+(isolated?'SINAQ · ayrıca baza':'Oflayn · yerli reyestr')+'</span></div>'+
+ '<div class="sign"><h2>'+(first?'İlk administrator':'Sistemə giriş')+'</h2><p>'+(first?'Bu kompüterdə yerli idarəçi hesabı yaradın.':'Yerli əməkdaş hesabınızla daxil olun.')+'</p>'+
+ '<form data-op="'+(first?'init':'login')+'">'+field('name')+field('pw','password')+'<p role="alert" class="error"></p><button>'+(first?'İlk administratoru yarat':'Daxil ol')+'</button></form><small>İKT Departamenti · Muradov Təhməz</small></div></section>'
 }
 function table(k,list,limit=false){
  let r=limit?list.slice(page*size,(page+1)*size):list
- return '<div class="scroll"><table><thead><tr>'+cols[k].split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+r.map(row=>'<tr>'+row.map((c,i)=>'<td>'+(i===0&&('upd'.includes(k)||k==='t'&&can('invoice'))&&!(dlg.open&&k==='u')?btn(k,c,row[0],'link'):({b:[6,7,8],p:[3],d:[6,7,8],x:[2],t:[3]}[k]||[]).includes(i)?money(c):esc(c))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(r.length?'':'<p>Məlumat yoxdur</p>')+'</div>'+(limit?'<footer>'+list.length+' sətir '+btn('prev','‹')+(page+1)+' / '+Math.max(1,Math.ceil(list.length/size))+btn('next','›',list.length)+'<select id="size">'+opts([40,45,80,'Hamısı'],size>80?'Hamısı':size)+'</select></footer>':'')
+ return '<div class="scroll" tabindex="0"><table class="'+(['u','d'].includes(k)?'linked':'')+'"><thead><tr>'+cols[k].split('|').map(h=>'<th>'+(k==='u'&&h==='ID'?'Mənzil ID':h==='Kod'?'Evin kodu':h)+'</th>').join('')+'</tr></thead><tbody>'+r.map(row=>'<tr>'+row.map((c,i)=>'<td>'+(i===0&&('upd'.includes(k)||k==='t'&&can('invoice'))&&!(dlg.open&&k==='u')?btn(k,c,row[0],'link'):({b:[6,7,8],p:[3],d:[6,7,8],x:[2],t:[3]}[k]||[]).includes(i)?'<span class="amount">'+money(c)+'</span>':displayCell(k,i,c))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(r.length?'':'<p>Məlumat yoxdur</p>')+'</div>'+(limit?pager(list.length):'')
 }
-const cards=o=>'<div class="cards">'+Object.entries(o).map(([t,v])=>'<article>'+esc(t)+'<strong>'+esc(v)+'</strong></article>').join('')+'</div>'
+const cards=o=>'<div class="cards">'+Object.entries(o).map(([t,v])=>'<article class="'+(/borc|qalıq/i.test(t)?'owed':/ödən|mədaxil/i.test(t)?'paid':'')+'">'+esc(t)+'<strong>'+esc(v)+'</strong></article>').join('')+'</div>'
 async function refresh(){data=await call('list');if(snap===null)snap=await call('snapshot');render();tick()}
 function profileData(v,r,b){
  const p=data.p.filter(x=>x[2]===v),t=data.t.filter(x=>x[1]===v)
@@ -169,23 +225,30 @@ function profileData(v,r,b){
 }
 function render(){
  let admin=role==='admin',units=data.u.filter(r=>!block||r[4]===block),ids=new Set(units.map(r=>r[0])),bs=data.b.filter(r=>!block||ids.has(r[1])),ps=data.p.filter(r=>!block||ids.has(r[2])),ts=data.t.filter(r=>!block||ids.has(r[1])),inRange=d=>d>=from&&d<=to,p=ps.filter(r=>inRange(r[4])&&r[5]==='Aktiv'),b=bs.filter(r=>inRange(r[4])),debt=units.map(r=>{let l=bs.filter(x=>x[1]===r[0]),o=l.filter(x=>x[8]);return [r[0],r[1],r[4],r[11]||r[10],o.map(x=>x[5]).sort()[0],o.length,...[6,7,8].map(i=>sum(l,i))]}).filter(r=>r[8])
- let html='<aside>'+brand+'<small>GƏNCLƏR ŞƏHƏRİ</small>'+Object.entries(labels).filter(([k])=>visible(k)).map(([k,t])=>btn('nav',t,k,k===tab?'active':'')).join('')+'<small>Oflayn • yerli baza</small></aside><section><header><b>'+(isolated?'SINAQ • ':available(tab).length&&!local?'':'Yerli • ')+labels[tab]+'</b>'+btn('profile',name,'','soft')+(can('export')?btn('print','PDF / Çap'):'')+'</header><h2 class="print">Gənclər şəhəri • '+labels[tab]+' '+esc(block)+'</h2><nav>'
+ let html='<aside>'+brand+'<small>GƏNCLƏR ŞƏHƏRİ</small>'+sideMenu()+'<small>●  Oflayn · yerli baza</small></aside><section><header><b>'+(isolated?'SINAQ • ':available(tab).length&&!local?'':'Yerli • ')+labels[tab]+'</b>'+btn('profile',name,'','soft')+(can('export')?btn('print','PDF / Çap'):'')+'</header><h2 class="print">Gənclər şəhəri • '+labels[tab]+' '+esc(block)+'</h2><nav>'
  if(!['a','h','z','infra','rf'].includes(tab)&&!(tab==='o'&&snap?.stats)&&!(tab==='t'&&available('t').length&&!local))html+='<select id="block"><option value="">Bütün bloklar</option>'+opts([...new Set(data.u.map(x=>x[4]))],block)+'</select>'
  let archive=available(tab).length&&(!local||['z','infra','rf'].includes(tab))
  if(available(tab).length&&['b','p','d','t','r'].includes(tab))html+=btn('ledger',local?'Portal tarixçəsinə bax':'Yerli uçota keç')
  if(tab==='h'){
- html+='<input id="search" placeholder="İşçi, əməliyyat və ya qeyd" value="'+esc(search)+'"><input id="af" type=date value="'+af+'"><input id="at" type=date value="'+at+'"></nav><div id="auditPage">Yüklənir…</div>';clearTimeout(timer);timer=setTimeout(fill,100)
+ html+='<input id="search" placeholder="İşçi, əməliyyat və ya qeyd" value="'+esc(search)+'"><label>Başlanğıc<input id="af" type=date value="'+af+'"></label><label>Son tarix<input id="at" type=date value="'+at+'"></label>'+btn('clearFilters','Sıfırla')+'</nav><div id="auditPage">Yüklənir…</div>';clearTimeout(timer);timer=setTimeout(fill,100)
  }else if(tab==='o'&&snap?.stats){
  let s=snap.stats,m=snap.match
  html+='</nav><p>Portal tarixçəsi • '+esc(snap.time)+' • Yerli əməliyyatlardan ayrıdır</p>'+cards({'Fakturalar':snap.counts.Fakturalar,'Hesablanıb':money(s['Hesablanıb']),'Ödənib':money(s['Ödənib']),'Borc':money(s['Qalıq']),'Açıq fakturalar':s['Açıq faktura'],'Borclu əmlak':snap.counts.Borclar,'Yığım':s['Hesablanıb']?(100*s['Ödənib']/s['Hesablanıb']).toFixed(2)+'%':'—'})+'<article><h3>Tutuşdurma</h3>'+m.exact+' / '+snap.counts.Borclar+' borc sətri uyğundur. Əlaqəsiz '+m.invoices[3]+' faktura • '+money(m.invoices[2])+' qalıq və '+m.payments+' əməliyyat • '+money(m.gross)+' bütün istiqamətlər üzrə. Bu məbləğlər cəmlərə daxildir.</article><h3>Yerli uçot</h3>'+cards({'Faktura':bs.length,'Ödəniş':ps.length,'Yerli borc':money(sum(bs,8))})+table('p',ps.slice(0,8))
  }else if(archive||tab==='z'){html+=snapshotUI()}else if('or'.includes(tab)){
  let total=sum(b,6),paid=sum(b,7),income=sum(p,3),before=sum(bs.filter(x=>x[4]<from),6)-sum(ps.filter(x=>x[4]<from&&x[5]==='Aktiv'),3)
- html+='<input type="date" id="from" value="'+from+'"> — <input type="date" id="to" value="'+to+'">'+(can('export')?btn('export','Excel • hesabat'):'')+(can('backup')?btn('backup','Arxivlə'):'')+'</nav><h3>'+from+' — '+to+' · '+esc(block||'Bütün bloklar')+'</h3>'+cards({'Mədaxil':money(income),'Dövrün fakturaları':money(total),'Əvvəlki borc':money(before),'Dövr sonu borc':money(before+total-income),...Object.fromEntries(['Nağd','Bank','Terminal','Digər'].map(m=>[m,money(sum(p.filter(x=>x[7]===m),3))]))})+'<h3>Dövrün fakturaları üzrə cari vəziyyət</h3>'+cards({'Bağlı / açıq':b.filter(x=>!x[8]).length+' / '+b.filter(x=>x[8]).length,'Yığım':total?(100*paid/total).toFixed(1)+'%':'—','Qalıq':money(total-paid),'Ümumi borc':money(sum(bs,8))})+'<h3>Aylıq mədaxil • son 6 aktiv ay</h3>'+[...new Set(ps.filter(x=>x[5]==='Aktiv').map(x=>x[4].slice(0,7)))].sort().slice(-6).map(m=>'<article>'+m+'　'+money(sum(ps.filter(x=>x[5]==='Aktiv'&&x[4].startsWith(m)),3))+'</article>').join('')+'<h3>Əməliyyatlar • '+p.length+'</h3>'+table('p',tab==='o'?p.slice(0,8):p)+'<p>Daxili hesabat • Ləğv edilənlər çıxılıb. Depozit qəbul edilmir.</p>'
+ html+='<div class="dates"><label>Başlanğıc<input type="date" id="from" value="'+from+'"></label><label>Son tarix<input type="date" id="to" value="'+to+'"></label></div>'+(can('export')?btn('export','Excel • hesabat'):'')+(can('backup')?btn('backup','Arxivlə'):'')+'</nav><h3>'+from+' — '+to+' · '+esc(block||'Bütün bloklar')+'</h3>'+cards({'Mədaxil':money(income),'Dövrün fakturaları':money(total),'Əvvəlki borc':money(before),'Dövr sonu borc':money(before+total-income),...Object.fromEntries(['Nağd','Bank','Terminal','Digər'].map(m=>[m,money(sum(p.filter(x=>x[7]===m),3))]))})+'<h3>Dövrün fakturaları üzrə cari vəziyyət</h3>'+cards({'Bağlı / açıq':b.filter(x=>!x[8]).length+' / '+b.filter(x=>x[8]).length,'Yığım':total?(100*paid/total).toFixed(1)+'%':'—','Qalıq':money(total-paid),'Ümumi borc':money(sum(bs,8))})+'<h3>Aylıq mədaxil • son 6 aktiv ay</h3>'+[...new Set(ps.filter(x=>x[5]==='Aktiv').map(x=>x[4].slice(0,7)))].sort().slice(-6).map(m=>'<article>'+m+'　'+money(sum(ps.filter(x=>x[5]==='Aktiv'&&x[4].startsWith(m)),3))+'</article>').join('')+'<h3>Əməliyyatlar • '+p.length+'</h3>'+table('p',tab==='o'?p.slice(0,8):p)+'<p>Daxili hesabat • Ləğv edilənlər çıxılıb. Depozit qəbul edilmir.</p>'
  }else if(tab==='a'){
- html+=(can('settings')?'<select id="theme" aria-label="Görünüş">'+opts(['Açıq','Tünd','Matrix'],({'':'Açıq',dark:'Tünd',matrix:'Matrix'})[localStorage.theme||''])+'</select>'+btn('glass','Şüşə effekti • '+(localStorage.glass==='1'?'Aktiv':'Bağlı')):'')+(admin?btn('seal','Məlumat paketi / köçürmə')+(!snap&&!data.u.length?btn('openpack','Paketi bərpa et'):''):'')+btn('change','Şifrəni dəyiş')+(can('users')?btn('user','Əməkdaş əlavə et')+btn('staff','İstifadəçilər və səlahiyyətlər'):'')+(can('backup')?btn('backup','Ehtiyat nüsxə'):'')+(admin?btn('restore','Bərpa et')+(snap?btn('source','RFID Excel faylını seç'):''):'')+'</nav><article>'+brand+'<h2>Gənclər şəhəri</h2>Muradov Təhməz Seyran oğlu / İKT Departamenti<p>Cahan İnşaat MMC • 0.2.0 • Oflayn</p></article><p>Paket üçün öz uzun şifrənizi seçin. Yeni kompüterdə boş bazaya köçürərkən həmin şifrə tələb olunur. Sakin kodunu daxil etməyin. Bərpa et yalnız bu Windows hesabının SQLite nüsxəsi üçündür.</p>'+mirrorUI()
+ const tile=(t,body,note='')=>body?'<article><h3>'+t+'</h3>'+(note?'<p>'+note+'</p>':'')+'<div class="actions">'+body+'</div></article>':''
+ html+='</nav><div class="settings">'
+ if(can('settings'))html+=tile('Görünüş','<label>Rəng mövzusu<select id="theme" aria-label="Görünüş">'+opts(['Açıq','Tünd','Matrix','Mavi'],({'':'Açıq',dark:'Tünd',matrix:'Matrix',blue:'Mavi'})[localStorage.theme||''])+'</select></label><label>Şrift ölçüsü<select id="fontScale">'+opts(['90%','100%','110%','120%','130%'],document.documentElement.dataset.scale+'%')+'</select></label>'+btn('glass','Şüşə effekti · '+(localStorage.glass==='1'?'Aktiv':'Bağlı')))
+ html+=tile('Hesab və səlahiyyətlər',btn('change','Şifrəni dəyiş')+(can('users')?btn('user','Əməkdaş əlavə et')+btn('staff','İstifadəçilər və səlahiyyətlər'):''))
+ html+=tile('Ehtiyat nüsxə',(can('backup')?btn('backup','Ehtiyat nüsxə'):'')+(admin?btn('restore','Bərpa et'):''),'Bərpa üçün bu Windows hesabında yaradılmış SQLite nüsxəsini seçin.')
+ if(admin)html+=tile('Məlumat paketi / köçürmə',btn('seal','Paket yarat')+(!snap&&!data.u.length?btn('openpack','Paketi bərpa et'):''),'Yeni kompüterdə boş bazaya köçürmək üçün paket şifrəsini özünüz seçin. Sakin kodunu daxil etməyin.')
+ html+=tile('RFID · yerli Excel reyestri',(snap&&admin?btn('source','Excel faylını seç'):'')+mirrorUI())
+ html+='<article>'+brand+'<h3>Gənclər şəhəri</h3>Muradov Təhməz Seyran oğlu / İKT Departamenti<p>Cahan İnşaat MMC · 0.2.0 · Oflayn</p></article></div>'
  }else{
  let r={b:bs,p:ps,t:ts,u:units,h:data.h,d:debt}[tab].filter(x=>x.join(' ').toLocaleLowerCase('az').includes(search.toLocaleLowerCase('az'))&&(!filter||x.includes(filter)))
- html+='<input id="search" placeholder="Axtar…" value="'+esc(search)+'">'+('bp'.includes(tab)?'<select id="filter"><option value="">Hamısı</option>'+opts(tab==='b'?['Açıq','Qismən','Ödənilib']:['Aktiv','Ləğv','Bank','Nağd','Terminal'],filter)+'</select>':'')+((tab==='u'?can('units.create')&&can('accounts'):can('invoice')||can(tab==='b'?'bills.create':'rates.create'))?({u:btn('unit','+ Mənzil'),b:btn('bill','Aylıq fakturalar'),t:btn('service','+ Tarif')}[tab]||''):'')+(tab==='p'&&can('pay')?btn('pay','+ Ödəniş'):'')+'</nav>'+(tab==='d'?cards({'Mənzil':r.length,'Açıq faktura':sum(r,5),'Borc':money(sum(r,8))}):'')+table(tab,r,true)
+ html+='<input id="search" placeholder="'+(tab==='u'?'Mənzil ID, kod, sakin…':'Axtar · '+labels[tab])+'" value="'+esc(search)+'">'+('bp'.includes(tab)?'<select id="filter"><option value="">Hamısı</option>'+opts(tab==='b'?['Açıq','Qismən','Ödənilib']:['Aktiv','Ləğv','Bank','Nağd','Terminal'],filter)+'</select>':'')+btn('clearFilters','Sıfırla')+((tab==='u'?can('units.create')&&can('accounts'):can('invoice')||can(tab==='b'?'bills.create':'rates.create'))?({u:btn('unit','+ Mənzil'),b:btn('bill','Aylıq fakturalar'),t:btn('service','+ Tarif')}[tab]||''):'')+(tab==='p'&&can('pay')?btn('pay','+ Ödəniş'):'')+'</nav>'+(tab==='d'?cards({'Mənzil':r.length,'Açıq faktura':sum(r,5),'Borc':money(sum(r,8))}):'')+table(tab,r,true)
  }
  if(snap&&!archive&&'btprd'.includes(tab))html=html.replace('</header>','</header><p>Yerli uçot • Portal tarixçəsi və ilkin borc buraya daxil deyil.</p>');main.innerHTML=html+'</section><datalist id="units">'+data.u.map(r=>'<option value="'+esc(r[0])+'">'+esc(r[1]+' '+r[11])+'</option>').join('')+'</datalist>'
 }
@@ -200,6 +263,8 @@ document.onclick=async e=>{
  const el=e.target.closest('button[data-a]');if(!el)return
  let {a,v}=el.dataset
  try{
+ if(a==='rowinfo'||a==='allocation')return detailsPanel(a,v)
+ if(a==='clearFilters'){search=filter=block=af=at='';onlyMissing=false;page=0;from=mo+'-01';to=today;render();return}
  if(a==='close'){if(back){let id=back;back='';a='u';v=id}else dlg.close()}
  if(a==='ledger'||a==='kindTab'){filter='';if(a==='ledger')local=!local;else kind=v;page=0;onlyMissing=false;search=block='';render()}
  if(a==='folder')await call('folder',{path:v})
@@ -213,16 +278,16 @@ document.onclick=async e=>{
  if(a==='approve')form('approveException','Yalnız yerli RFID tutuşdurması','<p>Yalnız əvvəlcədən təsdiqlənmiş xüsusi icazələri olan evin kodunu daxil edin. Fiziki icazələr dəyişmir.</p>'+field('code').replace(az.code,'Evin kodu'))
  if(a==='enroll'&&confirm('Seçilmiş reyestrin giriş şifrələri yalnız ilk giriş üçün verilən dəyişdirilən kodlardır? Yalnız mənbə təsdiqləndikdə davam edin.')){let n=await call('enrollCodes',{confirm:true});snap=null;await refresh();notify('Yeni kod sayı • '+n)}
  if(a==='source'){await call('source');snap=null;await refresh();notify('RFID mənbəyi yoxlanıldı')}
- if(a==='staff'){staff=await call('staff');dlg.innerHTML='<h2>İstifadəçilər və səlahiyyətlər</h2><p>Yalnız proqramın yerli əməkdaş hesabları. Tarixlər UTC ilə göstərilir.</p>'+staff.map(([n,r,g,l,s,c,d],i)=>'<article>'+esc(n)+' • '+esc(r)+' • '+esc(l)+' • '+(+s?'Aktiv':'Bağlı')+' • '+'Yaradılıb '+esc(c||'—')+' • Son giriş '+esc(d||'—')+(n===name?'':btn('account','Düzəliş',i)+btn('password','Şifrə',i))+(r!=='admin'&&role==='admin'?btn('grant','İcazələr',i):'')+'<p>'+esc(r==='admin'?'Bütün icazələr':g.split(',').filter(Boolean).map(k=>descriptions[k]||k).join(' • ')||'İcazə verilməyib')+'</p></article>').join('')+btn('close','Bağla');dlg.showModal()}
+ if(a==='staff'){staff=await call('staff');dlg.innerHTML='<h2>İstifadəçilər və səlahiyyətlər</h2><p>Yalnız proqramın yerli əməkdaş hesabları. Tarixlər UTC ilə göstərilir.</p>'+staff.map(([n,r,g,l,s,c,d],i)=>'<article>'+esc(n)+' • '+esc(r)+' • '+esc(l)+' • '+(+s?'Aktiv':'Bağlı')+' • '+'Yaradılıb '+esc(c||'—')+' • Son giriş '+esc(d||'—')+'<div class="actions">'+(n===name?'':btn('account','Düzəliş',i)+btn('password','Şifrə',i))+(r!=='admin'&&role==='admin'?btn('grant','İcazələr',i):'')+'</div><p>'+esc(r==='admin'?'Bütün icazələr':g.split(',').filter(Boolean).map(k=>descriptions[k]||k).join(' • ')||'İcazə verilməyib')+'</p></article>').join('');dlg.showModal()}
  if(a==='grant'){let [n,r,g]=staff[+v];form('rights','İcazələr • '+esc(n),'<input type=hidden name=name value="'+esc(n)+'">'+Object.entries(descriptions).map(([k,t])=>'<label class=permit><input type=checkbox name=right value="'+k+'" '+(g.split(',').includes(k)?'checked':'')+'>'+t+'</label>').join(''))}
- if(a==='profile'){dlg.innerHTML='<h2>'+esc(name)+'</h2><p>'+esc(role)+' • '+(isolated?'SINAQ':registry?'Reyestr':'Yerli')+'</p>'+btn('change','Şifrəni dəyiş')+btn('logout','Çıxış')+btn('close','Bağla');dlg.showModal()}
+ if(a==='profile'){dlg.innerHTML='<h2>'+esc(name)+'</h2><p>'+esc(role)+' • '+(isolated?'SINAQ':registry?'Reyestr':'Yerli')+'</p>'+btn('change','Şifrəni dəyiş')+btn('logout','Çıxış');dlg.showModal()}
 
  if(a==='missing'){onlyMissing=!onlyMissing;page=0;render()}
  if(a==='pdf'){try{await call('pdf',{index:Number(v)})}catch(e){if(dlg.open){let el=document.createElement('p');el.textContent='PDF açıla bilmədi. Faylı və qovluğu yoxlayın.';dlg.prepend(el)}else notify(e)}}
  if(['seal','openpack','preview'].includes(a))form(a,a==='seal'?'Şifrəli məlumat paketi':a==='preview'?'Excel və ixrac qovluğu':'Şifrəli paketi aç',a==='preview'?'<p>Reyestr faylını və yalnız uyğun ixraclar olan qovluğu seçin.</p>':'<p>Ən azı 12 simvol. Paketdə şəxsi məlumat var. PDF sənədləri şifrəli paketə daxildir.</p><label>Paket şifrəsi<input type=password required minlength=12 name=pw></label>','Davam et')
 
  if(a==='logout'){back='';dlg.close();await call('logout');snap=null;grants=[];staff=[];lastConflict='';data={};pending=[];sheet=null;role=name=search=block=filter='';tab='o';page=0;await login()}
- if(a==='nav'){kind=v==='z'?'Mənzillər':v==='r'?'Mədaxil':'Fakturalar';tab=v;local=false;block="";onlyMissing=false;page=0;filter=search='';render()}
+ if(a==='nav'){kind=v==='z'?'Mənzillər':v==='r'?'Mədaxil':'Fakturalar';tab=v;local=false;block="";onlyMissing=false;page=0;filter=search='';render();window.scrollTo(0,0)}
  if(a==='prev'||a==='next'){if(a==='prev'&&page>0)page--;if(a==='next'&&(page+1)*size<+v)page++;render()}
  if(a==='print'&&can('export')){let old=size,n=page;size=1e9;page=0;render();clearTimeout(timer);await fill();window.addEventListener('afterprint',()=>{size=old;page=n;render()},{once:true});window.print()}
  if(a==='backup'||a==='export'){if(a==='export'&&(!from||!to||from>to))throw 'Tarix aralığını yoxlayın';el.textContent='Hazırlanır…';el.disabled=true;try{saved(await call(a,{from,to,block}))}finally{render()}}
@@ -231,8 +296,8 @@ document.onclick=async e=>{
 
 
  if(a==='user')form(a,'Yeni əməkdaş • adi hesab üçün icazələri ayrıca seçin',field('name')+field('pw','password')+field('role',role==='admin'?['reviewer','operator','admin']:['reviewer','operator']))
- if(a==='edit'){back=v;let r=data.u.find(x=>x[0]===v);form(a,'Mənzil məlumatları',keys.map((k,i)=>field(k,'text',r[i],[0,1,4,6].includes(i))).join(''));dlg.querySelector('input').readOnly=true}
- if(a==='unit')form(a,'Yeni mənzil',keys.map((k,i)=>field(k,'text','',[0,1,4,6].includes(i))).join(''))
+ if(a==='edit'){back=v;let r=data.u.find(x=>x[0]===v);form(a,'Mənzil məlumatları',keys.map((k,i)=>({0:'<h3>Əmlak</h3>',4:'<h3>Ünvan və vəziyyət</h3>',10:'<h3>Sakin və əlaqə</h3>'}[i]||'')+field(k,'text',r[i],[0,1,4,6].includes(i))).join(''));dlg.querySelector('input').readOnly=true}
+ if(a==='unit')form(a,'Yeni mənzil',keys.map((k,i)=>({0:'<h3>Əmlak</h3>',4:'<h3>Ünvan və vəziyyət</h3>',10:'<h3>Sakin və əlaqə</h3>'}[i]||'')+field(k,'text','',[0,1,4,6].includes(i))).join(''))
  if(a==='read'){sheet=await call('read');if(sheet?.length)mapping()}
  if(a==='bill')form(a,'Bütün aktiv tariflər üzrə',field('period','month',mo)+field('issued','date',today)+field('due','date',today),'Fakturaları yarat')
  if(['pay','service'].includes(a)&&v&&dlg.open)back=v
@@ -241,7 +306,7 @@ document.onclick=async e=>{
  if(a==='t'&&(can('invoice')||can('rates.edit')))form('end','Tarifi bitir #'+Number(v),'<input type=hidden name=id value="'+Number(v)+'">'+field('finish','month',mo))
  if(a==='p'){let r=data.p.find(x=>x[0]==v);let h=table('x',data.x.filter(x=>x[0]==v))
  if(can('reverse')&&r[5]==='Aktiv')form('reverse','Qəbz #'+Number(v),h+'<input type=hidden name=id value="'+Number(v)+'">'+field('reason'),'Ödənişi ləğv et')
- else{dlg.innerHTML=h+btn('close','Bağla');dlg.showModal()}}
+ else{dlg.innerHTML=h;dlg.showModal()}}
  if(a==='u'||a==='d'){if(!data.u.some(x=>x[0]===v))throw 'Yerli profil tapılmadı';let r=data.u.find(x=>x[0]===v),b=data.b.filter(x=>x[1]===v)
  dlg.innerHTML='<h2>Mənzil ID '+esc(v)+' • Evin kodu '+esc(r[1]||'—')+'</h2><nav>'+(can('edit')&&can('accounts')?btn('edit','Düzəliş',v):'')+(can('pay')?btn('pay','Yerli ödəniş',v):'')+(can('invoice')||can('rates.create')?btn('service','Tarif',v):'')+'</nav>'+(await related(v))+profileData(v,r,b);dlg.scrollTop=0;dlg.showModal()}
  }catch(e){notify(e)}
@@ -250,6 +315,8 @@ let pending=[]
 document.onsubmit=async e=>{
  e.preventDefault();let el=e.target,op=el.dataset.op,v=Object.fromEntries(new FormData(el)),button=el.querySelector('button')
  if(button.disabled)return;button.disabled=true
+ const status=el.querySelector('[role=alert]'),caption=button.textContent
+ if(status){status.textContent='';button.textContent='Yoxlanılır…';el.setAttribute('aria-busy','true')}
  try{
  if(op==='login'||op==='init'){if(op==='init')await call(op,v);role=await call('login',v);name=v.name;grants=await call('me');tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return}
  if(op==='pay'&&!confirm(v.unit+' • '+v.payer+' • '+v.amount+' ₼ • '+v.method+' • '+v.ref+'\nÖdənişi təsdiqləyirsiniz?'))return
@@ -275,10 +342,11 @@ document.onsubmit=async e=>{
  if(op==='import')v.rows=pending
  if(v.amount){if(!/^\d{1,8}([.,]\d{1,2})?$/.test(v.amount))throw 'Məbləğ düzgün deyil';v.amount=Math.round(Number(v.amount.replace(',','.'))*100)}
  button.textContent='İcra edilir…';let res=await call(op,v);back='';dlg.close();if(res==='SWITCH'){data={};snap=null;role=name='';staff=[];grants=[];await login();return}sheet=null;pending=[];notify('Saxlandı '+(res||''));await refresh()
- }catch(err){if(dlg.open){dlg.querySelector('.error')?.remove();let p=document.createElement('p');p.className='error';p.textContent=err;dlg.append(p)}else notify(err)}finally{button.disabled=false;if(button.textContent==='İcra edilir…')button.textContent='Təsdiqlə'}
+  }catch(err){if(status){status.textContent=String(err).includes('Giriş alınmadı')?'Giriş alınmadı. İstifadəçi adını və şifrəni yoxlayın.':'Əməliyyat tamamlanmadı. Daxil etdiyiniz məlumatları yoxlayın.'}
+ else if(dlg.open){dlg.querySelector('.error')?.remove();let p=document.createElement('p');p.className='error';p.textContent=err;dlg.append(p)}else notify(err)}finally{button.disabled=false;el.removeAttribute('aria-busy');button.textContent=caption}
 }
-document.onchange=e=>{let {id,value:v}=e.target;if(!id)return;if(id==='af')af=v;if(id==='at')at=v;if(id==='theme'){applyAppearance({'Açıq':'','Tünd':'dark','Matrix':'matrix'}[v]);return}if(id==='kind'){kind=v;onlyMissing=false;search=''}if(id==='block')block=v;if(id==='size')size=+v||1e9;if(id==='filter')filter=v;if(id==='from')from=v;if(id==='to')to=v;if(id==='search')return;page=0;render()}
+document.onchange=e=>{let {id,value:v}=e.target;if(!id)return;if(id==='af')af=v;if(id==='at')at=v;if(id==='fontScale'){localStorage.fontScale=v.slice(0,-1);document.documentElement.dataset.scale=localStorage.fontScale;return}if(id==='theme'){applyAppearance({'Açıq':'','Tünd':'dark','Matrix':'matrix','Mavi':'blue'}[v]);return}if(id==='kind'){kind=v;onlyMissing=false;search=''}if(id==='block')block=v;if(id==='size')size=+v||1e9;if(id==='filter')filter=v;if(id==='from')from=v;if(id==='to')to=v;if(id==='search')return;page=0;render()}
 document.oninput=e=>{if(e.target.id==='search'){search=e.target.value;page=0;render();let el=document.querySelector('#search');el.focus();el.setSelectionRange(search.length,search.length)}}
-new MutationObserver(()=>{if(dlg.childElementCount&&!dlg.querySelector('.dismiss'))dlg.insertAdjacentHTML('afterbegin',btn('close','×','','dismiss'))}).observe(dlg,{childList:true})
+new MutationObserver(()=>{if(dlg.childElementCount&&!dlg.querySelector('.dismiss'))dlg.insertAdjacentHTML('afterbegin','<button type="button" class="dismiss" aria-label="Bağla" data-a="close">×</button>')}).observe(dlg,{childList:true})
 Object.assign(descriptions,{reveal:'İlkin kod',infrastructure:'İnfrastruktur',...Object.fromEntries(['bills','rates','debt','payments','units','accounts','infrastructure','cards','audit'].flatMap((k,i)=>['view','create','edit','export'].map((x,j)=>[k+'.'+x,['Faktura','Tarif','Borc','Ödəniş','Mənzil','Hesab','İnfrastruktur','RFID','Audit'][i]+' • '+['Baxış','Yarat','Düzəliş','İxrac'][j]])).filter(([k])=>["units","accounts","pdf","reveal","cards","infrastructure","payments","pay","invoice","reverse","report","export","audit","settings","backup","edit","bills.view","debt.view","rates.view","cards.export","payments.export","bills.export","debt.export","units.export","audit.export","accounts.export","infrastructure.export","rates.export","units.create","rates.create","rates.edit","bills.create"].includes(k)))})
 applyAppearance(localStorage.theme||'');login().catch(notify)
