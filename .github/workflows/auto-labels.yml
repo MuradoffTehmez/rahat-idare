@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/auto-labels.yml']
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 permissions:
   issues: write
@@ -229,6 +231,8 @@ jobs:
                   await github.rest.issues.updateLabel({...scope, name, color, description});
                 }
               }
+            }
+            if (bootstrap || context.eventName === 'schedule') {
               const items = await github.paginate(github.rest.issues.listForRepo, {...scope, state: 'open', per_page: 100});
               for (const item of items) await label(item.number, item.title, Boolean(item.pull_request), item.user?.login);
             } else if (context.payload.pull_request) {
