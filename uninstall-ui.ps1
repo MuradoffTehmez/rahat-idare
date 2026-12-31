@@ -25,8 +25,8 @@ function Add-Text($parent,$caption,$x,$y,$w,$h,$size,$color,$bold) { $l=[System.
 $form=[System.Windows.Forms.Form]::new(); $form.Text='Gənclər şəhəri - Silinmə'; $form.ClientSize=[System.Drawing.Size]::new(720,430); $form.StartPosition='CenterScreen'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false; $form.MinimizeBox=$false; $form.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#F2F5F8')
 $left=[System.Windows.Forms.Panel]::new(); $left.SetBounds(24,24,226,382); $left.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#DCEBF7'); $form.Controls.Add($left)
 $right=[System.Windows.Forms.Panel]::new(); $right.SetBounds(250,24,446,382); $right.BackColor=[System.Drawing.Color]::White; $form.Controls.Add($right)
-try { $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_UNINSTALL_EXE); if($null -ne $icon){$form.Icon=$icon; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,28,80,80); $logo.SizeMode='Zoom'; $logo.Image=$icon.ToBitmap(); $left.Controls.Add($logo)} } catch {}
-[void](Add-Text $left 'Gənclər şəhəri' 28 135 165 66 18 '#20354A' $true)
+try { $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_UNINSTALL_EXE); if($null -ne $icon){$form.Icon=$icon; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,22,170,100); $logo.SizeMode='Zoom'; $logo.Image=if($env:GS_UNINSTALL_LOGO -and (Test-Path -LiteralPath $env:GS_UNINSTALL_LOGO)){[System.Drawing.Image]::FromFile($env:GS_UNINSTALL_LOGO)}else{$icon.ToBitmap()}; $left.Controls.Add($logo)} } catch {}
+[void](Add-Text $left 'Gənclər şəhəri' 18 135 190 66 17 '#20354A' $true)
 [void](Add-Text $left 'Yaşayış kompleksinin idarəetmə sistemi' 28 208 170 62 10 '#52677D' $false)
 [void](Add-Text $left 'İKT Departamenti' 28 331 170 24 9 '#52677D' $false)
 $heading=Add-Text $right 'Proqramı silmək' 34 34 375 42 17 '#20354A' $true

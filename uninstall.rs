@@ -14,14 +14,14 @@ fn main() {
         .join("WindowsPowerShell")
         .join("v1.0")
         .join("powershell.exe");
-    let script = include_str!("uninstall-ui.ps1");
+    let logo = std::env::temp_dir().join(format!("Gencler-Uninstall-{}-{}.png", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos())); if std::fs::OpenOptions::new().write(true).create_new(true).open(&logo).and_then(|mut f| std::io::Write::write_all(&mut f, include_bytes!("ui/brand.png"))).is_err() { std::process::exit(1); } let script = include_str!("uninstall-ui.ps1");
     let status = Command::new(&ps)
         .creation_flags(0x08000000)
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .env("GS_UNINSTALL_EXE", &exe)
+        .env("GS_UNINSTALL_EXE", &exe).env("GS_UNINSTALL_LOGO", &logo)
         .env("GS_UNINSTALL_PREVIEW", if preview { "1" } else { "0" })
         .status();
-    let status = match status {
+    let _ = std::fs::remove_file(&logo); let status = match status {
         Ok(s) => s,
         Err(_) => std::process::exit(1),
     };
@@ -35,7 +35,7 @@ fn main() {
     if Command::new(&ps)
         .creation_flags(0x08000000)
         .args(["-NoProfile", "-NonInteractive", "-Command", cleanup])
-        .env("GS_UNINSTALL_EXE", &exe)
+        .env("GS_UNINSTALL_EXE", &exe).env("GS_UNINSTALL_LOGO", &logo)
         .env("GS_PARENT_PID", std::process::id().to_string())
         .spawn()
         .is_err()
