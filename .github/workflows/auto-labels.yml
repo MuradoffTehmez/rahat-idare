@@ -184,18 +184,36 @@ jobs:
               }
               existing.add(name);
             }
-            async function label(number, title, isPR) {
+            // Use the immutable GitHub PR number to order all Dependabot PRs,
+            // including closed and merged ones. Never recycle their sequence numbers.
+            let dependabotNumbers;
+            async function dependabotSequence(number) {
+              if (!dependabotNumbers) {
+                const prs = await github.paginate(github.rest.pulls.list, {...scope, state: 'all', per_page: 100});
+                dependabotNumbers = prs.filter(pr => pr.user?.login === 'dependabot[bot]').map(pr => pr.number).sort((a, b) => a - b);
+              }
+              const index = dependabotNumbers.indexOf(number);
+              if (index < 0) throw new Error('Dependabot PR was not present in repository listing.');
+              return String(index + 1).padStart(2, '0');
+            }
+            async function label(number, title, isPR, author) {
               // Only use GitHub metadata, never execute contributor title content.
-              const prefix = (isPR ? 'PR #' : 'Issue #') + number + ' — ';
+              const isBot = isPR && author === 'dependabot[bot]';
+              const prefix = (isPR ? 'PR #' : 'Issue #') + number + ' — ' + (isBot ? 'DEP ' + await dependabotSequence(number) + ' — ' : '');
               const current = String(title || '');
-              const clean = current.replace(/^(?:(?:PR|Issue)\s*)?#\d+\s*(?:[—:-]\s*)?/i, '');
-              if (!current.startsWith(prefix)) {
-                const updatedTitle = (prefix + clean).slice(0, 256);
+              let clean = current.replace(/^(?:(?:PR|Issue)\s*)?#\d+\s*(?:[—:-]\s*)?/i, '');
+              if (isBot) clean = clean.replace(/^DEP\s+\d+\s*[—:-]\s*/i, '');
+              const updatedTitle = (prefix + clean).slice(0, 256);
+              if (current !== updatedTitle) {
                 if (isPR) await github.rest.pulls.update({...scope, pull_number: number, title: updatedTitle});
                 else await github.rest.issues.update({...scope, issue_number: number, title: updatedTitle});
               }
               const files = isPR ? await github.paginate(github.rest.pulls.listFiles, {...scope, pull_number: number, per_page: 100}) : [];
               const selected = classify(clean, files.map(file => file.filename), isPR);
+              if (isBot) {
+                for (const name of ['area: dependencies', 'type: maintenance']) if (!selected.includes(name)) selected.push(name);
+                if (files.some(file => /^Cargo\.(toml|lock)$/.test(file.filename)) && !selected.includes('area: rust')) selected.push('area: rust');
+              }
               const assigned = new Set((await github.paginate(github.rest.issues.listLabelsOnIssue, {...scope, issue_number: number, per_page: 100})).map(l => l.name));
               const missing = selected.filter(name => !assigned.has(name));
               for (const name of missing) await ensureLabel(name);
@@ -212,11 +230,11 @@ jobs:
                 }
               }
               const items = await github.paginate(github.rest.issues.listForRepo, {...scope, state: 'open', per_page: 100});
-              for (const item of items) await label(item.number, item.title, Boolean(item.pull_request));
+              for (const item of items) await label(item.number, item.title, Boolean(item.pull_request), item.user?.login);
             } else if (context.payload.pull_request) {
               const pr = context.payload.pull_request;
-              await label(pr.number, pr.title, true);
+              await label(pr.number, pr.title, true, pr.user?.login);
             } else if (context.payload.issue) {
               const issue = context.payload.issue;
-              await label(issue.number, issue.title, false);
+              await label(issue.number, issue.title, false, issue.user?.login);
             }
