@@ -5,6 +5,7 @@ mod bundle;
 mod access;
 mod archive;
 mod transfer;
+mod session;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -29,7 +30,7 @@ fn protect(bytes:&[u8],encrypt:bool)->Result<Vec<u8>>{
  }
 }
 #[derive(Default)]
-struct Session{name:String,role:String,revision:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>}
+struct Session{name:String,role:String,revision:i64,expires_at:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>}
 fn rows(db:&Db,q:&str)->Result<V>{
  let mut st=db.prepare(q)?;
  let n=st.column_count();
@@ -158,7 +159,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let f=|k:&str|a[k].as_str().unwrap_or("").trim();
  let op=f("op");
  if op=="isolated"{return Ok(json!(std::env::args().nth(1).as_deref()==Some("--isolated-test")))}
- if op=="logout"{*s=Session::default();return Ok(V::Null)}
+
  ensure!(a["demo"]!=true && a["registry"]!=false,"Profil dəyişikliyi qadağandır");
  let dir=dir.join("Registry");
  std::fs::create_dir_all(&dir)?;
@@ -170,6 +171,12 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  if new{d.execute("insert or ignore into enrollment values(1,1)",[])?;}
  let empty=one(&d,"select count(*) from users")?==0 && one(&d,"select count(*) from enrollment where permitted=1")?==1;
  if op=="status"{return Ok(json!(empty))}
+ if op=="logout"{*s=Session::default();session::revoke(&dir)?;return Ok(V::Null)}
+ if op=="resume"{
+  ensure!(s.name.is_empty(),"Already signed in");
+  if session::resume(&dir,&d,s).unwrap_or(false){return Ok(json!({"name":s.name,"role":s.role}))}
+  return Ok(V::Null)
+ }
  let name=f("name");let pw=a["pw"].as_str().unwrap_or("");
  if op=="login"{ensure!(s.name.is_empty(),"Əvvəlcə çıxış edin");
  let (h,role):(String,String)=d.query_row("select hash,role from users where name=?",[name],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|anyhow::anyhow!("Giriş alınmadı"))?;
@@ -179,9 +186,12 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  ensure!(tx.execute("update staff_info set last_login=CURRENT_TIMESTAMP where name=? and active=1",[name])?==1,"Giriş alınmadı");
  s.revision=tx.query_row("select revision from staff_info where name=?",[name],|r|r.get(0))?;
  tx.execute("insert into audit(actor,action,detail) values(?,'login','')",[name])?;tx.commit()?;
- s.name=name.into();s.role=role;return Ok(json!(s.role))
+ let expires=session::issue(&dir,name,&role,s.revision,&h)?;s.name=name.into();s.role=role;s.expires_at=expires;return Ok(json!(s.role))
  }
  let init=op=="init" && empty;
+ if !s.name.is_empty() && (s.expires_at<=session::now() || s.expires_at>session::now()+session::DURATION){
+  *s=Session::default();session::revoke(&dir)?;bail!("SESSION_EXPIRED")
+ }
  ensure!(init || !s.name.is_empty(),"Giriş tələb olunur");
  use access::ACTIONS;
  let admin=s.role=="admin";
@@ -292,7 +302,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let h:String=d.query_row("select hash from users where name=?",[&s.name],|r|r.get(0))?;
  ensure!(Argon2::default().verify_password(a["old"].as_str().unwrap_or("").as_bytes(),&PasswordHash::new(&h).map_err(|_|anyhow::anyhow!("Hesab"))?).is_ok(),"Şifrə yanlışdır");
  let hash=Argon2::default().hash_password(pw.as_bytes()).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
- d.execute("update users set hash=? where name=?",params![hash,s.name])?;return Ok(V::Null)
+ session::revoke(&dir)?;d.execute("update users set hash=? where name=?",params![hash,s.name])?;return Ok(V::Null)
  }
  
  if op=="seal"{d.execute("insert into audit(actor,action,detail) values(?,'seal','gsdata')",[&s.name])?;
@@ -309,7 +319,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let v=bundle::open(&path,pw,None)?;
  let result=local_preview(&v)?;s.pending=Some((v,path,true));return Ok(result)
  }
- if op=="commit"{ensure!(a["confirm"]==true);let (v,path,encrypted)=s.pending.take().ok_or(anyhow::anyhow!("Ön baxış"))?;local_preview(&v)?;backup(&d,&dir)?;snapshot::write(&mut d,&v,&s.name,&path,if encrypted{Some(pw)}else{None})?;if encrypted&&v.get("operations").is_some(){*s=Session::default();return Ok(json!("SWITCH"))}return Ok(json!("OK"))}
+ if op=="commit"{ensure!(a["confirm"]==true);let (v,path,encrypted)=s.pending.take().ok_or(anyhow::anyhow!("Ön baxış"))?;local_preview(&v)?;backup(&d,&dir)?;snapshot::write(&mut d,&v,&s.name,&path,if encrypted{Some(pw)}else{None})?;if encrypted&&v.get("operations").is_some(){*s=Session::default();session::revoke(&dir)?;return Ok(json!("SWITCH"))}return Ok(json!("OK"))}
  if op=="backup"{d.execute("insert into audit(actor,action,detail) values(?,'backup','SQLite')",[&s.name])?;return Ok(json!(backup(&d,&dir)?))}
 
  if op=="restore"{ensure!(a["confirm"]==true,"Bərpanı təsdiqləyin");
