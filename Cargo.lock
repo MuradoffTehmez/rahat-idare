@@ -1472,7 +1472,7 @@ dependencies = [
  "sha2 0.10.9",
  "tauri",
  "tauri-build",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
  "zip",
 ]
 
