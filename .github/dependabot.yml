@@ -5,8 +5,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    labels: ['area: dependencies', 'area: rust', 'type: maintenance']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    labels: ['area: dependencies', 'area: ci', 'type: maintenance']
