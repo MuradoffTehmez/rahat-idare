@@ -8,10 +8,11 @@ mod transfer;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
-use argon2::{Argon2,PasswordHasher,PasswordVerifier,password_hash::{SaltString,PasswordHash}};
+use argon2::{Argon2,PasswordHasher,PasswordVerifier,password_hash::{phc::PasswordHash}};
 use chrono::{Local,NaiveDate};
 use std::{path::{Path,PathBuf},sync::Mutex};
 use tauri::Manager;
+fn hex_lower(bytes:&[u8])->String{bytes.iter().map(|b|format!("{b:02x}")).collect()}
 fn protect(bytes:&[u8],encrypt:bool)->Result<Vec<u8>>{
  use windows_sys::Win32::{Security::Cryptography::*,Foundation::LocalFree};
  use std::ptr::{null,null_mut};
@@ -213,7 +214,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  ensure!(pw.chars().count()>=10);
  let h:String=d.query_row("select hash from users where name=?",[&s.name],|r|r.get(0))?;
  ensure!(Argon2::default().verify_password(a["old"].as_str().unwrap_or("").as_bytes(),&PasswordHash::new(&h).map_err(|_|anyhow::anyhow!("Hesab"))?).is_ok(),"Şifrə yanlışdır");
- let hash=Argon2::default().hash_password(pw.as_bytes(),&SaltString::generate(&mut rand_core::OsRng)).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
+ let hash=Argon2::default().hash_password(pw.as_bytes()).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
  d.execute("update users set hash=? where name=?",params![hash,s.name])?;return Ok(V::Null)
  }
  
@@ -263,7 +264,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  "init"|"user"=>{
  ensure!(!name.is_empty() && pw.chars().count()>=10 && (op!="init" || (init && one(&tx,"select count(*) from users")?==0)),"Ad və ən azı 10 simvolluq şifrə");
- let hash=Argon2::default().hash_password(pw.as_bytes(),&SaltString::generate(&mut rand_core::OsRng)).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
+ let hash=Argon2::default().hash_password(pw.as_bytes()).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
  tx.execute("insert into users values(?,?,?)",params![name,hash,if init{"admin"}else{f("role")}])?;
  detail=name.into();
  tx.execute("insert into staff_info(name,display,created) values(?1,?1,CURRENT_TIMESTAMP)",[name])?;
@@ -333,3 +334,4 @@ fn main(){
  Ok(())}).manage(std::sync::Arc::new(Mutex::new(Session::default()))).invoke_handler(tauri::generate_handler![api,appearance]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
 
 include!("tests.rs");
+#[cfg(test)] mod compat_tests;

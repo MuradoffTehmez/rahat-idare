@@ -10,13 +10,14 @@ fn ps(script:&str,path:&PathBuf)->io::Result<bool>{
  let exe=PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/WindowsPowerShell/v1.0/powershell.exe");
  Ok(Command::new(exe).creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-Command",script]).env("GS_APP",path).status()?.success())
 }
+fn ps_checked(script:&str,path:&PathBuf)->io::Result<()>{ let exe=PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/WindowsPowerShell/v1.0/powershell.exe"); let out=Command::new(exe).creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-EncodedCommand",&encoded(script)]).env("GS_APP",path).output()?; if !out.status.success(){return Err(io::Error::other(format!("Qısayol və ya Windows qeydiyyatı tamamlanmadı ({}): {}",out.status,String::from_utf8_lossy(&out.stderr).trim())))} Ok(()) }
 fn install(smoke:bool)->io::Result<()>{
  let mut src=File::open(std::env::current_exe()?)?;
  src.seek(SeekFrom::End(-16))?;
  let mut n=[0;8];src.read_exact(&mut n)?;let app=u64::from_le_bytes(n);
  src.read_exact(&mut n)?;let web=u64::from_le_bytes(n);
  src.seek(SeekFrom::End(-16-(app+web) as i64))?;
- let dir=if smoke{std::env::current_dir()?.join("Smoke")}else{PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Programs/GenclerSeheri")};
+ let dir=if smoke{std::env::current_dir()?.join("Smoke")}else{PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Programs").join("GenclerSeheri")};
  fs::create_dir_all(&dir)?;
  let exe=dir.join("Gencler.exe");let tmp=dir.join(format!("new-{}.tmp",std::process::id()));
  if io::copy(&mut (&mut src).take(app),&mut File::create_new(&tmp)?)?!=app{return Err(io::Error::other("Fayl natamamdır"))}
@@ -35,29 +36,26 @@ fn install(smoke:bool)->io::Result<()>{
  fs::rename(dll_tmp,loader)?;
  fs::rename(tmp,&exe)?;
  fs::write(dir.join("Uninstall.exe"),include_bytes!("uninstaller-stub.exe"))?;
- if !smoke && !ps(r#"
- $ErrorActionPreference='Stop'
+ if !smoke {ps_checked(r#"
+ $ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); trap { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }; $env:GS_APP=[IO.Path]::GetFullPath($env:GS_APP)
  $dir=Split-Path -Parent $env:GS_APP
  $programs=[Environment]::GetFolderPath('Programs')
  $w=New-Object -ComObject WScript.Shell
- $path=Join-Path $programs 'Gənclər şəhəri.lnk'
- $old=Join-Path $programs 'Gencler Seheri.lnk'
- if((Test-Path -LiteralPath $old) -and !(Test-Path -LiteralPath $path) -and $w.CreateShortcut($old).TargetPath -eq $env:GS_APP){Rename-Item -LiteralPath $old -NewName 'Gənclər şəhəri.lnk'}
+ $path=Join-Path $programs 'Gencler Seheri.lnk'
  $l=$w.CreateShortcut($path)
- if($l.TargetPath -and $l.TargetPath -ne $env:GS_APP){throw 'Start menyusunda eyni adlı başqa proqram var'}
+ if((Test-Path -LiteralPath $path) -and (!$l.TargetPath -or [IO.Path]::GetFullPath($l.TargetPath) -ne $env:GS_APP)){throw 'Start menyusunda eyni adlı başqa proqram var'}
  $l.TargetPath=$env:GS_APP;$l.WorkingDirectory=$dir;$l.IconLocation=$env:GS_APP+',0';$l.Save()
+ if($env:GS_DESKTOP -eq '1'){ $dp=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gencler Seheri.lnk'; $d=$w.CreateShortcut($dp); if((Test-Path -LiteralPath $dp) -and (!$d.TargetPath -or [IO.Path]::GetFullPath($d.TargetPath) -ne $env:GS_APP)){throw 'İş masasında eyni adlı başqa qısayol var'}; $d.TargetPath=$env:GS_APP; $d.WorkingDirectory=$dir; $d.IconLocation=$env:GS_APP+',0'; $d.Save() }
+
  $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\az.gencler.local'
  New-Item -Path $key -Force|Out-Null
- $fields=@{DisplayName='Gənclər şəhəri';DisplayVersion='0.2.0';Publisher='Cahan İnşaat MMC • İKT Departamenti';InstallLocation=$dir;DisplayIcon=$env:GS_APP+',0';UninstallString=('"'+(Join-Path $dir 'Uninstall.exe')+'"')}
+ $fields=@{DisplayName='Gənclər şəhəri';DisplayVersion='1.0.0';Publisher='Cahan İnşaat MMC • İKT Departamenti';InstallLocation=$dir;DisplayIcon=$env:GS_APP+',0';UninstallString=('"'+(Join-Path $dir 'Uninstall.exe')+'"')}
  foreach($k in $fields.Keys){New-ItemProperty -Path $key -Name $k -Value $fields[$k] -PropertyType String -Force|Out-Null}
  foreach($k in 'NoModify','NoRepair'){New-ItemProperty -Path $key -Name $k -Value 1 -PropertyType DWord -Force|Out-Null}
- if((Get-ItemProperty $key).InstallLocation -ne $dir -or !(Test-Path -LiteralPath $path)){exit 1}
- "#,&exe)?{return Err(io::Error::other("Windows qeydiyyatı tamamlanmadı"))}
+ if((Get-ItemProperty $key).InstallLocation -ne $dir -or !(Test-Path -LiteralPath $path)){throw 'Qeydiyyat və ya Start qısayolu yoxlanılmadı'}
+ "#,&exe)?;}
  Ok(())
 }
-fn main(){
- let smoke=std::env::args().nth(1).as_deref()==Some("--smoke");
- if !smoke && msg("Gənclər şəhəri tətbiqi cari istifadəçi üçün quraşdırılsın? Lazım gələrsə Microsoft WebView2 də quraşdırılacaq. Yeniləmə zamanı tətbiqi bağlayın.",36)!=6{return}
- if let Err(e)=install(smoke){if !smoke{msg(&e.to_string(),16);}std::process::exit(1)}
- if !smoke{msg("Hazırdır. Start menyusundan Gənclər şəhəri seçin.",64);}
-}
+fn encoded(script:&str)->String { let bytes:Vec<u8>=script.encode_utf16().flat_map(|c| c.to_le_bytes()).collect(); let alphabet=b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; let mut out=String::new(); for c in bytes.chunks(3) { let n=((c[0] as u32)<<16)|((c.get(1).copied().unwrap_or(0) as u32)<<8)|(c.get(2).copied().unwrap_or(0) as u32); out.push(alphabet[((n>>18)&63) as usize] as char); out.push(alphabet[((n>>12)&63) as usize] as char); out.push(if c.len()>1 {alphabet[((n>>6)&63) as usize] as char} else {'='}); out.push(if c.len()>2 {alphabet[(n&63) as usize] as char} else {'='}); } out }
+fn wizard(preview:bool)->io::Result<()> { let dir=std::env::temp_dir().join(format!("GenclerWizard-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos())); fs::create_dir(&dir)?; let logo=dir.join("brand.png"); let result=(||->io::Result<()> { fs::write(&logo,include_bytes!("ui/brand.png"))?; let exe=PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/WindowsPowerShell/v1.0/powershell.exe"); let code=encoded(include_str!("setup-ui.ps1")); let status=Command::new(exe).creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-STA","-EncodedCommand",&code]).env("GS_SETUP",std::env::current_exe()?).env("GS_LOGO",&logo).env("GS_PREVIEW",if preview {"1"} else {"0"}).status()?; if status.success(){Ok(())}else{Err(io::Error::other("Quraşdırma pəncərəsi açıla bilmədi"))} })(); let _=fs::remove_file(&logo); let _=fs::remove_dir(&dir); result }
+fn main(){ let arg=std::env::args().nth(1).unwrap_or_default(); if arg=="--smoke" { if install(true).is_err(){std::process::exit(1)}; return } if arg=="--install-action" { if let Err(e)=install(false){ if let Some(path)=std::env::var_os("GS_SETUP_RESULT"){ if let Ok(mut f)=fs::OpenOptions::new().write(true).create_new(true).open(path){let _=std::io::Write::write_all(&mut f,e.to_string().as_bytes());} } std::process::exit(1); } return } if let Err(e)=wizard(arg=="--wizard-preview"){msg(&e.to_string(),16); std::process::exit(1);} }

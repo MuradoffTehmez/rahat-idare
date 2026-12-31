@@ -6,7 +6,7 @@ fn full_cycle()->Result<()>{
  let dir=std::env::temp_dir().join(format!("gencler-test-{}",Local::now().format("%s-%f")));
  let mut s=Session::default();
  macro_rules! act{($($x:tt)*)=>{run(&dir,&mut s,json!({$($x)*}))}}
- let pw=SaltString::generate(&mut rand_core::OsRng).to_string();
+ let pw=format!("{:016x}{:016x}",rand_core::RngCore::next_u64(&mut rand_core::OsRng),rand_core::RngCore::next_u64(&mut rand_core::OsRng));
  act!("op":"init","name":"A","pw":pw)?;
  assert!(act!("op":"login","name":"A","pw":"bad").is_err());
  act!("op":"login","name":"A","pw":pw)?;
@@ -26,7 +26,7 @@ fn full_cycle()->Result<()>{
  let mut r=read(&path)?;r.as_array_mut().unwrap().remove(0);assert_eq!(r[0],row);
  assert!(act!("op":"import","rows":[row,row]).is_err());
  act!("op":"import","rows":r)?;
- let code=SaltString::generate(&mut rand_core::OsRng).to_string();
+ let code=format!("{:016x}{:016x}",rand_core::RngCore::next_u64(&mut rand_core::OsRng),rand_core::RngCore::next_u64(&mut rand_core::OsRng));
  act!("op":"code","unit":"AA","code":code)?;
  assert_eq!(act!("op":"reveal","unit":"AA")?,code);
  assert!(!act!("op":"list")?.to_string().contains(&code));
@@ -67,7 +67,7 @@ fn full_cycle()->Result<()>{
  let src=Db::open(dir.join("Registry/main.sqlite"))?;
  let pdf=b"%PDF-1.4\n% synthetic test\n%%EOF";
  src.execute("insert into documents values(0,?)",[protect(pdf,true)?])?;
- let manifest=json!({"version":2,"tables":{"Hesab girişləri":[["AA"]]},"stats":{},"docs":[["sample.pdf",format!("{:x}",Sha256::digest(pdf))]],"units":rows(&src,"select * from units")?,"operations":transfer::capture(&src)?});
+ let manifest=json!({"version":2,"tables":{"Hesab girişləri":[["AA"]]},"stats":{},"docs":[["sample.pdf",crate::hex_lower(&Sha256::digest(pdf))]],"units":rows(&src,"select * from units")?,"operations":transfer::capture(&src)?});
  let path=dir.join("sample.gsdata");
  bundle::save(&src,&manifest,&path,&pw)?;
  assert!(bundle::open(&path,"incorrect-password",None).is_err());

@@ -4,7 +4,7 @@ use sha2::{Sha256,Digest};
 use std::io::{Read,Write};
 use rand_core::RngCore;
 fn check(raw:&[u8],doc:&V)->Result<()>{
- ensure!(raw.starts_with(b"%PDF-") && doc[1]==format!("{:x}",Sha256::digest(raw)),"PDF yoxlaması uğursuzdur");Ok(())
+ ensure!(raw.starts_with(b"%PDF-") && doc[1]==crate::hex_lower(&Sha256::digest(raw)),"PDF yoxlaması uğursuzdur");Ok(())
 }
 fn read_blob(d:&Db,i:usize,doc:&V)->Result<Vec<u8>>{
  let enc:Vec<u8>=d.query_row("select body from documents where idx=?",[i],|r|r.get(0))?;
