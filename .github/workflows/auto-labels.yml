@@ -185,17 +185,17 @@ jobs:
               existing.add(name);
             }
             async function label(number, title, isPR) {
-              if (isPR) {
-                // Keep the GitHub-assigned PR number at the beginning of its title.
-                const prefix = 'PR #' + number + ' — ';
-                const current = String(title || '');
-                if (!current.startsWith(prefix)) {
-                  const clean = current.replace(/^(?:PR\s*)?#\d+\s*(?:[—:-]\s*)?/i, '');
-                  await github.rest.pulls.update({...scope, pull_number: number, title: (prefix + clean).slice(0, 256)});
-                }
+              // Only use GitHub metadata, never execute contributor title content.
+              const prefix = (isPR ? 'PR #' : 'Issue #') + number + ' — ';
+              const current = String(title || '');
+              const clean = current.replace(/^(?:(?:PR|Issue)\s*)?#\d+\s*(?:[—:-]\s*)?/i, '');
+              if (!current.startsWith(prefix)) {
+                const updatedTitle = (prefix + clean).slice(0, 256);
+                if (isPR) await github.rest.pulls.update({...scope, pull_number: number, title: updatedTitle});
+                else await github.rest.issues.update({...scope, issue_number: number, title: updatedTitle});
               }
               const files = isPR ? await github.paginate(github.rest.pulls.listFiles, {...scope, pull_number: number, per_page: 100}) : [];
-              const selected = classify(title, files.map(file => file.filename), isPR);
+              const selected = classify(clean, files.map(file => file.filename), isPR);
               const assigned = new Set((await github.paginate(github.rest.issues.listLabelsOnIssue, {...scope, issue_number: number, per_page: 100})).map(l => l.name));
               const missing = selected.filter(name => !assigned.has(name));
               for (const name of missing) await ensureLabel(name);
