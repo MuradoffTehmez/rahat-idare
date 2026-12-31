@@ -8,7 +8,7 @@ tauri-build="2"
 tauri="2"
 serde_json="1"
 rusqlite={version="0.37",features=["bundled","backup"]}
-argon2="0.5"
+argon2="0.6"
 rand_core={version="0.6",features=["getrandom"]}
 calamine="0.41"
 rust_xlsxwriter="0.90"
