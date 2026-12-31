@@ -1,0 +1,59 @@
+name: PR checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    name: Windows Rust and JavaScript tests
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Rust stable
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+      - name: JavaScript syntax
+        shell: pwsh
+        run: |
+          node --check ui/app.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path ui/controls.js) { node --check ui/controls.js; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+      - name: Rust formatting (advisory until refactor)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - name: Clippy review (advisory until refactor)
+        continue-on-error: true
+        run: cargo clippy --locked --all-targets
+      - name: Cargo tests
+        run: cargo test --locked
+      - name: Cargo build check
+        run: cargo check --locked --all-targets
+  public-data:
+    name: Public source guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Inspect new commits without printing payloads
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_public_diff.py "$BASE_SHA" "$HEAD_SHA"
