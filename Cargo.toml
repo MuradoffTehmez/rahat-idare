@@ -31,7 +31,7 @@ features=['Win32_Foundation','Win32_Security_Cryptography']
 [dependencies.aes-gcm]
 version='0.10'
 [dependencies.sha2]
-version='0.10'
+version='0.11'
 
 [dependencies.zip]
 version='4.6'
