@@ -1,0 +1,19 @@
+#!/bin/sh
+# Install locally: git config core.hooksPath .githooks
+set -eu
+remote="$1"
+root=$(git rev-parse --show-toplevel)
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "$remote_ref" ] || continue
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "BLOCK: push to a feature/review branch and open a PR instead of pushing main." >&2
+    exit 1
+  fi
+  [ "$local_sha" != 0000000000000000000000000000000000000000 ] || continue
+  if [ "$remote_sha" = 0000000000000000000000000000000000000000 ]; then
+    base=$(git merge-base "$local_sha" "refs/remotes/$remote/main") || { echo "BLOCK: fetch main before publishing a new branch." >&2; exit 1; }
+  else
+    base="$remote_sha"
+  fi
+  bash "$root/scripts/check-public-diff.sh" "$base" "$local_sha" || exit 1
+done
