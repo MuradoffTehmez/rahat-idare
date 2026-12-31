@@ -29,7 +29,7 @@ GUARD = "scripts/check_public_diff.py"
 
 def allowed(path):
     p = PurePosixPath(path)
-    if path in ALLOWED_ROOT or path in APPROVED_ASSETS:
+    if path in ALLOWED_ROOT or path in APPROVED_ASSETS or path == ".githooks/pre-push":
         return True
     return (p.parts[0] in {"src", "ui", "scripts", ".github", ".githooks"}
             and p.suffix in ALLOWED_EXT
@@ -39,13 +39,20 @@ def scan(base, head):
     issues = set()
     commits = git("rev-list", "--reverse", f"{base}..{head}").splitlines()
     for commit in commits:
-        for path in git("diff-tree", "--no-commit-id", "-r", "--name-only", "--diff-filter=ACMR", commit).splitlines():
+        parents = git("rev-list", "--parents", "-n", "1", commit).split()
+        if len(parents) > 1:
+            diff_base = parents[1]
+            changed = git("diff", "--name-only", "--diff-filter=ACMR", diff_base, commit).splitlines()
+        else:
+            diff_base = None
+            changed = git("diff-tree", "--root", "--no-commit-id", "-r", "--name-only", "--diff-filter=ACMR", commit).splitlines()
+        for path in changed:
             if not allowed(path):
                 issues.add((path, 0, "unapproved-file"))
                 continue
-            if path in APPROVED_ASSETS or path == GUARD:
+            if path in APPROVED_ASSETS:
                 continue
-            diff = git("show", "--format=", "--no-ext-diff", "--unified=0", commit, "--", path)
+            diff = (git("diff", "--no-ext-diff", "--unified=0", diff_base, commit, "--", path) if diff_base else git("show", "--format=", "--no-ext-diff", "--unified=0", commit, "--", path))
             line_no = 0
             for line in diff.splitlines():
                 match = re.match(r"^@@ .* \+(\d+)(?:,\d+)? @@", line)
@@ -53,6 +60,8 @@ def scan(base, head):
                     line_no = int(match.group(1))
                 elif line.startswith("+") and not line.startswith("+++"):
                     for name, pattern in PATTERNS.items():
+                        if path == GUARD and name == "private-acceptance" and line[1:].lstrip().startswith('"private-acceptance":'):
+                            continue
                         if re.search(pattern, line[1:]):
                             issues.add((path, line_no, name))
                     line_no += 1
