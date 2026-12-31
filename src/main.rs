@@ -130,7 +130,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let can=|k:&str|admin || grants.iter().any(|a|a==k);
  let allowed=match op{
  "rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
- "query"|"snapshot"|"archiveExport"=>true,"refresh"=>can("cards"),"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
+ "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
  "user"=>admin,"export"=>can("export")&&can("report"),

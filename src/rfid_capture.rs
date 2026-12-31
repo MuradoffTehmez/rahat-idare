@@ -235,6 +235,9 @@ mod tests {
                 "rfidCapturePoll",
                 "rfidCaptureStop",
                 "rfidCaptureStatus",
+                "rfidCaptureExport",
+                "refresh",
+                "source",
             ] {
                 assert!(run(&root, &mut employee, json!({"op":op})).is_err());
             }

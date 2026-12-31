@@ -25,6 +25,13 @@ Portal arxivi, maliyyə məlumatlarının tam uyğunlaşdırılması, istifadə 
 
 ## BAS-IP və RFID inteqrasiyası
 
+### V5 reyestrinin canlı izlənməsi (yalnız administrator)
+
+RFID bölməsində **V5 Excel reyestrini seç** düyməsi ilə mövcud, təsdiqlənmiş yerli reyestri seçin. Rahat Bina və BAS-IP ilə işləyən mövcud V5 köməkçisi kartı oxuyur, qeydiyyatı təsdiqləyir və Excel-i saxlayır. Rahat İdarə administrator sessiyasında fayldakı dəyişiklikləri hər saniyə yoxlayır, yazılma başa çatdıqdan sonra UID, mənzil və giriş qruplarını yoxlayıb yalnız öz SQLite reyestrinə sinxronlaşdırır. Orijinal Excel-ə yazmır, cihazlara giriş icazəsi vermir və hesab parollarını saxlamır. Operator və nəzarətçi bu sinxronizasiyanı başlada və ya idarə edə bilməz.
+
+Həmçinin **Yerli jurnal oxunuşu** vasitəsilə administrator oxuyucunun TSV jurnalını seçə və yeni UID-ləri qəbul reyestrinə avtomatik yaza bilər. Qəbul reyestri kartlara mənzil və ya giriş icazəsi təyin etmir. Canlı cihaz və V5 köməkçisinin bağlantısı fiziki şəbəkədə ayrıca sınaqdan keçirilməlidir.
+
+
 ### Avadanlıq və tətbiq sahəsi
 
 Rahat İdarə layihəsinin RFID istiqaməti BAS-IP markalı və uyğun inteqrasiya imkanlarına malik digər istehsalçıların RFID kart oxuyucuları, girişə nəzarət panelləri və identifikasiya avadanlıqları ilə iş proseslərinin avtomatlaşdırılmasına yönəlib. Konkret cihaz modelindən asılı olmayan yanaşma nəzərdə tutulur. Faktiki uyğunluq cihazın proqram təminatı, kart standartı, identifikator formatı və məlumatların əldə edilməsi üsulu üzrə ayrıca yoxlanılmalıdır. Praktiki sınaqlar BAS-IP avadanlığı ilə aparılıb.
