@@ -62,6 +62,8 @@ def scan(base, head):
                     for name, pattern in PATTERNS.items():
                         if name == "private-acceptance" and ((path == GUARD and line[1:].lstrip().startswith('"private-acceptance":')) or (path == "scripts/check-public-diff.sh" and line[1:].startswith("private_acceptance="))):
                             continue
+                        if name == "local-home-path" and ((path == GUARD and line[1:].lstrip().startswith('"local-home-path":')) or (path == "scripts/check-public-diff.sh" and line[1:].startswith("local_path="))):
+                            continue
                         if re.search(pattern, line[1:]):
                             issues.add((path, line_no, name))
                     line_no += 1
