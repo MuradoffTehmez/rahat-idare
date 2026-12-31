@@ -43,7 +43,11 @@ for commit in $commits; do
       if [[ "$added" =~ $token ]]; then rule=credential-token
       elif [[ "$added" =~ $private_key ]]; then rule=private-key
       elif [[ "$added" =~ $private_net ]]; then rule=private-network
-      elif [[ "$added" =~ $local_path ]]; then rule=local-path
+      elif [[ "$added" =~ $local_path ]]; then
+        case "$path:$added" in
+          scripts/check-public-diff.sh:local_path=*|scripts/check_public_diff.py:*'"local-home-path":'*) ;;
+          *) rule=local-path;;
+        esac
       elif [[ "$added" =~ $private_acceptance ]]; then
         case "$path:$added" in
           scripts/check-public-diff.sh:private_acceptance=*|scripts/check_public_diff.py:*'"private-acceptance":'*) ;;
