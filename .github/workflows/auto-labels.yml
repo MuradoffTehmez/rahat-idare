@@ -59,7 +59,7 @@ jobs:
                 "Sual və izah tələbi"
               ],
               "status: wontfix": [
-                "ffffff",
+                "8b949e",
                 "İcra olunmayacaq müraciət"
               ],
               "type: refactor": [
