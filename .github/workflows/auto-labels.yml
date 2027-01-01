@@ -199,6 +199,15 @@ jobs:
               return String(index + 1).padStart(2, '0');
             }
             async function label(number, title, isPR, author) {
+              // Only pull requests: add the repository maintainer without removing existing assignees.
+              if (isPR) {
+                const maintainer = 'MuradoffTehmez';
+                const {data: item} = await github.rest.issues.get({...scope, issue_number: number});
+                if (item.state === 'open' && !item.assignees.some(a => a.login.toLowerCase() === maintainer.toLowerCase())) {
+                  await github.rest.issues.addAssignees({...scope, issue_number: number, assignees: [maintainer]});
+                  core.info('Assigned PR #' + number + ' to repository maintainer.');
+                }
+              }
               // Only use GitHub metadata, never execute contributor title content.
               const isBot = isPR && author === 'dependabot[bot]';
               const prefix = (isPR ? 'PR #' : 'Issue #') + number + ' — ' + (isBot ? 'DEP ' + await dependabotSequence(number) + ' — ' : '');
