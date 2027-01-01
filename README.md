@@ -2,7 +2,7 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.0.0%20alpha-orange)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.0.1-blue)
 
 **Müəllif:** Muradov Təhməz
 **Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi; istehsalat üçün yekun buraxılış deyil.
@@ -126,5 +126,14 @@ cargo build --locked --offline --release
 - [İlkin sınaq qeydləri](TESTS.md)
 
 Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyrənmək və müəllifə pull request göndərmək olar. Kodun başqa layihədə istifadəsi, satışı və müstəqil yayılması müəllifin yazılı icazəsi olmadan qadağandır. Bu, MIT və ya başqa açıq mənbə lisenziyası deyil. Rəsmi versiyalar yalnız bu repozitoriyada dərc olunur.
+
+## Müəllif və texniki dəstək
+
+- Müəllif və texniki əlaqələndirici: **Muradov Təhməz**.
+- Naşir: **Cahan İnşaat MMC**.
+- Əsas dəstək telefonu: **+994 60 553 69 90**.
+- Alternativ dəstək telefonu: **+994 51 871 74 83**.
+- Texniki müraciətlər: [GitHub Issues](https://github.com/MuradoffTehmez/rahat-idare/issues).
+- Sənədləşdirmə: [GitHub Wiki](https://github.com/MuradoffTehmez/rahat-idare/wiki).
 
 © 2026 Muradov Təhməz.

@@ -4,13 +4,13 @@ use std::{io::{self,Read,Seek,SeekFrom},fs::{self,File},process::Command,os::win
 extern "system"{fn MessageBoxW(w:isize,t:*const u16,c:*const u16,f:u32)->i32;}
 fn msg(t:&str,f:u32)->i32{
  let wide=|s:&str|s.encode_utf16().chain([0]).collect::<Vec<_>>();
- unsafe{MessageBoxW(0,wide(t).as_ptr(),wide("Gənclər şəhəri • Setup").as_ptr(),f)}
+ unsafe{MessageBoxW(0,wide(t).as_ptr(),wide("Rahat İdarə – Gənclər Şəhəri • Setup").as_ptr(),f)}
 }
 fn ps(script:&str,path:&PathBuf)->io::Result<bool>{
  let exe=PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/WindowsPowerShell/v1.0/powershell.exe");
  Ok(Command::new(exe).creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-Command",script]).env("GS_APP",path).status()?.success())
 }
-fn ps_checked(script:&str,path:&PathBuf)->io::Result<()>{ let exe=PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/WindowsPowerShell/v1.0/powershell.exe"); let out=Command::new(exe).creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-EncodedCommand",&encoded(script)]).env("GS_APP",path).output()?; if !out.status.success(){return Err(io::Error::other(format!("Qısayol və ya Windows qeydiyyatı tamamlanmadı ({}): {}",out.status,String::from_utf8_lossy(&out.stderr).trim())))} Ok(()) }
+fn ps_checked(script:&str,path:&PathBuf)->io::Result<()>{ let exe=PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/WindowsPowerShell/v1.0/powershell.exe"); let out=Command::new(exe).creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-EncodedCommand",&encoded(script)]).env("GS_APP",path).env("GS_SETUP_SOURCE",std::env::current_exe()?).env("GS_SUPPORT_PRIMARY",option_env!("GS_SUPPORT_PRIMARY").unwrap_or("")).env("GS_SUPPORT_SECONDARY",option_env!("GS_SUPPORT_SECONDARY").unwrap_or("")).output()?; if !out.status.success(){return Err(io::Error::other(format!("Qısayol və ya Windows qeydiyyatı tamamlanmadı ({}): {}",out.status,String::from_utf8_lossy(&out.stderr).trim())))} Ok(()) }
 fn install(smoke:bool)->io::Result<()>{
  let mut src=File::open(std::env::current_exe()?)?;
  src.seek(SeekFrom::End(-16))?;
@@ -49,10 +49,40 @@ fn install(smoke:bool)->io::Result<()>{
 
  $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\az.gencler.local'
  New-Item -Path $key -Force|Out-Null
- $fields=@{DisplayName='Gənclər şəhəri';DisplayVersion='1.0.0';Publisher='Cahan İnşaat MMC • İKT Departamenti';InstallLocation=$dir;DisplayIcon=$env:GS_APP+',0';UninstallString=('"'+(Join-Path $dir 'Uninstall.exe')+'"')}
+ # Record installed program files only, not setup downloads, databases or documents.
+ $sizeBytes=0L
+ foreach($file in @($env:GS_APP,(Join-Path $dir 'WebView2Loader.dll'),(Join-Path $dir 'Uninstall.exe'))){
+     $sizeBytes+=[long](Get-Item -LiteralPath $file -ErrorAction Stop).Length
+ }
+ $sizeKiB=[int][Math]::Min([long][int]::MaxValue,[Math]::Ceiling($sizeBytes/1024.0))
+ $repo='https://github.com/MuradoffTehmez/rahat-idare'
+ $comments='Bina, mənzil, sakin, RFID kartları, ödəniş və hesabatların vahid lokal idarəetmə proqramı. Müəllif: Muradov Təhməz.'
+ if($env:GS_SUPPORT_SECONDARY){$comments+=' Alternativ dəstək telefonu: '+$env:GS_SUPPORT_SECONDARY}
+ $fields=@{
+     DisplayName='Rahat İdarə – Gənclər Şəhəri'
+     DisplayVersion='1.0.1'
+     Publisher='Cahan İnşaat MMC'
+     Comments=$comments
+     Contact='Muradov Təhməz'
+     HelpLink=($repo+'/issues')
+     URLInfoAbout=$repo
+     URLUpdateInfo=($repo+'/releases')
+     Readme=($repo+'/wiki')
+     InstallDate=(Get-Date -Format 'yyyyMMdd')
+     InstallSource=(Split-Path -Parent $env:GS_SETUP_SOURCE)
+     InstallLocation=$dir
+     RegCompany='Cahan İnşaat MMC'
+     RegOwner=[Environment]::UserName
+     DisplayIcon=$env:GS_APP+',0'
+     UninstallString=('"'+(Join-Path $dir 'Uninstall.exe')+'"')
+ }
+ if($env:GS_SUPPORT_PRIMARY){$fields['HelpTelephone']=$env:GS_SUPPORT_PRIMARY}
  foreach($k in $fields.Keys){New-ItemProperty -Path $key -Name $k -Value $fields[$k] -PropertyType String -Force|Out-Null}
+ New-ItemProperty -Path $key -Name EstimatedSize -Value $sizeKiB -PropertyType DWord -Force|Out-Null
  foreach($k in 'NoModify','NoRepair'){New-ItemProperty -Path $key -Name $k -Value 1 -PropertyType DWord -Force|Out-Null}
- if((Get-ItemProperty $key).InstallLocation -ne $dir -or !(Test-Path -LiteralPath $path)){throw 'Qeydiyyat və ya Start qısayolu yoxlanılmadı'}
+ $registered=Get-ItemProperty -Path $key
+ foreach($k in $fields.Keys){if([string]$registered.$k -ne [string]$fields[$k]){throw ('Windows qeydiyyat sahəsi yoxlanılmadı: '+$k)}}
+ if($registered.EstimatedSize -ne $sizeKiB -or !(Test-Path -LiteralPath $path)){throw 'Qeydiyyat və ya Start qısayolu yoxlanılmadı'}
  "#,&exe)?;}
  Ok(())
 }
