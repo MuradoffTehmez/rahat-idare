@@ -32,3 +32,17 @@ assert(!context(make('textarea')))
 assert(!context({closest:s=>s.includes('input:not')?{}:null}))
 assert(!context({closest:()=>null,isContentEditable:true}))
 console.log('Scoped right-click menu tests passed')
+function selectRange(anchor,focus){
+ selected='native'
+ Object.assign(sel,{anchorNode:anchor,focusNode:focus,isCollapsed:false})
+ listeners.selectionchange[0]()
+ return selected
+}
+const p1=make('dd'),p2=make('dd')
+assert.equal(selectRange(p1,p1),'native')
+assert.equal(selectRange(p1,p2),null)
+assert.equal(selectRange(make('body'),make('body')),null)
+assert.equal(selectRange(make('body'),p1),null)
+const editor={isContentEditable:true,closest:()=>editor}
+assert.equal(selectRange(editor,editor),'native')
+console.log('Single-value selection boundary tests passed')

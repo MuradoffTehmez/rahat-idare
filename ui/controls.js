@@ -125,3 +125,17 @@ function scopedContextMenu(e){
  e.preventDefault()
 }
 document.addEventListener('contextmenu',scopedContextMenu,true)
+// Native app commands and drag selection can bypass keydown and contextmenu.
+// Enforce a single selectable value even on a browser-originated selection.
+function enforceSingleSelection(){
+ const sel=window.getSelection()
+ if(!sel||sel.isCollapsed||!sel.anchorNode||!sel.focusNode)return
+ function selectionOwner(node){
+  const el=node.nodeType===3?node.parentElement:node
+  if(el?.isContentEditable)return el.closest('[contenteditable]:not([contenteditable=false])')
+  return selectableValue(el)
+ }
+ const from=selectionOwner(sel.anchorNode),to=selectionOwner(sel.focusNode)
+ if(!from||from!==to)sel.removeAllRanges()
+}
+document.addEventListener('selectionchange',enforceSingleSelection)

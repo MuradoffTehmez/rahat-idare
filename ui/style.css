@@ -193,3 +193,8 @@ label :is(input,select){color:var(--ink);font-size:1rem;width:100%;max-width:non
 .about-loading{padding:24px}
 @media(max-width:1050px){.about-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:650px){.about-hero{grid-template-columns:1fr;padding:18px}.about-hero .brand{max-width:100px}.about-fields>div{grid-template-columns:1fr;gap:2px}}
+
+/* Native app chrome is not a document: select individual data values only. */
+body{user-select:none;-webkit-user-select:none}
+:is(input,textarea,[contenteditable]:not([contenteditable=false]),td,th,dd,dt,p,li,pre,code){user-select:text;-webkit-user-select:text}
+:is(aside,header,button,img),aside *,header *,button *{user-select:none;-webkit-user-select:none}
