@@ -90,6 +90,8 @@ assert(ownProfile.includes('&lt;script&gt;')&&ownProfile.includes('readonly')&&!
 const mock={name:'demo',role:'reviewer',admin:false,btn:(a,t)=>'<button>'+t+'</button>',appearance:'',backup:'',transfer:'',rfid:'',audit:false}
 assert(!Settings.render(mock).includes('Administrator əlavə et'))
 assert(Settings.render({...mock,admin:true,role:'admin'}).includes('Administrator əlavə et'))
+const unsafeProfile={name:'<img src=x onerror=alert(1)>',profile:{first:'<img src=x onerror=alert(1)>',title:'<svg onload=alert(1)>',avatar:'data:image/svg+xml;base64,AAAA'}}
+const settingsHtml=Settings.render({...mock,...unsafeProfile});assert(!settingsHtml.includes('onerror')&&!settingsHtml.includes('onload')&&!settingsHtml.includes('data:image/svg'));assert(settingsHtml.includes('data-settings-name'))
 assert.match(Settings.staffCards([['demo','reviewer','','Demo',2,'','','A','B','Auditor']],'admin',mock.btn,{}),/Bloklanmış/)
 console.log('Settings center, own-profile and account status tests passed')
 assert.match(ownProfile,/data-avatar-file hidden/)

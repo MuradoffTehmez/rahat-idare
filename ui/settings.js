@@ -14,9 +14,8 @@
  const statuses=current=>'<label>Hesab statusu<select name="status">'+[1,0,2].map(s=>'<option value="'+s+'" '+(Number(current)===s?'selected':'')+'>'+statusLabel(s)+'</option>').join('')+'</select></label>'
  function render(c){
   const tile=(label,icon,desc,body)=>body?'<article class="settings-tile"><div class="settings-tile-heading"><span class="settings-symbol" aria-hidden="true">'+icon+'</span><div><h3>'+label+'</h3><p>'+desc+'</p></div></div><div class="actions">'+body+'</div></article>':''
-  const profile= c.profile||{username:c.name,role:c.role}
   return '<div class="settings-center"><div class="settings-hero"><div><small>RAHAT İDARƏ · İDARƏETMƏ MƏRKƏZİ</small><h2>Ayarlar</h2><p>Hesab, görünüş və sistem idarəetməsi bir yerdə.</p></div><span class="settings-badge">● Oflayn</span></div>'+
-   '<div class="settings-identity">'+avatar(profile)+'<div><small>CARİ İSTİFADƏÇİ</small><h3>'+esc(fullName(profile))+'</h3><p>'+esc(profile.title||roleLabel(c.role))+'</p><span class="settings-badge">'+esc(roleLabel(c.role))+'</span></div><div class="actions">'+c.btn('profile','Profilim')+c.btn('change','Şifrəni dəyiş','','soft')+'</div></div>'+
+   '<div class="settings-identity"><span class="profile-avatar profile-initials" data-settings-avatar aria-label="Profil şəkli yoxdur">?</span><div><small>CARİ İSTİFADƏÇİ</small><h3 data-settings-name></h3><p data-settings-title></p><span class="settings-badge" data-settings-role></span></div><div class="actions">'+c.btn('profile','Profilim')+c.btn('change','Şifrəni dəyiş','','soft')+'</div></div>'+
    '<label class="settings-search">Ayarları axtar<input id="settingsSearch" placeholder="Məsələn, istifadəçi, tema, RFID…" autocomplete="off"></label><div class="settings-dashboard">'+
    tile('İstifadəçilər və rollar','01','Əməkdaş hesabları, status və idarəetmə.',c.admin?c.btn('staff','İstifadəçilər')+c.btn('user','Əməkdaş əlavə et')+c.btn('addAdmin','Administrator əlavə et','','soft'):c.btn('profile','Öz profilimi redaktə et'))+
    tile('Görünüş','02','Mövzu, şrift və vizual seçimlər.',c.appearance)+
@@ -25,6 +24,17 @@
    tile('RFID və inteqrasiya','05','Yerli Excel reyestrinin vəziyyəti.',c.rfid)+
    tile('Sistem və dəstək','06','Versiya, müəllif və texniki dəstək.',c.btn('nav','Proqram haqqında','about','soft')+(c.audit?c.btn('nav','Audit','h','soft'):''))+
    '</div><p class="settings-empty" hidden>Nəticə tapılmadı.</p></div>'
+ }
+ // Account data never enters the settings HTML string. Assign literal text and a validated image URL.
+ function hydrateIdentity(container,profile,name,role){
+  const identity=container.querySelector('.settings-identity');if(!identity)return
+  const person=profile||{username:name,role}
+  identity.querySelector('[data-settings-name]').textContent=fullName(person)
+  identity.querySelector('[data-settings-title]').textContent=person.title||roleLabel(role)
+  identity.querySelector('[data-settings-role]').textContent=roleLabel(role)
+  const target=identity.querySelector('[data-settings-avatar]')
+  if(validAvatar(person.avatar)){const img=document.createElement('img');img.className='profile-avatar';img.alt='Profil şəkli';img.src=person.avatar;target.replaceWith(img)}
+  else target.textContent=fullName(person).split(/\s+/).slice(0,2).map(x=>x[0]?.toLocaleUpperCase('az')).join('')||'?'
  }
  function profileFields(p,admin){
   const input=(key,label,value,max,readOnly=false)=>'<label>'+label+'<input name="'+key+'" value="'+esc(value)+'" maxlength="'+max+'" '+(readOnly?'readonly':'')+'></label>'
@@ -59,6 +69,6 @@
  function loadPreferences(name){try{return normalizePreferences(JSON.parse(localStorage.getItem(preferenceKey(name))))}catch(_){return {...preferenceDefaults}}}
  function savePreferences(name,value){const clean=normalizePreferences(value);try{localStorage.setItem(preferenceKey(name),JSON.stringify(clean))}catch(_){}return clean}
  function preferenceFields(p){return '<label>Cədvəl sıxlığı<select id="tableDensity">'+[["compact","Yığcam"],["normal","Standart"],["comfortable","Rahat"]].map(([k,t])=>'<option value="'+k+'" '+(p.density===k?'selected':'')+'>'+t+'</option>').join('')+'</select></label><label>Növbəli rənglər<select id="tableZebra"><option value="1" '+(p.zebra?'selected':'')+'>Aktiv</option><option value="0" '+(!p.zebra?'selected':'')+'>Bağlı</option></select></label><label>Standart sətir sayı<select id="defaultRows">'+[40,45,80,200].map(n=>'<option '+(p.rows===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'}
- const api={render,preferenceDefaults,normalizePreferences,loadPreferences,savePreferences,preferenceFields,templates,roleTemplate,permissions,bindPermissions,sessionHours,roleLabel,statusLabel,fullName,validAvatar,avatar,roles,statuses,profileFields,staffCards,bindAvatar}
+ const api={render,hydrateIdentity,preferenceDefaults,normalizePreferences,loadPreferences,savePreferences,preferenceFields,templates,roleTemplate,permissions,bindPermissions,sessionHours,roleLabel,statusLabel,fullName,validAvatar,avatar,roles,statuses,profileFields,staffCards,bindAvatar}
  if(typeof module==='object'&&module.exports)module.exports=api;else root.settingsCenter=api
 })(globalThis)
