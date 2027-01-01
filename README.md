@@ -127,4 +127,13 @@ cargo build --locked --offline --release
 
 Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyrənmək və müəllifə pull request göndərmək olar. Kodun başqa layihədə istifadəsi, satışı və müstəqil yayılması müəllifin yazılı icazəsi olmadan qadağandır. Bu, MIT və ya başqa açıq mənbə lisenziyası deyil. Rəsmi versiyalar yalnız bu repozitoriyada dərc olunur.
 
+## Müəllif və texniki dəstək
+
+- Müəllif və texniki əlaqələndirici: **Muradov Təhməz**.
+- Naşir: **Cahan İnşaat MMC**.
+- Əsas dəstək telefonu: **+994 60 553 69 90**.
+- Alternativ dəstək telefonu: **+994 51 871 74 83**.
+- Texniki müraciətlər: [GitHub Issues](https://github.com/MuradoffTehmez/rahat-idare/issues).
+- Sənədləşdirmə: [GitHub Wiki](https://github.com/MuradoffTehmez/rahat-idare/wiki).
+
 © 2026 Muradov Təhməz.
