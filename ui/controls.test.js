@@ -20,3 +20,15 @@ doc.activeElement=make('body');hit(doc.activeElement);selected=null;ctrl();asser
 hit(value);value.isConnected=false;ctrl();assert.equal(selected,null)
 ctrl('c');assert(!prevented)
 console.log('Scoped Ctrl+A tests passed')
+const context=(target)=>{
+ let blocked=false
+ listeners.contextmenu[0]({target,preventDefault(){blocked=true}})
+ return blocked
+}
+assert(context(make('body')))
+assert(context(make('dd')))
+assert(context(make('td')))
+assert(!context(make('textarea')))
+assert(!context({closest:s=>s.includes('input:not')?{}:null}))
+assert(!context({closest:()=>null,isContentEditable:true}))
+console.log('Scoped right-click menu tests passed')

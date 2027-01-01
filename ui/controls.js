@@ -117,3 +117,11 @@ function scopedSelectAll(e){
  sel.addRange(range)
 }
 document.addEventListener('keydown',scopedSelectAll,true)
+// Keep native editing actions inside real text editors. A browser context menu
+// on the application shell would otherwise bypass the scoped Select All handler.
+function scopedContextMenu(e){
+ const target=e.target
+ if(target?.closest('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])')||target?.isContentEditable)return
+ e.preventDefault()
+}
+document.addEventListener('contextmenu',scopedContextMenu,true)
