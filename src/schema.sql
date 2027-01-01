@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,stamp TEXT DEFAULT CURRE
 CREATE VIEW IF NOT EXISTS ledger AS SELECT b.id,s.unit,s.title,b.period,b.issued,b.due,b.total,coalesce((SELECT sum(x.amount) FROM parts x JOIN payments p ON p.id=x.payment WHERE x.bill=b.id AND p.reason IS NULL),0) paid FROM bills b JOIN services s ON s.id=b.service;
 CREATE TABLE IF NOT EXISTS enrollment(id INTEGER PRIMARY KEY CHECK(id=1), permitted INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS staff_info(name TEXT PRIMARY KEY REFERENCES users,display TEXT,active INTEGER DEFAULT 1,created TEXT,last_login TEXT,revision INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS staff_profile(name TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,first_name TEXT NOT NULL DEFAULT '' CHECK(length(first_name)<=100),last_name TEXT NOT NULL DEFAULT '' CHECK(length(last_name)<=100),job_title TEXT NOT NULL DEFAULT '' CHECK(length(job_title)<=160),avatar TEXT NOT NULL DEFAULT '' CHECK(length(avatar)<=160000));
 CREATE TABLE IF NOT EXISTS initial_codes(idx INTEGER PRIMARY KEY,identity TEXT,secret BLOB);
 CREATE TABLE IF NOT EXISTS approved_access(unit TEXT PRIMARY KEY,expected TEXT,stamp TEXT DEFAULT CURRENT_TIMESTAMP);
 PRAGMA user_version=1;
