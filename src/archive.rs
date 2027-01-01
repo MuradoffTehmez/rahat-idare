@@ -45,7 +45,7 @@ pub fn allowed(k:&str,c:&impl Fn(&str)->bool)->bool{
  "Borclar"|"Tutuşdurma"=>c("debt.view")||c("report"),"Fakturalar"=>c("bills.view")||c("report"),"Xidmətlər"=>c("rates.view")||c("report"),"Mədaxil"|"Əlaqələr"|"Bölgü"=>c("payments")||c("report"),"Hesabat"=>c("report"),
  "Sakin hesabları"|"Hesab girişləri"|"Sakinlər"=>c("accounts"),
  "Mənzillər"|"Əmlaklar"=>c("accounts")&&c("units"),
- "Mərtəbələr"=>c("units"),"RFID kartları"|"Əməliyyat jurnalı"|"Admin kartları"=>c("cards"),
+ "Mərtəbələr"=>c("units"),"RFID kartları"|"Əməliyyat jurnalı"|"Admin kartları"=>c("cards"),"Əlavə RFID kartları"=>c("rfid.registration"),
  "Cihazlar"|"Giriş qrupları"|"Sistem strukturu"=>c("infrastructure"),_=>false
  }
 }
@@ -117,7 +117,7 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
 }
 pub fn export(d:&Db,v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool,dir:&Path)->Result<V>{
  let mut req=a.clone();let kind=req["kind"].as_str().unwrap_or("").to_owned();
- let perm=match kind.as_str(){"Fakturalar"=>"bills.export","Borclar"|"Tutuşdurma"=>"debt.export","Mədaxil"=>"payments.export","Xidmətlər"=>"rates.export","Mənzillər"|"Əmlaklar"|"Mərtəbələr"=>"units.export","Sakinlər"|"Sakin hesabları"|"Hesab girişləri"=>"accounts.export","RFID kartları"|"Admin kartları"|"Əməliyyat jurnalı"=>"cards.export","Cihazlar"|"Giriş qrupları"|"Sistem strukturu"=>"infrastructure.export",_=>"export"};
+ let perm=match kind.as_str(){"Fakturalar"=>"bills.export","Borclar"|"Tutuşdurma"=>"debt.export","Mədaxil"=>"payments.export","Xidmətlər"=>"rates.export","Mənzillər"|"Əmlaklar"|"Mərtəbələr"=>"units.export","Sakinlər"|"Sakin hesabları"|"Hesab girişləri"=>"accounts.export","RFID kartları"|"Əlavə RFID kartları"|"Admin kartları"|"Əməliyyat jurnalı"=>"cards.export","Cihazlar"|"Giriş qrupları"|"Sistem strukturu"=>"infrastructure.export",_=>"export"};
  ensure!((can(perm)||can("report")&&can("export")&&matches!(kind.as_str(),"Fakturalar"|"Borclar"|"Tutuşdurma"|"Mədaxil"|"Xidmətlər"))&&allowed(&kind,can),"İcazə yoxdur");
  req["offset"]=json!(0);req["size"]=json!(20000);
  let data=query(v,&req,can,admin)?;
