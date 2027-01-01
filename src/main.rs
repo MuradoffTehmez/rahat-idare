@@ -7,6 +7,7 @@ mod archive;
 mod transfer;
 mod session;
 mod rfid_capture;
+mod product_info;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -470,7 +471,7 @@ fn main(){
  let dir=if isolated{qa_path(&dir)}else{dir};let _lock=match access::lock(&dir){Ok(f)=>f,Err(_)=>return};
  tauri::Builder::default().setup(move|app|{
  {let w=app.get_webview_window("main").unwrap();if isolated{w.set_title("Gənclər şəhəri • SINAQ")?;}std::fs::write(dir.join("window.info"),format!("{} {}",std::process::id(),w.hwnd()?.0 as isize))?;}
- Ok(())}).manage(std::sync::Arc::new(Mutex::new(Session::default()))).invoke_handler(tauri::generate_handler![api,appearance]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
+ Ok(())}).manage(std::sync::Arc::new(Mutex::new(Session::default()))).invoke_handler(tauri::generate_handler![api,appearance,product_info::product_metadata,product_info::open_product_link]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
 
 include!("tests.rs");
 #[cfg(test)] mod compat_tests;
