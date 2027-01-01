@@ -234,3 +234,27 @@ table :is(tr,td,th)[hidden]{display:none!important}
  main:has(>aside){display:grid;grid-template-rows:auto minmax(0,1fr)}
  main>section:not(.login){height:100%;min-height:0}
 }
+
+/* Avoid expensive per-card backdrop compositing on dense financial views. */
+.cards .neutral strong{color:var(--accent)}
+.cards .difference strong{color:var(--warn)}
+@media screen{
+ .glass main:is([data-page="b"],[data-page="p"],[data-page="d"],[data-page="t"]) :is(header,.cards article){backdrop-filter:none;background:var(--paper)}
+}
+/* Financial workspaces retain the toolbar, summary and pagination; only the table scrolls. */
+@media screen{
+ main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section{
+  display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px
+ }
+ main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section>:is(header,nav,p,footer){flex:0 0 auto}
+ main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section>#results{
+  display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden
+ }
+ main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section :is(#results>.cards,section>.cards){
+  flex:0 1 auto;min-height:0;max-height:32vh;overflow:auto;overscroll-behavior:contain
+ }
+ main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section :is(#results>.scroll,section>.scroll){
+  flex:1 1 0;min-height:0;max-height:none!important;margin-bottom:0;overflow:auto
+ }
+ main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section #results>footer{flex:0 0 auto}
+}

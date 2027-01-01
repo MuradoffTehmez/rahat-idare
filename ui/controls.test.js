@@ -53,3 +53,26 @@ assert.match(css,/main>section:not\(\.login\)\{[^}]*overflow-y:auto;overscroll-b
 assert.match(css,/\.scroll\{max-width:100%;[^}]*overscroll-behavior:none/);
 assert.match(css,/main:has\(>aside\)\{display:grid;grid-template-rows:auto minmax\(0,1fr\)/);
 console.log('Fixed viewport and internal scroll boundary rules passed');
+
+const Finance=require('./finance.js')
+assert.equal(Finance.amount(12.34),(12.34).toLocaleString('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2}))
+for(const [label,expected] of [['Ödənib','paid'],['Qalıq','owed'],['Hesablanıb','neutral'],['Alış · Tamamlandı','paid'],['Geri qaytarma','owed'],['Çıxarış','owed'],['Metod · Bank','neutral'],['Fərq','difference']])assert.equal(Finance.cardClass(label,'15,00 ₼'),expected)
+assert.equal(Finance.cardClass('Fərq','0,00 ₼'),'paid')
+const financeUnits=Array.from({length:456},(_,i)=>[i,'U'+i,0,0,'A',0,0,0,0,0,'Owner',''])
+const financeBills=Array.from({length:4801},(_,i)=>[i,i%456,0,0,'2027-01-01',i%2?'2027-02-20':'2027-02-01',3500,i%3?1500:3500,i%3?2000:0])
+function priorDebtRows(units,bills){
+ return units.map(r=>{let l=bills.filter(x=>x[1]===r[0]),o=l.filter(x=>x[8]);return [r[0],r[1],r[4],r[11]||r[10],o.map(x=>x[5]).sort()[0],o.length,...[6,7,8].map(i=>l.reduce((a,b)=>a+b[i],0))]}).filter(r=>r[8])
+}
+const oldStart=performance.now(),expectedDebt=priorDebtRows(financeUnits,financeBills),oldMs=performance.now()-oldStart
+const newStart=performance.now(),actualDebt=Finance.debtRows(financeUnits,financeBills),newMs=performance.now()-newStart
+assert.deepEqual(actualDebt,expectedDebt)
+assert.deepEqual(Finance.debtRows(financeUnits,[]),[])
+console.log('Finance semantics and 4,801 synthetic invoices: equivalent balances; prior '+oldMs.toFixed(2)+' ms, grouped '+newMs.toFixed(2)+' ms')
+
+assert(Finance.isFinancial('b')&&Finance.isFinancial('p')&&Finance.isFinancial('d')&&Finance.isFinancial('t'))
+assert(!Finance.isFinancial('a')&&!Finance.isFinancial('u'))
+assert.equal(Finance.cardClass('Alış • Uğursuz','45,00 ₼'),'difference')
+assert.match(css,/section\{\s*display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px/)
+assert.match(css,/#results\{\s*display:flex;flex-direction:column;flex:1 1 0;min-height:0/)
+assert.match(css,/flex:1 1 0;min-height:0;max-height:none!important;margin-bottom:0;overflow:auto/)
+console.log('Financial toolbar, summary, table and pager layout rules passed')
