@@ -11,9 +11,10 @@
   const clone=cell.cloneNode(true)
   clone.querySelectorAll('.credentials,.secret,input,textarea,select,button:not([data-a=u]):not([data-a=d]):not([data-a=p]):not([data-a=t]),[hidden],script,style').forEach(e=>e.remove())
   const action=cell.querySelector('button[data-a=rowinfo]')
-  if(action){try{const p=JSON.parse(action.dataset.v)[2];if(p.length===1&&cell.parentElement?.querySelector('td:last-child')!==cell)return String(p[0][1]??'')}catch(_){}}
+  if(action){try{const p=JSON.parse(action.dataset.v)[2];if(p.length===1&&cell.closest?.('table')?.tHead?.rows[0]?.cells[cell.cellIndex]?.textContent.trim()!=='\u018ftrafl\u0131')return String(p[0][1]??'')}catch(_){}}
   return clone.textContent.replace(/\s+/g,' ').trim()
  }
+ const searchValue=cell=>String(cell?.dataset?.search??textOf(cell)).trim()
  function rowValues(table,row){
   const headers=Array.from(table.tHead?.rows[0]?.cells||[])
   return Array.from(row.cells).map((cell,index)=>({header:textOf(headers[index]),value:textOf(cell),visible:!cell.hidden&&!headers[index]?.hidden})).filter(x=>x.visible&&x.header&&x.header!=='Ətraflı')
@@ -80,7 +81,7 @@
    if(value)add('Xananı kopyala',async()=>{await copy(value);actions.notify?.('Xana kopyalandı')})
    add('Sətri kopyala',async()=>{await copy(rowValues(table,row).map(x=>x.value).join('\t'));actions.notify?.('Sətir kopyalandı')})
    if(actions.canExport?.(table)&&rowValues(table,row).length)add('Sətri Excel-ə ixrac et',()=>actions.exportRow(table,rowValues(table,row)))
-   if(value&&index>=0){add('Bu sütunda filtrlə (cari səhifə)',()=>filterTable(table,index,value));if(actions.canSearch?.(table))add('Bütün qeydlərdə axtar',()=>actions.search(value))}
+   if(value&&index>=0){add('Bu sütunda filtrlə (cari səhifə)',()=>filterTable(table,index,value));if(actions.canSearch?.(table))add('Bütün qeydlərdə axtar',()=>actions.search(searchValue(cell)))}
   }
   if(header&&index>=0){add('Sırala: A → Z',()=>sortTable(table,index,1));add('Sırala: Z → A',()=>sortTable(table,index,-1))}
   add('Görünən sütunlar…',()=>columns(table,close))
@@ -95,7 +96,7 @@
   on(document,'keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();return}if(!panel.contains(ev.target))return;const buttons=Array.from(panel.querySelectorAll('button')),at=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();buttons[ev.key==='Home'?0:ev.key==='End'?buttons.length-1:(at+(ev.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}if(ev.key==='Tab')close()})
  }
  function sortTable(t,index,direction){for(const b of t.tBodies){const list=Array.from(b.rows);list.sort((a,c)=>direction*compare(textOf(a.cells[index]),textOf(c.cells[index])));b.append(...list)}}
- const api={compare,textOf,rowValues}
+ const api={compare,textOf,rowValues,searchValue}
  if(typeof module==='object'&&module.exports)module.exports=api
  else{root.tableMenu=api;document.addEventListener('contextmenu',openMenu,true)}
 })(globalThis)

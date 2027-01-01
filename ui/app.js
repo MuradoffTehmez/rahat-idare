@@ -95,7 +95,7 @@ function matrix(k,result,profile=false){
   const raw=String(x??'').trim()
   if(/^-?\d+([.,]\d{1,2})?$/.test(raw))value='<span class="amount">'+Number(raw.replace(',','.')).toLocaleString('az-AZ',{minimumFractionDigits:2})+' ₼</span>'
  }
- return '<td>'+value+'</td>'
+ return '<td data-search="'+esc(x??'')+'">'+value+'</td>'
  }).join('')+(hidden.length?'<td>'+detailButton(k,h,row,hidden)+'</td>':'')+'</tr>'
  }).join('')+'</tbody></table></div>'
 }
@@ -262,7 +262,7 @@ async function login(){
 }
 function table(k,list,limit=false){
  let r=limit?list.slice(page*size,(page+1)*size):list
- return '<div class="scroll" tabindex="0"><table data-table-key="local:'+esc(k)+'" class="'+(['u','d'].includes(k)?'linked':'')+'"><thead><tr>'+cols[k].split('|').map(h=>'<th>'+(k==='u'&&h==='ID'?'Mənzil ID':h==='Kod'?'Evin kodu':h)+'</th>').join('')+'</tr></thead><tbody>'+r.map(row=>'<tr data-row-key="'+esc(row[0])+'">'+row.map((c,i)=>'<td>'+(i===0&&('upd'.includes(k)||k==='t'&&can('invoice'))&&!(dlg.open&&k==='u')?btn(k,c,row[0],'link'):({b:[6,7,8],p:[3],d:[6,7,8],x:[2],t:[3]}[k]||[]).includes(i)?'<span class="amount">'+money(c)+'</span>':displayCell(k,i,c))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(r.length?'':'<p>Məlumat yoxdur</p>')+'</div>'+(limit?pager(list.length):'')
+ return '<div class="scroll" tabindex="0"><table data-table-key="local:'+esc(k)+'" class="'+(['u','d'].includes(k)?'linked':'')+'"><thead><tr>'+cols[k].split('|').map(h=>'<th>'+(k==='u'&&h==='ID'?'Mənzil ID':h==='Kod'?'Evin kodu':h)+'</th>').join('')+'</tr></thead><tbody>'+r.map(row=>'<tr data-row-key="'+esc(row[0])+'">'+row.map((c,i)=>'<td data-search="'+esc(c??'')+'">'+(i===0&&('upd'.includes(k)||k==='t'&&can('invoice'))&&!(dlg.open&&k==='u')?btn(k,c,row[0],'link'):({b:[6,7,8],p:[3],d:[6,7,8],x:[2],t:[3]}[k]||[]).includes(i)?'<span class="amount">'+money(c)+'</span>':displayCell(k,i,c))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(r.length?'':'<p>Məlumat yoxdur</p>')+'</div>'+(limit?pager(list.length):'')
 }
 const cards=o=>'<div class="cards">'+Object.entries(o).map(([t,v])=>'<article class="'+(/borc|qalıq/i.test(t)?'owed':/ödən|mədaxil/i.test(t)?'paid':'')+'">'+esc(t)+'<strong>'+esc(v)+'</strong></article>').join('')+'</div>'
 async function refresh(){data=await call('list');if(snap===null)snap=await call('snapshot');render();tick()}
