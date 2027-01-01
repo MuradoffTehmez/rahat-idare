@@ -46,3 +46,10 @@ assert.equal(selectRange(make('body'),p1),null)
 const editor={isContentEditable:true,closest:()=>editor}
 assert.equal(selectRange(editor,editor),'native')
 console.log('Single-value selection boundary tests passed')
+// The app viewport must not bounce or become a second scrolling surface.
+const css=fs.readFileSync(__dirname+'/style.css','utf8');
+assert.match(css,/html,body\{height:100%;overflow:hidden;overscroll-behavior:none\}/);
+assert.match(css,/main>section:not\(\.login\)\{[^}]*overflow-y:auto;overscroll-behavior:none/);
+assert.match(css,/\.scroll\{max-width:100%;[^}]*overscroll-behavior:none/);
+assert.match(css,/main:has\(>aside\)\{display:grid;grid-template-rows:auto minmax\(0,1fr\)/);
+console.log('Fixed viewport and internal scroll boundary rules passed');

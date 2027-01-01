@@ -31,18 +31,27 @@
   const clear=element('button','Filtri təmizlə','soft');clear.type='button';clear.onclick=()=>{getState(t).filter=null;for(const r of rows(t))r.hidden=false;bar.remove()};bar.append(clear)
   wrap.prepend(bar)
  }
+ function closeButton(p){
+  const button=element('button','\u00d7','dismiss');button.type='button';button.setAttribute('aria-label','Ba\u011fla');button.title='Ba\u011fla';button.onclick=()=>p.close();return button
+ }
  function columns(t,close){
   close()
   const p=element('dialog','','inspector table-column-dialog')
-  const h=element('h2','Görünən sütunlar'),desc=element('p','Yalnız cari cədvəlin ekran görünüşünü dəyişir; məlumat saxlanılır.')
-  p.append(h,desc)
+  const h=element('h2','G\u00f6r\u00fcn\u0259n s\u00fctunlar');h.id='table-column-heading';p.setAttribute('aria-labelledby',h.id)
+  const desc=element('p','G\u00f6st\u0259rm\u0259k ist\u0259diyiniz s\u00fctunlar\u0131 se\u00e7in. M\u0259lumatlar d\u0259yi\u015fmir.','table-column-description')
   const headers=Array.from(t.tHead?.rows[0]?.cells||[])
+  const toolbar=element('div','','table-column-toolbar'),count=element('span','','table-column-count');count.setAttribute('aria-live','polite')
+  const reset=element('button','Ham\u0131s\u0131n\u0131 g\u00f6st\u0259r','soft');reset.type='button'
+  const list=element('div','','table-column-grid'),controls=[]
+  function update(){const visible=headers.filter(x=>!x.hidden).length;count.textContent=visible+' / '+headers.length+' s\u00fctun g\u00f6r\u00fcn\u00fcr';reset.disabled=visible===headers.length;for(const input of controls)input.disabled=input.checked&&visible<=1}
+  function setVisible(index,visible){headers[index].hidden=!visible;for(const row of rows(t))if(row.cells[index])row.cells[index].hidden=!visible;const hidden=getState(t).columns;if(visible)hidden.delete(index);else hidden.add(index)}
   for(const [index,header] of headers.entries()){
-   const label=element('label','','permit'),input=element('input');input.type='checkbox';input.checked=!header.hidden
-   input.onchange=()=>{if(!input.checked&&headers.filter(x=>!x.hidden).length<=1){input.checked=true;return}header.hidden=!input.checked;for(const row of rows(t))if(row.cells[index])row.cells[index].hidden=!input.checked;const hidden=getState(t).columns;if(input.checked)hidden.delete(index);else hidden.add(index)}
-   label.append(input,element('span',textOf(header)));p.append(label)
+   const label=element('label','','table-column-option'),input=element('input');input.type='checkbox';input.checked=!header.hidden;controls.push(input)
+   input.onchange=()=>{if(!input.checked&&headers.filter(x=>!x.hidden).length<=1){input.checked=true;return}setVisible(index,input.checked);update()}
+   label.append(input,element('span',textOf(header)||('S\u00fctun '+(index+1))));list.append(label)
   }
-  const done=element('button','Bağla','soft');done.type='button';done.onclick=()=>p.close();p.append(done);p.onclose=()=>p.remove()
+  reset.onclick=()=>{for(const [index,input] of controls.entries()){input.checked=true;setVisible(index,true)}update()}
+  toolbar.append(count,reset);p.append(closeButton(p),h,desc,toolbar,list);update();p.onclose=()=>p.remove()
   document.body.append(p);p.showModal()
  }
  async function copy(value){
@@ -52,10 +61,10 @@
  }
  function safeDetail(t,row,close){
   close()
-  const p=element('dialog','','inspector');p.append(element('h2','Sətir məlumatları'))
+  const p=element('dialog','','inspector');p.append(closeButton(p),element('h2','Sətir məlumatları'))
   const d=element('dl','','facts')
   for(const {header,value} of rowValues(t,row)){const pair=element('div');pair.append(element('dt',header),element('dd',value||'—'));d.append(pair)}
-  p.append(d);const end=element('button','Bağla','soft');end.type='button';end.onclick=()=>p.close();p.append(end);p.onclose=()=>p.remove();document.body.append(p);p.showModal()
+  p.append(d);p.onclose=()=>p.remove();document.body.append(p);p.showModal()
  }
  function openMenu(e){
   const cell=e.target.closest?.('td,th'),table=e.target.closest?.('table')

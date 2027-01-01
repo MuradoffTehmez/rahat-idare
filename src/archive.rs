@@ -49,6 +49,20 @@ pub fn allowed(k:&str,c:&impl Fn(&str)->bool)->bool{
  "Cihazlar"|"Giriş qrupları"|"Sistem strukturu"=>c("infrastructure"),_=>false
  }
 }
+// Use the same case-insensitive Azerbaijani search across every archived page.
+fn search_key(value: &str) -> String {
+    value.chars().flat_map(|ch| match ch {
+        'I' | '\u{0130}' | '\u{0131}' => 'i'.to_lowercase(),
+        _ => ch.to_lowercase(),
+    }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+fn search_field(value: &V, term: &str) -> bool {
+    match value {
+        V::String(s) => search_key(s).contains(term),
+        V::Number(n) => n.to_string().contains(term),
+        _ => false,
+    }
+}
 pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  if v.is_null(){return Ok(V::Null)}
  let f=|k:&str|a[k].as_str().unwrap_or_default();
@@ -82,7 +96,7 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
      None
  };
  let rows=v["tables"][kind].as_array().ok_or(anyhow::anyhow!("Bölmə yoxdur"))?;
- let search=f("query").to_lowercase();
+ let search=search_key(f("query"));
  let mut result=vec![];let mut count=0;let mut sums=Map::<String,i64>::new();
  let offset=a["offset"].as_u64().unwrap_or(0) as usize;
  let size=a["size"].as_u64().unwrap_or(40).min(20000) as usize;
@@ -91,7 +105,7 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  for (i,x) in rows.iter().enumerate(){
  let id=if linked{str_at(x,0)}else{""};let (code,block)=codes.get(id).copied().unwrap_or_default();
  if (!f("unit").is_empty()&&id!=f("unit")) || (a["missing"]==true&&!id.is_empty()) || (!f("tx").is_empty()&&str_at(x,1)!=f("tx")) || (!f("block").is_empty()&&block!=f("block")){continue}
- if !search.is_empty() && !code.to_lowercase().contains(&search) && !x.as_array().unwrap().iter().any(|s|s.as_str().unwrap_or_default().to_lowercase().contains(&search)){continue}
+ if !search.is_empty() && !search_key(code).contains(&search) && !x.as_array().unwrap().iter().any(|value|search_field(value,&search)){continue}
  if matches!(kind,"Mədaxil"|"Fakturalar"){
  if let Some((from, to)) = period {
      let date = str_at(x, 15).trim().get(..10).unwrap_or("");
@@ -136,6 +150,18 @@ pub fn export(d:&Db,v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool,dir:&Path)->Re
 #[cfg(test)]
 mod report_tests {
     use super::*;
+
+    #[test]
+    fn archive_search_is_case_insensitive_and_runs_before_pagination() -> Result<()> {
+        let snapshot=json!({"tables":{"M\u{0259}rt\u{0259}b\u{0259}l\u{0259}r":[["A",1,"Synthetic"],["B",2,"ILQAR"],["C",3,"\u{0130}lqar"]]}});
+        let request=json!({"kind":"M\u{0259}rt\u{0259}b\u{0259}l\u{0259}r","query":"ilqar","offset":1,"size":1});
+        let found=query(&snapshot,&request,&|_|true,true)?;
+        assert_eq!(found["total"],2);
+        assert_eq!(found["rows"][0][2][0],"C");
+        let numeric=query(&snapshot,&json!({"kind":"M\u{0259}rt\u{0259}b\u{0259}l\u{0259}r","query":"2"}),&|_|true,true)?;
+        assert_eq!(numeric["total"],1);
+        Ok(())
+    }
 
     #[test]
     fn archive_period_uses_same_rows_for_view_and_excel() -> Result<()> {
