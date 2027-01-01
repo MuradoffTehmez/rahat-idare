@@ -21,7 +21,7 @@ for commit in $commits; do
   while IFS= read -r path; do
     [[ -n "$path" ]] || continue
     case "$path" in
-      Cargo.toml|Cargo.lock|tauri.conf.json|build.rs|setup.rs|uninstall.rs|setup-ui.ps1|uninstall-ui.ps1|package.ps1|build-local.ps1|brand.ps1|brand.rc|.gitignore|.gitattributes|README.md|LICENSE|SECURITY.md|CONTRIBUTING.md|CODE_OF_CONDUCT.md|TESTS.md|CHANGELOG.md|.githooks/pre-push) ;;
+      Cargo.toml|Cargo.lock|tauri.conf.json|build.rs|setup.rs|uninstall.rs|setup-ui.ps1|uninstall-ui.ps1|package.ps1|build-local.ps1|brand.ps1|brand.rc|.gitignore|.gitattributes|README.md|LICENSE|SECURITY.md|CONTRIBUTING.md|CODE_OF_CONDUCT.md|TESTS.md|CHANGELOG.md|.github/pull_request_template.md|.githooks/pre-push) ;;
       icons/cahan.svg|icons/icon.ico|icons/mark.png|ui/brand.png) continue;;
       src/*.rs|src/*.sql|ui/*.js|ui/*.css|ui/*.html|scripts/*.py|scripts/*.sh|scripts/*.md|.github/*.yml|.github/*.yaml) ;;
       *) printf 'BLOCK %s: unapproved file\n' "$path"; failures=$((failures+1)); continue;;
