@@ -2,7 +2,7 @@
 
 ## Dəstəklənən versiyalar
 
-1.1.0 mənbə-kod buraxılışıdır. İstehsalat üzrə yekun qəbul ayrıca təsdiqlənməlidir. Təhlükəsizlik düzəlişləri mövcud inkişaf budağında nəzərdən keçirilir.
+1.1.1 mənbə-kod buraxılışıdır. İstehsalat üzrə yekun qəbul ayrıca təsdiqlənməlidir. Təhlükəsizlik düzəlişləri mövcud inkişaf budağında nəzərdən keçirilir.
 
 ## Təhlükəsizlik boşluğunun bildirilməsi
 

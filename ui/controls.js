@@ -88,3 +88,54 @@ document.addEventListener('click',e=>{
  tr.setAttribute('aria-selected','true')
 })
 let closeMenu
+
+// Ctrl+A selects the active editor or clicked data value, never the whole application.
+const selectionScope='td,th,dd,dt,p,li,h1,h2,h3,h4,pre,code'
+let lastSelectionTarget=null
+function selectableValue(node){
+ const el=node?.nodeType===3?node.parentElement:node
+ if(!el?.closest||el.closest('button,a,select,input,textarea,[role=button]'))return null
+ return el.closest(selectionScope)
+}
+document.addEventListener('pointerdown',e=>{
+ lastSelectionTarget=selectableValue(e.target)
+},true)
+function scopedSelectAll(e){
+ if(e.key?.toLowerCase()!=='a'||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return
+ const active=document.activeElement
+ if(active?.matches('input,textarea'))return
+ e.preventDefault()
+ const sel=window.getSelection()
+ if(!sel)return
+ const editor=active?.isContentEditable?active.closest('[contenteditable]:not([contenteditable=false])'):null
+ const focused=active?.closest('button,a,select,[role=button]')
+ const scope=editor||(!focused&&(lastSelectionTarget?.isConnected?lastSelectionTarget:selectableValue(sel.anchorNode)))
+ if(!scope||!scope.isConnected)return
+ const range=document.createRange()
+ range.selectNodeContents(scope)
+ sel.removeAllRanges()
+ sel.addRange(range)
+}
+document.addEventListener('keydown',scopedSelectAll,true)
+// Keep native editing actions inside real text editors. A browser context menu
+// on the application shell would otherwise bypass the scoped Select All handler.
+function scopedContextMenu(e){
+ const target=e.target
+ if(target?.closest('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])')||target?.isContentEditable)return
+ e.preventDefault()
+}
+document.addEventListener('contextmenu',scopedContextMenu,true)
+// Native app commands and drag selection can bypass keydown and contextmenu.
+// Enforce a single selectable value even on a browser-originated selection.
+function enforceSingleSelection(){
+ const sel=window.getSelection()
+ if(!sel||sel.isCollapsed||!sel.anchorNode||!sel.focusNode)return
+ function selectionOwner(node){
+  const el=node.nodeType===3?node.parentElement:node
+  if(el?.isContentEditable)return el.closest('[contenteditable]:not([contenteditable=false])')
+  return selectableValue(el)
+ }
+ const from=selectionOwner(sel.anchorNode),to=selectionOwner(sel.focusNode)
+ if(!from||from!==to)sel.removeAllRanges()
+}
+document.addEventListener('selectionchange',enforceSingleSelection)

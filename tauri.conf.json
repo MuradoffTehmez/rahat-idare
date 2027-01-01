@@ -1,7 +1,7 @@
 {
     "productName": "Rahat İdarə – Gənclər Şəhəri",
     "identifier": "az.gencler.local",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "build": {
         "frontendDist": "ui"
     },
