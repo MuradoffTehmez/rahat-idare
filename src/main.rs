@@ -252,7 +252,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let allowed=match op{
  "rfidRegistrationStatus"|"rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
  "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
- "init"=>init,"list"|"folder"|"change"|"me"=>true,
+ "init"=>init,"list"|"folder"|"change"|"me"|"profileInfo"|"profileSave"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
  "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
  "backup"=>can("backup"),"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
@@ -311,6 +311,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  while let Some(r)=rs.next()?{rows.push(json!([r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,Option<String>>(3)?,r.get::<_,Option<String>>(4)?]));}
  return Ok(json!({"total":n,"rows":rows}))
  }
+ if matches!(op,"profileInfo"|"profileSave"){return access::profile(&mut d,&a,&s.name,admin)}
  if op=="me"{return Ok(if admin{json!(ACTIONS)}else{json!(grants)})}
  if matches!(op,"staff"|"account"|"password"|"rights"){ensure!(admin);return access::admin(&mut d,&a,&s.name)}
  if matches!(op,"enrollCodes"|"approveException"){
