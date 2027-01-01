@@ -13,7 +13,7 @@ def git(*args):
 ALLOWED_ROOT = {"Cargo.toml", "Cargo.lock", "tauri.conf.json", "build.rs", "setup.rs",
                 "uninstall.rs", "setup-ui.ps1", "uninstall-ui.ps1", "package.ps1", "build-local.ps1", "brand.ps1",
                 "brand.rc", ".gitignore", ".gitattributes", "README.md", "LICENSE",
-                "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "TESTS.md"}
+                "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "TESTS.md", "CHANGELOG.md"}
 ALLOWED_EXT = {".rs", ".sql", ".js", ".css", ".html", ".py", ".sh", ".md", ".yml", ".yaml"}
 APPROVED_ASSETS = {"icons/cahan.svg", "icons/icon.ico", "icons/mark.png", "ui/brand.png"}
 PATTERNS = {

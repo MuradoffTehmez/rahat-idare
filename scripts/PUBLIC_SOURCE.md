@@ -1,7 +1,8 @@
-# Public source protection
+# İctimai mənbə kodunun qorunması
 
-- Pull requests run Windows Rust tests and JavaScript syntax checks, a source-only guard and CodeQL. Dependency updates create separate PRs.
-- Install the local pre-push guard before publishing; a check after push cannot undo public disclosure. The guard checks every introduced commit and reports only file, line and rule.
-- Do not bypass a blocked check: inspect the source locally, remove real data or replace it with a synthetic fixture/configuration, and check the entire history being pushed. Rotate any credential that was exposed.
-- Heuristic checks cannot identify every confidential value. Human review remains necessary for ambiguous results and corporate data. Do not assume an automatic redaction is correct.
-- Only reviewed source goes into PRs. Keep real Excel/PDF, local DB, access records, secret values and private acceptance fixtures outside the published repository.
+- Pull request-lər Windows Rust və JavaScript sınaqları, yalnız mənbə kodu üzrə məxfilik yoxlaması (public source guard) və CodeQL yoxlamalarından keçir. Asılılıq yeniləmələri ayrıca PR-larda aparılır.
+- Göndərmədən əvvəl yerli pre-push qoruyucusu işlədilməlidir; GitHub-da sonradan yoxlama məlumatın əvvəlki ifşasını geri qaytarmır.
+- Bloklanmış yoxlamanı keçməyə çalışmayın. Mənbəni yerli mühitdə yoxlayın, real məlumatı sintetik nümunə və ya yerli konfiqurasiya ilə dəyişin. İfşa olunmuş giriş məlumatlarını yeniləyin.
+- Avtomatik qaydalar bütün məxfi məlumatları aşkarlamır. Şübhəli nəticələr nəzarətlə yoxlanmalıdır.
+- Real Excel/PDF, yerli baza, giriş reyestrləri, əməkdaş profil şəkilləri, sessiya faylları, parollar və yığım nəticələri ictimai repozitoriyadan kənarda saxlanır. Yalnız rəsmi dəstək üçün təsdiqlənmiş əlaqə məlumatları yayımlana bilər.
+- Sınaq və sənədləşdirmə üçün sintetik nümunələr istifadə edin.

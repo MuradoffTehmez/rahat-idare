@@ -1,11 +1,11 @@
-# Rahat İdarə
+# Rahat İdarə – Gənclər Şəhəri
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.0-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.1-blue)
 
 **Müəllif:** Muradov Təhməz
-**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi; istehsalat üçün yekun buraxılış deyil.
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.3.1 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
 
 ## Məqsəd
 
@@ -16,12 +16,17 @@ Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödəniş
 - Mənzil ID-si, ev kodu, blok, mərtəbə, sakin və hesab məlumatlarının uçotu.
 - Xidmət tarifləri, aylıq fakturalar, qismən ödənişlər, borc və əməliyyat tarixçəsi.
 - Excel idxalı və hesabat ixracı, PDF sənədləri ilə iş, audit.
-- Administrator və əməkdaşlar üçün giriş, əməliyyat üzrə səlahiyyətlər.
-- Lokal SQLite bazası, ehtiyat nüsxə və şifrəli məlumat paketi.
+- Bölmələrə ayrılmış, axtarışlı və ekran ölçüsünə uyğun Ayarlar mərkəzi; istifadəçi kartları və hesab statusları (aktiv, deaktiv, bloklanmış).
+- Əməkdaş profili: ad, soyad, profil şəkli, vəzifə (administrator nəzarəti), yaradılma və son giriş tarixləri. Başlıqdakı istifadəçi adından Profilimə keçid.
+- Administrator və əməkdaşların yaradılması, redaktəsi, parol sıfırlama, fərdi əməliyyat icazələri və Supervayzer, Mühasib, RFID operatoru, Auditor, Baxış istifadəçisi rol şablonları. Şablonlar seçilən icazələri göstərir; yalnız administrator saxladıqda tətbiq olunur. RFID qeydiyyatı administratora məxsusdur.
+- Standart 24 saatlıq yadda qalan giriş, administrator tərəfindən 1–168 saat seçimi və sessiyanın ləğvi; status/rol/şifrə dəyişikliyi əvvəlki sessiyanı etibarsız edir.
+- Lokal SQLite bazası, ehtiyat nüsxə və şifrəli məlumat paketi; əvvəlki profil cədvəli olmayan arxivlərə uyğunluq.
 - RFID kart reyestrinin Excel mənbəyindən yoxlanması və sinxronizasiyası.
-- Açıq, tünd və Matrix mövzuları; şüşə effekti.
+- Açıq, tünd, Matrix və mavi mövzular; şrift ölçüsü və şüşə effekti. Cədvəl sıxlığı, zebra, standart sətir sayı və istifadəçiyə məxsus sütun seçimi.
+- Cədvəllərdə kontekst menyusu: aç/redaktə et (icazəyə uyğun), xana/sətir kopyalama, bütün qeydlərdə axtarış, cari səhifədə filtr, sıralama, görünən sütunlar, yenilə və icazəli Excel ixracı. Ümumi proqram səthində Ctrl+A və sistemin standart sağ klik menyusu məhdudlaşdırılıb; mətn xanalarında normal davranış qorunur.
+- Böyük maliyyə cədvəllərinin səhifələnməsi, optimallaşdırılmış borc hesablaması, rəngli maliyyə göstəriciləri və sabit başlıqla ayrıca sürüşən cədvəllər.
 
-Portal arxivi, maliyyə məlumatlarının tam uyğunlaşdırılması, istifadə rahatlığı və quraşdırma sınaqları davam edir. Mövcud funksiyalar yekun sınaqdan əvvəl canlı məlumatlarla istehsalatda istifadə edilməməlidir.
+Portal arxivi, ay sonu hesabatı, fiziki RFID inteqrasiyası və istehsalat qəbul sınaqları ayrıca davam edir. Mövcud funksiyalar yekun sınaqdan əvvəl canlı məlumatlarla istehsalatda istifadə edilməməlidir.
 
 ## BAS-IP və RFID inteqrasiyası
 
@@ -107,13 +112,17 @@ cargo build --locked --offline --release
 
 Çıxış proqramı: `target/release/gencler.exe`. Quraşdırıcı yığımı ayrıca WebView2Loader.dll və Microsoft Evergreen offline paketini tələb edir; `package.ps1` və `build-local.ps1` fayllarına baxın. Təmiz Windows kompüterində son quraşdırma sınağı hələ tamamlanmayıb. `--isolated-test` ilə ayrı sınaq profilində yoxlama aparmaq mümkündür.
 
+## Versiya tarixçəsi və yol xəritəsi
+
+Ətraflı dəyişikliklər: [CHANGELOG.md](CHANGELOG.md). Ayarlar mərhələləri ayrı PR və yoxlamalarla buraxılır: 1.3.0 – dizayn və əməkdaş profili; 1.3.1 – icazələr, rol şablonları, sessiya və cədvəl görünüşü; 1.3.2 – təhlükəsizlik və audit; 1.3.3 – baza və ehtiyat nüsxə; 1.3.4 – ehtiyat mərhələ; 1.3.5 – RFID və inteqrasiya; 1.3.6 – sistem və dəstək. Sonrakı mərhələlər planlaşdırılıb, hazır funksiya sayılmır.
+
 ## Proqram haqqında
 
-Sistem menyusunda ayrıca Proqram haqqında səhifəsi: faktiki versiya, proqram fayllarının ölçüsü, quraşdırma məlumatları, müəllif, texniki dəstək və rəsmi GitHub keçidləri.
+Ayarlar menyusunda ayrıca Proqram haqqında səhifəsi: faktiki versiya, proqram fayllarının ölçüsü, quraşdırma məlumatları, müəllif, texniki dəstək və rəsmi GitHub keçidləri.
 
 ## İstifadə qaydası
 
-1. İlk açılışda ayrıca sınaq və ya əsas profil seçin; ilk administrator hesabını özünüz yaradın.
+1. İlk açılışda ilk administrator hesabını özünüz yaradın. Sınaq üçün ayrıca `--isolated-test` profilindən istifadə edin. Ayarlar → İstifadəçilər vasitəsilə əməkdaş yaradın, rol şablonunu və icazələri nəzərdən keçirib təsdiqləyin. Profilim bölməsində öz ad, soyad və şəklinizi idarə edin.
 2. Mənzil reyestrini uyğun Excel sütunları ilə idxal edin. Ev kodu ilə mənzil ID-sini qarışdırmayın. Kart reyestri üçün uyğun mənbə faylını seçin.
 3. Xidmət tariflərini və fakturaları düzgün dövr üzrə yoxlayın. Ödəniş üçün unikal qəbz/istinad, məbləğ və tarix daxil edin; ləğv və düzəliş tarixçəsini qoruyun.
 4. Borc, ay sonu və hesabat bölmələrindən istifadə edin. İxracdan əvvəl nəticələri mənbə sənədləri ilə tutuşdurun.
@@ -127,7 +136,9 @@ Sistem menyusunda ayrıca Proqram haqqında səhifəsi: faktiki versiya, proqram
 - [Təhlükəsizlik qaydaları](SECURITY.md)
 - [Davranış qaydaları](CODE_OF_CONDUCT.md)
 - [Lisenziya](LICENSE)
-- [İlkin sınaq qeydləri](TESTS.md)
+- [Sınaq qeydləri və yoxlama qaydaları](TESTS.md)
+- [Versiya tarixçəsi](CHANGELOG.md)
+- [Mənbə kodunun məxfiliyi](scripts/PUBLIC_SOURCE.md)
 
 Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyrənmək və müəllifə pull request göndərmək olar. Kodun başqa layihədə istifadəsi, satışı və müstəqil yayılması müəllifin yazılı icazəsi olmadan qadağandır. Bu, MIT və ya başqa açıq mənbə lisenziyası deyil. Rəsmi versiyalar yalnız bu repozitoriyada dərc olunur.
 
