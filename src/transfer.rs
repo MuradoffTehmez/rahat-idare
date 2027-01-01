@@ -1,5 +1,5 @@
 use super::*;
-const TABLES:&[&str]=&["users","staff_info","staff_profile","rights","audit","services","bills","payments","parts","approved_access","cards"];
+const TABLES:&[&str]=&["users","staff_info","staff_profile","staff_session_policy","rights","audit","services","bills","payments","parts","approved_access","cards"];
 pub fn capture(d:&Db)->Result<V>{
  let mut obj=json!({});
  for t in TABLES{
@@ -31,9 +31,9 @@ pub fn restore(d:&Db,v:&V)->Result<()>{
  ensure!(one(d,"select count(*) from users")?==1 && one(d,"select count(*) from payments")?==0 && one(d,"select count(*) from services")?==0);
  // Only a newly enrolled blank destination may accept the source identities.
  ensure!(one(d,"select count(*) from audit where action not in ('init','login')")?==0,"Mövcud profil qorunur");
- d.execute_batch("delete from rights;delete from staff_profile;delete from staff_info;delete from users;")?;
+ d.execute_batch("delete from rights;delete from staff_session_policy;delete from staff_profile;delete from staff_info;delete from users;")?;
  for t in TABLES{
- if *t=="staff_profile" && v.get(*t).is_none(){continue;}
+ if matches!(*t,"staff_profile"|"staff_session_policy") && v.get(*t).is_none(){continue;}
  for r in v[t].as_array().ok_or(anyhow::anyhow!("Paket formatı"))?{
  let values=r.as_array().ok_or(anyhow::anyhow!("Sətir formatı"))?;
  ensure!(values.len()<64);

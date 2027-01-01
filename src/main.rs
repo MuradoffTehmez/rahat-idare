@@ -232,10 +232,10 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  ensure!(tx.execute("update staff_info set last_login=CURRENT_TIMESTAMP where name=? and active=1",[name])?==1,"Giriş alınmadı");
  s.revision=tx.query_row("select revision from staff_info where name=?",[name],|r|r.get(0))?;
  tx.execute("insert into audit(actor,action,detail) values(?,'login','')",[name])?;tx.commit()?;
- let expires=session::issue(&dir,name,&role,s.revision,&h)?;s.name=name.into();s.role=role;s.expires_at=expires;return Ok(json!(s.role))
+ let expires=session::issue(&dir,name,&role,s.revision,&h,session::duration(&d,name)?)?;s.name=name.into();s.role=role;s.expires_at=expires;return Ok(json!(s.role))
  }
  let init=op=="init" && empty;
- if !s.name.is_empty() && (s.expires_at<=session::now() || s.expires_at>session::now()+session::DURATION){
+ if !s.name.is_empty() && (s.expires_at<=session::now() || s.expires_at>session::now()+session::MAX_DURATION){
   *s=Session::default();session::revoke(&dir)?;bail!("SESSION_EXPIRED")
  }
  ensure!(init || !s.name.is_empty(),"Giriş tələb olunur");
@@ -257,7 +257,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
  "backup"=>can("backup"),"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
- "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
+ "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
  ensure!(allowed,"İcazə yoxdur");
  match op {
@@ -313,7 +313,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  if matches!(op,"profileInfo"|"profileSave"){return access::profile(&mut d,&a,&s.name,admin)}
  if op=="me"{return Ok(if admin{json!(ACTIONS)}else{json!(grants)})}
- if matches!(op,"staff"|"account"|"password"|"rights"){ensure!(admin);return access::admin(&mut d,&a,&s.name)}
+ if matches!(op,"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"){ensure!(admin);return access::admin(&mut d,&a,&s.name)}
  if matches!(op,"enrollCodes"|"approveException"){
  ensure!(admin && a["confirm"]==true);
  let p=PathBuf::from(d.query_row("select path from mirror",[],|r|r.get::<_,String>(0))?);
@@ -432,9 +432,13 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  ensure!(file.canonicalize()?.parent()==Some(dir.canonicalize()?.as_path()) && file.file_name().unwrap().to_string_lossy().starts_with("Arxiv-"));
  let src=Db::open_with_flags(&file,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
  validate(&src)?;
- // Older backups lack the profile table, which restore intentionally does not replace.
- let schema=if one(&src,"select count(*) from sqlite_master where type='table' and name='staff_profile'")?==0 {"select name,sql from sqlite_master where tbl_name<>'staff_profile' order by name"}else{"select name,sql from sqlite_master order by name"};
- ensure!(rows(&src,schema)?==rows(&d,schema)?);
+ // Account-only tables were added by later versions; accounting restore does not replace them.
+ let mut schema="select name,sql from sqlite_master where 1=1".to_owned();
+ for table in ["staff_profile","staff_session_policy"]{
+   if src.query_row("select count(*) from sqlite_master where type='table' and name=?",[table],|r|r.get::<_,i64>(0))?==0{schema.push_str(&format!(" and tbl_name<>'{table}'"));}
+ }
+ schema.push_str(" order by name");
+ ensure!(rows(&src,&schema)?==rows(&d,&schema)?);
  backup(&d,&dir)?;
  d.execute("attach database ? as old",[file.to_str().unwrap()])?;
  }
@@ -461,6 +465,12 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  tx.execute("insert into users values(?,?,?)",params![name,hash,if init{"admin"}else{f("role")}])?;
  detail=name.into();
  tx.execute("insert into staff_info(name,display,created) values(?1,?1,CURRENT_TIMESTAMP)",[name])?;
+ if !init {
+  let first=f("first").trim();let last=f("last").trim();let title=f("jobTitle").trim();
+  ensure!(first.chars().count()<=100&&last.chars().count()<=100&&title.chars().count()<=160&&![first,last,title].iter().any(|v|v.chars().any(char::is_control)),"Profil məlumatı");
+  tx.execute("insert into staff_profile(name,first_name,last_name,job_title) values(?,?,?,?)",params![name,first,last,title])?;
+  if let Some(list)=a.get("rights"){let values:Vec<String>=serde_json::from_value(list.clone())?;ensure!(f("role")!="admin"||values.is_empty(),"Administrator icazələri avtomatikdir");for k in values{ensure!(ACTIONS.contains(&k.as_str()),"İcazə");tx.execute("insert into rights values(?,?)",params![name,k])?;}}
+ }
  if init{ensure!(tx.execute("update enrollment set permitted=0 where id=1 and permitted=1",[])?==1,"İlk giriş bağlanıb");}
 
  }
