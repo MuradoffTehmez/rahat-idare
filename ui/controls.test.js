@@ -117,3 +117,9 @@ assert.match(Settings.render({...mock,appearance:'<button>Test</button>'}),/sett
 assert.match(css,/\.permission-editor\{margin:0;padding:0;width:100%/)
 assert.match(css,/\.settings-dashboard>\.settings-appearance\{flex:1 0 100%/)
 console.log('Compact account forms and full-width appearance controls passed')
+
+const appSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8')
+assert(!appSource.includes('esc(block)')&&!appSource.includes("esc(block||'Bütün bloklar')"))
+assert.match(appSource,/printBlock\.textContent=block/)
+assert.match(appSource,/reportBlock\.textContent=block\|\|/)
+console.log('Block filter labels assigned through textContent')
