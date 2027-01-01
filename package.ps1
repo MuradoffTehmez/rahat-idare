@@ -5,8 +5,24 @@ windres -i brand.rc -o brand.o -O coff
 if($LASTEXITCODE){throw "brand.rc"}
 rustc -C link-arg=brand.o --edition 2021 -C linker=clang -L native=gcc -O uninstall.rs -o uninstaller-stub.exe
 if($LASTEXITCODE){throw 'uninstall.rs'}
-rustc -C link-arg=brand.o --edition 2021 -C linker=clang -L native=gcc -O setup.rs -o stub.exe
-if($LASTEXITCODE){throw 'setup.rs'}
+ # Optional local installer contact configuration is excluded from Git.
+ $supportFile=Join-Path $PSScriptRoot 'installer-support.local.json'
+ $oldPrimary=$env:GS_SUPPORT_PRIMARY; $oldSecondary=$env:GS_SUPPORT_SECONDARY
+ try{
+     if(Test-Path -LiteralPath $supportFile){
+         $support=Get-Content -LiteralPath $supportFile -Raw -Encoding UTF8 | ConvertFrom-Json
+         foreach($n in @($support.primary,$support.secondary)){
+             if($n -and $n -notmatch '^\+[0-9][0-9 ]{7,20}$'){throw 'Invalid installer support phone format'}
+         }
+         $env:GS_SUPPORT_PRIMARY=$support.primary
+         $env:GS_SUPPORT_SECONDARY=$support.secondary
+     }
+     rustc -C link-arg=brand.o --edition 2021 -C linker=clang -L native=gcc -O setup.rs -o stub.exe
+     if($LASTEXITCODE){throw 'setup.rs'}
+ }finally{
+     $env:GS_SUPPORT_PRIMARY=$oldPrimary
+     $env:GS_SUPPORT_SECONDARY=$oldSecondary
+ }
 $app=Get-Item target\release\gencler.exe
 $web=Get-Item WebView2.exe
 New-Item -Path "$pwd\Final" -ItemType Directory -Force|Out-Null

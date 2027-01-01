@@ -2,7 +2,7 @@
 
 ## Dəstəklənən versiyalar
 
-1.0.0 alpha aktiv inkişaf mərhələsindədir. İstehsalat üçün sabit və dəstəklənən buraxılış hələ yoxdur. Təhlükəsizlik düzəlişləri mövcud inkişaf budağında nəzərdən keçirilir.
+1.0.1 mənbə-kod buraxılışıdır. İstehsalat üzrə yekun qəbul ayrıca təsdiqlənməlidir. Təhlükəsizlik düzəlişləri mövcud inkişaf budağında nəzərdən keçirilir.
 
 ## Təhlükəsizlik boşluğunun bildirilməsi
 
