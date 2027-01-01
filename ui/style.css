@@ -220,10 +220,17 @@ body{user-select:none;-webkit-user-select:none}
 table :is(tr,td,th)[hidden]{display:none!important}
 /* Keep the application chrome fixed and let wide tables scroll within their own container. */
 @media screen{
- html,body{overflow-x:clip}
- main>section{min-width:0;isolation:isolate;overflow-x:clip}
- main>aside{z-index:10}
- .scroll{max-width:100%;min-width:0;isolation:isolate;overscroll-behavior:contain}
+ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+ main{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+ main:not(:has(>aside)){overflow-y:auto}
+ main>section:not(.login){height:100%;min-height:0;min-width:0;isolation:isolate;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none}
+ main>aside{z-index:10;overscroll-behavior:none}
+ .scroll{max-width:100%;min-width:0;isolation:isolate;overscroll-behavior:none}
+ dialog{overscroll-behavior:none}
  .linked tr>:first-child[hidden]+:nth-child(2){left:0}
  tbody tr[aria-selected=true]>td:nth-child(1 of :not([hidden])){box-shadow:inset 3px 0 var(--accent)}
+}
+@media screen and (max-width:730px){
+ main:has(>aside){display:grid;grid-template-rows:auto minmax(0,1fr)}
+ main>section:not(.login){height:100%;min-height:0}
 }
