@@ -30,7 +30,7 @@ pub fn capture(d:&Db)->Result<V>{
 pub fn restore(d:&Db,v:&V)->Result<()>{
  ensure!(one(d,"select count(*) from users")?==1 && one(d,"select count(*) from payments")?==0 && one(d,"select count(*) from services")?==0);
  // Only a newly enrolled blank destination may accept the source identities.
- ensure!(one(d,"select count(*) from audit where action not in ('init','login')")?==0,"Mövcud profil qorunur");
+ ensure!(one(d,"select count(*) from audit where action not in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid')")?==0,"Mövcud profil qorunur");
  d.execute_batch("delete from rights;delete from staff_session_policy;delete from staff_profile;delete from staff_info;delete from users;")?;
  for t in TABLES{
  if matches!(*t,"staff_profile"|"staff_session_policy") && v.get(*t).is_none(){continue;}

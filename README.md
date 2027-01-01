@@ -2,10 +2,10 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.1-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.2-blue)
 
 **Müəllif:** Muradov Təhməz
-**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.3.1 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.3.2 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
 
 ## Məqsəd
 
@@ -19,7 +19,8 @@ Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödəniş
 - Bölmələrə ayrılmış, axtarışlı və ekran ölçüsünə uyğun Ayarlar mərkəzi; istifadəçi kartları və hesab statusları (aktiv, deaktiv, bloklanmış).
 - Əməkdaş profili: ad, soyad, profil şəkli, vəzifə (administrator nəzarəti), yaradılma və son giriş tarixləri. Başlıqdakı istifadəçi adından Profilimə keçid.
 - Administrator və əməkdaşların yaradılması, redaktəsi, parol sıfırlama, fərdi əməliyyat icazələri və Supervayzer, Mühasib, RFID operatoru, Auditor, Baxış istifadəçisi rol şablonları. Şablonlar seçilən icazələri göstərir; yalnız administrator saxladıqda tətbiq olunur. RFID qeydiyyatı administratora məxsusdur.
-- Standart 24 saatlıq yadda qalan giriş, administrator tərəfindən 1–168 saat seçimi və sessiyanın ləğvi; status/rol/şifrə dəyişikliyi əvvəlki sessiyanı etibarsız edir.
+- Standart 24 saatlıq sürüşən fəaliyyətsizlik müddəti: real istifadə və yenidən açılış müddəti uzadır, fon yenilənməsi uzatmır. Administrator tərəfindən 1–168 saat seçimi və sessiyanın ləğvi; status/rol/şifrə dəyişikliyi əvvəlki sessiyanı etibarsız edir.
+- Təhlükəsizlik və audit bölməsi: uğurlu/uğursuz girişlər, çıxış, sessiya bərpası və ləğvi, parol dəyişikliyi və icazə rəddi; təhlükəsizlik və uçot üzrə filter, son 24 saatın göstəriciləri. Şifrə və token jurnala yazılmır.
 - Lokal SQLite bazası, ehtiyat nüsxə və şifrəli məlumat paketi; əvvəlki profil cədvəli olmayan arxivlərə uyğunluq.
 - RFID kart reyestrinin Excel mənbəyindən yoxlanması və sinxronizasiyası.
 - Açıq, tünd, Matrix və mavi mövzular; şrift ölçüsü və şüşə effekti. Cədvəl sıxlığı, zebra, standart sətir sayı və istifadəçiyə məxsus sütun seçimi.

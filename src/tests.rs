@@ -9,12 +9,16 @@ fn full_cycle()->Result<()>{
  let pw=format!("{:016x}{:016x}",rand_core::RngCore::next_u64(&mut rand_core::OsRng),rand_core::RngCore::next_u64(&mut rand_core::OsRng));
  act!("op":"init","name":"A","pw":pw)?;
  assert!(act!("op":"login","name":"A","pw":"bad").is_err());
+ assert!(act!("op":"login","name":"unknown-test","pw":"bad").is_err());
  act!("op":"login","name":"A","pw":pw)?;
  assert!(act!("op":"login","name":"A","pw":pw).is_err());
  assert!(act!("op":"init","name":"B","pw":pw,"registry":false).is_err());
  assert!(act!("op":"account","name":"A","active":false,"role":"admin").is_err());
  for role in ["operator","reviewer"]{act!("op":"user","name":role,"role":role,"pw":pw)?;}
  assert_eq!(act!("op":"staff")?.as_array().unwrap().len(),3);
+ let security=act!("op":"securitySummary")?;assert_eq!(security["active"],3);assert_eq!(security["failed24h"],2);
+ let events=act!("op":"auditPage","category":"security","query":"loginFailed")?;assert_eq!(events["total"],2);assert_eq!(act!("op":"auditPage","category":"security","event":"loginFailed")?["total"],2);assert!(!events.to_string().contains("unknown-test"));
+ assert_eq!(act!("op":"auditPage","category":"work","query":"loginFailed")?["total"],0);
  act!("op":"account","name":"reviewer","status":2,"role":"reviewer","jobTitle":"Auditor")?;
  let mut blocked=Session::default();assert!(run(&dir,&mut blocked,json!({"op":"login","name":"reviewer","pw":pw})).is_err());
  act!("op":"profileSave","first":"Test","last":"Administrator","title":"IT","avatar":"")?;
@@ -55,7 +59,7 @@ fn full_cycle()->Result<()>{
  let profile=act!("op":"profileInfo")?;assert_eq!(profile["role"],"reviewer");assert_eq!(profile["title"],"Auditor");
  assert_eq!(act!("op":"me")?,json!([]));
  assert_eq!(act!("op":"list")?["u"],json!([]));
- for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
+ for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit","securitySummary"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
  assert!(act!("op":"reveal","unit":"AA").is_err());assert!(pay!(1,"x").is_err());assert!(act!("op":"backup").is_err());
  act!("op":"logout")?;act!("op":"login","name":"operator","pw":pw)?;
  pay!(1101,"x")?;assert_eq!(act!("op":"list")?["b"][1][8],1399);
@@ -106,6 +110,9 @@ fn full_cycle()->Result<()>{
  assert_eq!(act!("op":"list")?["b"],v["b"]);
  std::fs::write(bak.as_str().unwrap(),b"bad")?;
  assert!(act!("op":"restore","confirm":true,"path":bak).is_err());
+ let replacement=format!("replacement-{pw}");act!("op":"change","old":pw,"pw":replacement)?;assert!(act!("op":"me").is_err());
+ assert!(run(&dir,&mut Session::default(),json!({"op":"resume"}))?.is_null());
+ act!("op":"login","name":"A","pw":replacement)?;assert_eq!(act!("op":"auditPage","category":"security","query":"passwordChange")?["total"],1);
  Ok(())
 }
 }

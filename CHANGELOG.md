@@ -2,7 +2,12 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
-## 1.3.1 — hazırlanır
+## 1.3.2 — hazırlanır
+- Sürüşən fəaliyyətsizlik müddəti, real istifadədən sonra yenilənmə; fon sorğuları müddəti uzatmır.
+- Uğurlu və uğursuz giriş, çıxış, sessiya bərpası/bitməsi, şifrə dəyişikliyi və icazə rəddi auditdə görünür.
+- Təhlükəsizlik xülasəsi və audit kateqoriyası filtri, köhnə sessiyanın şifrə dəyişikliyində etibarsız edilməsi.
+
+## 1.3.1 — PR #29
 - Fərdi əməliyyat icazələrinin qruplaşdırılması; Supervayzer, Mühasib, RFID operatoru, Auditor və Baxış istifadəçisi şablonları; administratorun təsdiqi tələb olunur.
 - Əməkdaşın ad-soyad və vəzifəsinin administrator tərəfindən redaktəsi; yeni hesab yaradılarkən profil məlumatları və icazələr.
 - Hesab üzrə 1–168 saatlıq sessiya müddəti seçimi, sessiyanın ləğvi və icazə düzəlişindən sonra köhnə sessiyanın etibarsız edilməsi.

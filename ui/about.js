@@ -1,6 +1,6 @@
 (function(root){
  'use strict'
- const esc=value=>String(value??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ const esc=value=>String(value??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
  const date=value=>typeof value==='string'&&/^\d{8}$/.test(value)?value.slice(6,8)+'.'+value.slice(4,6)+'.'+value.slice(0,4):'—'
  const size=value=>Number.isFinite(value)&&value>0?(value/1048576).toLocaleString('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' MB':'—'
  const rows=values=>'<dl class="about-fields">'+values.map(([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'

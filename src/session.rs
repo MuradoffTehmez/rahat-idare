@@ -6,7 +6,7 @@ use rusqlite::OptionalExtension;
 pub const DURATION:i64=24*60*60;
 pub const MAX_DURATION:i64=168*60*60;
 pub fn duration(db:&Db,name:&str)->Result<i64>{
- let hours=db.query_row("select hours from staff_session_policy where name=?",[name],|r|r.get::<_,i64>(0)).optional()?.unwrap_or(24);
+ let hours=db.query_row("select hours from staff_session_policy where name=?",[name],|r|r.get::<_,i64>(0)).optional()?.unwrap_or(DURATION/3600);
  ensure!(matches!(hours,1|8|12|24|48|72|168),"Sessiya müddəti");Ok(hours*3600)
 }
 pub fn now()->i64{chrono::Utc::now().timestamp()}
@@ -20,6 +20,10 @@ pub fn revoke(dir:&Path)->Result<()>{
  if dir.join("session.sqlite").exists(){database(dir)?.execute("DELETE FROM remembered",[])?;}
  Ok(())
 }
+pub fn revoke_for(dir:&Path,name:&str)->Result<()>{
+ if dir.join("session.sqlite").exists(){database(dir)?.execute("DELETE FROM remembered WHERE name=?",[name])?;}
+ Ok(())
+}
 pub fn issue(dir:&Path,name:&str,role:&str,revision:i64,hash:&str,duration:i64)->Result<i64>{
  let mut token=[0u8;32];OsRng.try_fill_bytes(&mut token).map_err(|_|anyhow::anyhow!("Session random"))?;
  let encrypted=protect(&token,true)?;let fingerprint=digest(&token);token.fill(0);
@@ -27,6 +31,14 @@ pub fn issue(dir:&Path,name:&str,role:&str,revision:i64,hash:&str,duration:i64)-
  let expires=now()+duration;
  database(dir)?.execute("INSERT OR REPLACE INTO remembered VALUES(1,?,?,?,?,?,?,?)",params![name,role,revision,digest(hash.as_bytes()),expires,fingerprint,encrypted])?;
  Ok(expires)
+}
+pub fn touch(dir:&Path,d:&Db,s:&mut Session)->Result<i64>{
+ let current=now();
+ ensure!(s.expires_at>current,"SESSION_EXPIRED");
+ let expires=current+duration(d,&s.name)?;
+ let db=database(dir)?;
+ ensure!(db.execute("UPDATE remembered SET expires=?1 WHERE id=1 AND name=?2 AND role=?3 AND revision=?4 AND expires>?5",params![expires,s.name,s.role,s.revision,current])?==1,"Sessiya bağlanıb");
+ s.expires_at=expires;Ok(expires)
 }
 pub fn resume(dir:&Path,d:&Db,s:&mut Session)->Result<bool>{
  if !dir.join("session.sqlite").exists(){return Ok(false)}
@@ -36,7 +48,7 @@ pub fn resume(dir:&Path,d:&Db,s:&mut Session)->Result<bool>{
  let current=d.query_row("SELECT u.hash,u.role,i.revision FROM users u JOIN staff_info i ON i.name=u.name WHERE u.name=? AND i.active=1",[&name],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?))).optional()?;
  let valid=expires>now()&&expires<=now()+duration(d,&name)?&&current.is_some_and(|(hash,r,rev)|digest(hash.as_bytes())==credential&&r==role&&rev==revision)&&protect(&encrypted,false).is_ok_and(|mut token|{let valid=token.len()==32&&digest(&token)==fingerprint;token.fill(0);valid});
  if !valid{revoke(dir)?;return Ok(false)}
- *s=Session{name,role,revision,expires_at:expires,..Session::default()};Ok(true)
+ *s=Session{name,role,revision,expires_at:expires,..Session::default()};touch(dir,d,s)?;Ok(true)
 }
 
 #[cfg(test)]
@@ -54,7 +66,14 @@ mod tests{
   assert!(expires>now()+DURATION-5);
   let mut restart=Session::default();
   assert_eq!(run(&dir,&mut restart,json!({"op":"resume"}))?["name"],"test-admin");
-  assert_eq!(restart.expires_at,expires);
+  assert!(restart.expires_at>=expires);
+  // Simulate an hour elapsed without sleeping; only a real interaction may renew.
+  let old=now()+DURATION-3600;
+  restart.expires_at=old;database(&dir.join("Registry"))?.execute("UPDATE remembered SET expires=?",[old])?;
+  run(&dir,&mut restart,json!({"op":"me"}))?;assert_eq!(restart.expires_at,old);
+  run(&dir,&mut restart,json!({"op":"sessionTouch"}))?;assert!(restart.expires_at>=now()+DURATION-5);
+  database(&dir.join("Registry"))?.execute("UPDATE remembered SET expires=?",[old])?;
+  let mut reopened=Session::default();run(&dir,&mut reopened,json!({"op":"resume"}))?;assert!(reopened.expires_at>old);
   assert!(run(&dir,&mut restart,json!({"op":"me"})).is_ok());
   run(&dir,&mut restart,json!({"op":"logout"}))?;
   assert!(run(&dir,&mut Session::default(),json!({"op":"resume"}))?.is_null());
