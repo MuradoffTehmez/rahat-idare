@@ -279,7 +279,7 @@ async function loadAbout(){
  finally{aboutLoading=false;const view=document.getElementById('productAbout');if(view)view.innerHTML=productAbout.render(aboutMeta,aboutError)}
 }
 function render(){
- main.dataset.page=tab;main.toggleAttribute('data-printing',printing)
+ main.dataset.page=tab;main.toggleAttribute('data-printing',printing);main.toggleAttribute('data-table-workspace',financeUi.isTableWorkspace(tab))
  if(!printing&&financeUi.isFinancial(tab)&&size>200){size=200;page=0}
  let admin=role==='admin',units=data.u.filter(r=>!block||r[4]===block),ids=new Set(units.map(r=>r[0])),bs=data.b.filter(r=>!block||ids.has(r[1])),ps=data.p.filter(r=>!block||ids.has(r[2])),ts=data.t.filter(r=>!block||ids.has(r[1])),inRange=d=>d>=from&&d<=to,p=ps.filter(r=>inRange(r[4])&&r[5]==='Aktiv'),b=bs.filter(r=>inRange(r[4]))
  let html='<aside>'+brand+'<small>GƏNCLƏR ŞƏHƏRİ</small>'+sideMenu()+'<small>●  Oflayn · yerli baza</small></aside><section><header><b>'+(isolated?'SINAQ • ':available(tab).length&&!local?'':'Yerli • ')+labels[tab]+'</b>'+btn('profile','','','soft')+(tab!=='about'&&can('export')?btn('print','PDF / Çap'):'')+'</header><h2 class="print">Gənclər şəhəri • '+labels[tab]+' '+esc(block)+'</h2><nav>'

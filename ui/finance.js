@@ -18,6 +18,7 @@
   return 'neutral'
  }
  const isFinancial=tab=>['t','b','p','d'].includes(tab)
- const api={amount,debtRows,cardClass,isFinancial}
+ const isTableWorkspace=tab=>isFinancial(tab)||['z','u','rf','infra','h'].includes(tab)
+ const api={amount,debtRows,cardClass,isFinancial,isTableWorkspace}
  if(typeof module==='object'&&module.exports)module.exports=api;else root.financeUi=api
 })(globalThis)

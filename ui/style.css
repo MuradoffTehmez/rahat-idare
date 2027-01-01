@@ -241,20 +241,20 @@ table :is(tr,td,th)[hidden]{display:none!important}
 @media screen{
  .glass main:is([data-page="b"],[data-page="p"],[data-page="d"],[data-page="t"]) :is(header,.cards article){backdrop-filter:none;background:var(--paper)}
 }
-/* Financial workspaces retain the toolbar, summary and pagination; only the table scrolls. */
+/* Table workspaces retain their controls and pagination; only the table scrolls. */
 @media screen{
- main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section{
+ main[data-table-workspace]:not([data-printing])>section{
   display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px
  }
- main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section>:is(header,nav,p,footer){flex:0 0 auto}
- main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section>#results{
+ main[data-table-workspace]:not([data-printing])>section>:is(header,nav,p,footer){flex:0 0 auto}
+ main[data-table-workspace]:not([data-printing])>section>:is(#results,#auditPage){
   display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden
  }
- main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section :is(#results>.cards,section>.cards){
+ main[data-table-workspace]:not([data-printing])>section :is(#results>.cards,section>.cards,section>details){
   flex:0 1 auto;min-height:0;max-height:32vh;overflow:auto;overscroll-behavior:contain
  }
- main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section :is(#results>.scroll,section>.scroll){
+ main[data-table-workspace]:not([data-printing])>section :is(#results>.scroll,#auditPage>.scroll,section>.scroll){
   flex:1 1 0;min-height:0;max-height:none!important;margin-bottom:0;overflow:auto
  }
- main:is([data-page="t"],[data-page="b"],[data-page="p"],[data-page="d"]):not([data-printing])>section #results>footer{flex:0 0 auto}
+ main[data-table-workspace]:not([data-printing])>section :is(#results,#auditPage)>footer{flex:0 0 auto}
 }
