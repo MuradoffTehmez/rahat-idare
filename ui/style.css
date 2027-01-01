@@ -172,3 +172,24 @@ label :is(input,select){color:var(--ink);font-size:1rem;width:100%;max-width:non
 .rfid-task label{display:grid;gap:8px}.rfid-task input,.rfid-task select{width:100%;max-width:100%;min-width:0}
 .rfid-notice{color:var(--warn);border:1px solid var(--line);border-radius:9px;padding:10px}
 @media(max-width:900px){.rfid-registration-body{grid-template-columns:1fr}}
+
+/* Product information — the same theme and spacing tokens as the application. */
+.about-page{display:grid;gap:14px;padding:4px 0 20px}
+.about-hero{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);align-items:center;gap:24px;padding:24px;margin:0;background:linear-gradient(125deg,var(--paper),var(--stripe))}
+.about-hero .brand{width:100%;max-height:130px;object-fit:contain;margin:0}
+.about-hero h1{font-size:1.8rem;margin:5px 0 9px;line-height:1.2;overflow-wrap:anywhere}
+.about-eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+.about-badges{display:flex;flex-wrap:wrap;gap:8px}
+.about-badges span{background:var(--chosen);border:1px solid var(--line);padding:5px 10px;border-radius:16px;color:var(--ink);font-weight:600}
+.about-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.about-grid article{margin:0;min-width:0;padding:18px}
+.about-grid h3{border-bottom:1px solid var(--line);padding-bottom:10px}
+.about-fields{margin:0 0 12px;display:grid;gap:0}
+.about-fields>div{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.5fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.about-fields dt,.about-fields dd{margin:0;overflow-wrap:anywhere}
+.about-fields dd{font-weight:600;color:var(--ink)}
+.about-note{font-size:.9rem;margin:10px 0 0}
+.about-links{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+.about-loading{padding:24px}
+@media(max-width:1050px){.about-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){.about-hero{grid-template-columns:1fr;padding:18px}.about-hero .brand{max-width:100px}.about-fields>div{grid-template-columns:1fr;gap:2px}}

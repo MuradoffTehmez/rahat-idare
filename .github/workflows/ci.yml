@@ -30,6 +30,8 @@ jobs:
         run: |
           node --check ui/app.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node ui/about.test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (Test-Path ui/controls.js) { node --check ui/controls.js; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
       - name: Rust formatting (advisory until refactor)
         continue-on-error: true

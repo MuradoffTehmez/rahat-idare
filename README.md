@@ -2,7 +2,7 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.0.1-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.1.0-blue)
 
 **Müəllif:** Muradov Təhməz
 **Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi; istehsalat üçün yekun buraxılış deyil.
@@ -106,6 +106,10 @@ cargo build --locked --offline --release
 ```
 
 Çıxış proqramı: `target/release/gencler.exe`. Quraşdırıcı yığımı ayrıca WebView2Loader.dll və Microsoft Evergreen offline paketini tələb edir; `package.ps1` və `build-local.ps1` fayllarına baxın. Təmiz Windows kompüterində son quraşdırma sınağı hələ tamamlanmayıb. `--isolated-test` ilə ayrı sınaq profilində yoxlama aparmaq mümkündür.
+
+## Proqram haqqında
+
+Sistem menyusunda ayrıca Proqram haqqında səhifəsi: faktiki versiya, proqram fayllarının ölçüsü, quraşdırma məlumatları, müəllif, texniki dəstək və rəsmi GitHub keçidləri.
 
 ## İstifadə qaydası
 
