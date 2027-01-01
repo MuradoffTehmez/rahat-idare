@@ -21,6 +21,12 @@
  }
  function selected(row){for(const old of row.parentNode.querySelectorAll('tr[aria-selected=true]'))old.removeAttribute('aria-selected');row.setAttribute('aria-selected','true')}
  const rows=t=>Array.from(t.tBodies).flatMap(b=>Array.from(b.rows))
+ const prefix=name=>"rahat.columns:"+encodeURIComponent(name)+":"
+ function columnKey(t,name){const headers=Array.from(t.tHead?.rows[0]?.cells||[]);return name&&t.dataset.tableKey&&headers.length?prefix(name)+encodeURIComponent(t.dataset.tableKey)+":"+encodeURIComponent(JSON.stringify(headers.map(h=>h.textContent.trim()))):null}
+ function validHidden(value,length){return Array.isArray(value)?[...new Set(value.filter(i=>Number.isInteger(i)&&i>=0&&i<length))].slice(0,Math.max(0,length-1)):[]}
+ function restoreColumns(container,name){try{for(const t of container.querySelectorAll("table[data-table-key]")){if(t.closest("form"))continue;const key=columnKey(t,name);if(!key)continue;const headers=Array.from(t.tHead.rows[0].cells),hidden=validHidden(JSON.parse(localStorage.getItem(key)),headers.length);for(const i of hidden){headers[i].hidden=true;for(const row of rows(t))if(row.cells[i])row.cells[i].hidden=true;getState(t).columns.add(i)}}}catch(_){}}
+ function saveColumns(t){try{const key=columnKey(t,root.tableContextActions?.currentUser?.());if(!key||t.closest("form"))return;const headers=Array.from(t.tHead.rows[0].cells);localStorage.setItem(key,JSON.stringify(headers.flatMap((h,i)=>h.hidden?[i]:[])))}catch(_){}}
+ function resetColumns(name){try{for(const k of Object.keys(localStorage))if(k.startsWith(prefix(name)))localStorage.removeItem(k)}catch(_){}}
  function filterTable(t,index,value){
   const state=getState(t);state.filter={index,value}
   for(const r of rows(t))r.hidden=textOf(r.cells[index])!==value
@@ -44,7 +50,7 @@
   const reset=element('button','Ham\u0131s\u0131n\u0131 g\u00f6st\u0259r','soft');reset.type='button'
   const list=element('div','','table-column-grid'),controls=[]
   function update(){const visible=headers.filter(x=>!x.hidden).length;count.textContent=visible+' / '+headers.length+' s\u00fctun g\u00f6r\u00fcn\u00fcr';reset.disabled=visible===headers.length;for(const input of controls)input.disabled=input.checked&&visible<=1}
-  function setVisible(index,visible){headers[index].hidden=!visible;for(const row of rows(t))if(row.cells[index])row.cells[index].hidden=!visible;const hidden=getState(t).columns;if(visible)hidden.delete(index);else hidden.add(index)}
+  function setVisible(index,visible){headers[index].hidden=!visible;for(const row of rows(t))if(row.cells[index])row.cells[index].hidden=!visible;const hidden=getState(t).columns;if(visible)hidden.delete(index);else hidden.add(index);saveColumns(t)}
   for(const [index,header] of headers.entries()){
    const label=element('label','','table-column-option'),input=element('input');input.type='checkbox';input.checked=!header.hidden;controls.push(input)
    input.onchange=()=>{if(!input.checked&&headers.filter(x=>!x.hidden).length<=1){input.checked=true;return}setVisible(index,input.checked);update()}
@@ -105,7 +111,7 @@
   on(document,'keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();return}if(!panel.contains(ev.target))return;const buttons=Array.from(panel.querySelectorAll('button')),at=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();buttons[ev.key==='Home'?0:ev.key==='End'?buttons.length-1:(at+(ev.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}if(ev.key==='Tab')close()})
  }
  function sortTable(t,index,direction){for(const b of t.tBodies){const list=Array.from(b.rows);list.sort((a,c)=>direction*compare(textOf(a.cells[index]),textOf(c.cells[index])));b.append(...list)}}
- const api={compare,textOf,rowValues,searchValue}
+ const api={compare,textOf,rowValues,searchValue,restoreColumns,resetColumns,validHidden}
  if(typeof module==='object'&&module.exports)module.exports=api
  else{root.tableMenu=api;document.addEventListener('contextmenu',openMenu,true)}
 })(globalThis)

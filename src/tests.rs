@@ -26,6 +26,14 @@ fn full_cycle()->Result<()>{
  assert!(run(&dir,&mut session,json!({"op":"login","name":"reviewer","pw":pw})).is_err());
  act!("op":"account","name":"reviewer","active":true,"role":"reviewer")?;
  act!("op":"password","name":"reviewer","pw":pw)?;
+ act!("op":"sessionPolicy","name":"reviewer","hours":72)?;
+ assert!(act!("op":"sessionPolicy","name":"reviewer","hours":999).is_err());
+ let mut remembered=Session::default();run(&dir,&mut remembered,json!({"op":"login","name":"reviewer","pw":pw}))?;
+ assert!(remembered.expires_at>session::now()+72*3600-10);
+ assert!(run(&dir,&mut remembered,json!({"op":"sessionPolicy","name":"reviewer","hours":168})).is_err());
+ act!("op":"sessionRevoke","name":"reviewer","confirm":true)?;
+ assert!(run(&dir,&mut remembered,json!({"op":"me"})).is_err());
+ assert!(run(&dir,&mut Session::default(),json!({"op":"resume"}))?.is_null());
  assert_eq!(act!("op":"list")?["u"],json!([]));
  let row=json!(["AA","3001","TEST","","C","1","1","","","","","","",""]);
  let path=dir.join("example.xlsx");excel(&path,&json!([vec!["column";14],row]))?;
@@ -92,7 +100,7 @@ fn full_cycle()->Result<()>{
  ensure!(snapshot::get(&dst)?.get("operations").is_none());
  }
  // A pre-1.3.0 backup must restore accounting rows without replacing live profiles.
- Db::open(bak.as_str().unwrap())?.execute_batch("drop table staff_profile")?;
+ Db::open(bak.as_str().unwrap())?.execute_batch("drop table staff_session_policy;drop table staff_profile")?;
  act!("op":"restore","confirm":true,"path":bak)?;
  assert_eq!(act!("op":"profileInfo")?["first"],"Test");
  assert_eq!(act!("op":"list")?["b"],v["b"]);

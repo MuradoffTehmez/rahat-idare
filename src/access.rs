@@ -25,9 +25,9 @@ pub fn profile(db:&mut Db,a:&V,actor:&str,admin:bool)->Result<V>{
 }
 pub fn admin(db:&mut Db,a:&V,actor:&str)->Result<V>{
  let op=a["op"].as_str().unwrap_or("");
- if op=="staff"{return rows(db,"select u.name,u.role,coalesce((select group_concat(action) from rights where name=u.name),''),coalesce(s.display,u.name),coalesce(s.active,1),s.created,s.last_login,coalesce(p.first_name,''),coalesce(p.last_name,''),coalesce(p.job_title,'') from users u left join staff_info s on u.name=s.name left join staff_profile p on u.name=p.name order by u.name")}
+ if op=="staff"{return rows(db,"select u.name,u.role,coalesce((select group_concat(action) from rights where name=u.name),''),coalesce(s.display,u.name),coalesce(s.active,1),s.created,s.last_login,coalesce(p.first_name,''),coalesce(p.last_name,''),coalesce(p.job_title,''),coalesce((select hours from staff_session_policy where name=u.name),24) from users u left join staff_info s on u.name=s.name left join staff_profile p on u.name=p.name order by u.name")}
  let name=a["name"].as_str().unwrap_or("").trim();
- ensure!(!name.is_empty()&&name!=actor,"Öz administrator hesabınız qorunur");
+ ensure!(!name.is_empty()&&(name!=actor||op=="sessionPolicy"),"Öz administrator hesabınız qorunur");
  let tx=db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
  let role:String=tx.query_row("select role from users where name=?",[name],|r|r.get(0))?;
  let mut detail=name.to_owned();
@@ -37,6 +37,7 @@ pub fn admin(db:&mut Db,a:&V,actor:&str)->Result<V>{
  let list:Vec<String>=serde_json::from_value(a["rights"].clone())?;
  tx.execute("delete from rights where name=?",[name])?;
  for k in &list{ensure!(ACTIONS.contains(&k.as_str()));tx.execute("insert into rights values(?,?)",params![name,k])?;}
+ tx.execute("insert into staff_info(name,revision) values(?,1) on conflict(name) do update set revision=revision+1",[name])?;
  detail=format!("{} {}",name,list.join(","));
  },
  "account"=>{
@@ -48,7 +49,19 @@ pub fn admin(db:&mut Db,a:&V,actor:&str)->Result<V>{
  tx.execute("insert into staff_info(name,display,active,revision) values(?1,?2,?3,1) on conflict(name) do update set display=?2,active=?3,revision=revision+1",params![name,if label.is_empty(){name}else{label},active])?;
  ensure!(one(&tx,"select count(*) from users u left join staff_info s on u.name=s.name where u.role='admin' and coalesce(s.active,1)=1")?>0);
   if let Some(title)=a["jobTitle"].as_str(){let title=title.trim();ensure!(title.chars().count()<=160&&!title.chars().any(char::is_control),"Vəzifə");tx.execute("insert into staff_profile(name,job_title) values(?,?) on conflict(name) do update set job_title=excluded.job_title",params![name,title])?;}
+ for (key,col) in [("first","first_name"),("last","last_name")]{if let Some(value)=a[key].as_str(){let v=value.trim();ensure!(v.chars().count()<=100&&!v.chars().any(char::is_control),"Ad və soyad");tx.execute(&format!("insert into staff_profile(name,{col}) values(?,?) on conflict(name) do update set {col}=excluded.{col}"),params![name,v])?;}}
  detail=format!("{name} {new} {active}");
+ },
+ "sessionPolicy"=>{
+ let hours=a["hours"].as_i64().ok_or(anyhow::anyhow!("Sessiya müddəti"))?;
+ ensure!(matches!(hours,1|8|12|24|48|72|168),"Sessiya müddəti");
+ tx.execute("insert into staff_session_policy(name,hours) values(?,?) on conflict(name) do update set hours=excluded.hours",params![name,hours])?;
+ tx.execute("insert into staff_info(name,revision) values(?,1) on conflict(name) do update set revision=revision+1",[name])?;
+ detail=format!("{name} {hours} saat");
+ },
+ "sessionRevoke"=>{
+ ensure!(a["confirm"]==true,"Sessiyanın ləğvini təsdiqləyin");
+ tx.execute("insert into staff_info(name,revision) values(?,1) on conflict(name) do update set revision=revision+1",[name])?;
  },
  "password"=>{
  let pw=a["pw"].as_str().unwrap_or("");ensure!(pw.chars().count()>=10,"Ən azı 10 simvol");

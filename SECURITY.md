@@ -2,7 +2,7 @@
 
 ## Dəstəklənən versiyalar
 
-1.3.0 mənbə-kod buraxılışıdır. İstehsalat üzrə yekun qəbul ayrıca təsdiqlənməlidir. Təhlükəsizlik düzəlişləri mövcud inkişaf budağında nəzərdən keçirilir.
+1.3.1 cari inkişaf versiyasıdır. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
 
 ## Təhlükəsizlik boşluğunun bildirilməsi
 
@@ -17,6 +17,14 @@ Hesabatda versiya/commit, təsirlənən funksiya, təkrarlama addımları, təsi
 - Canlı binaların giriş sistemlərini, üçüncü tərəf portallarını, real kartları və istifadəçiləri icazəsiz sınaqdan keçirməyin və xidmətə mane olmayın.
 - Boşluğun açıqlanmasını müəlliflə əlaqələndirin; düzəliş yoxlanana qədər istismar detallarını ictimailəşdirməyin.
 
+## Hesablar və sessiyalar
+
+- Şifrələr Argon2 ilə heşlənir; administrator parolu sıfırlaya bilər, mövcud şifrəni oxuya bilməz. Hesablar aktiv, deaktiv və bloklanmış ola bilər; yalnız aktiv hesab daxil ola bilər.
+- Administrator sistem əməliyyatlarını idarə edir. Əməkdaşın fərdi icazələri hər əməliyyatda server qatında yenidən yoxlanır; rol şablonları yalnız administratorun təsdiqlədiyi icazələrdir. Son administratorun hesabı qorunur. RFID qeydiyyat və mənbə dəyişiklikləri administratora məxsusdur.
+- Standart giriş 24 saatdır; administrator yerli hesab üzrə 1, 8, 12, 24, 48, 72 və ya 168 saat təyin edə bilər. Şifrə, rol, status, icazə və sessiya müddəti dəyişdikdə əvvəlki sessiya reviziya ilə etibarsız edilir. Yadda qalan sessiyanın tokeni Windows DPAPI ilə qorunur. Uzun sessiya paylaşılan kompüterdə tövsiyə edilmir.
+- Profil redaktəsi istifadəçi adını, rolunu və səlahiyyətini dəyişmir. Şəkil yerli bazada saxlanılan məhdud ölçülü JPEG-dir. Vəzifəni administrator dəyişə bilər.
+- Windows sistem administratoru lokal fayllara giriş əldə edə bilər; tətbiqdəki rol Windows giriş hüquqlarının əvəzi deyil.
+
 ## İstifadəçi məlumatlarının qorunması
 
-Lokal bazanın özü diskdə şifrələnmir; Windows giriş hüquqları, etibarlı ehtiyat nüsxə və disk təhlükəsizliyi vacibdir. PDF-lər, giriş məlumatları, kart reyestrləri və real Excel sənədləri ictimai repozitoriyaya yüklənməməlidir. İlkin sakin giriş kodu yalnız səlahiyyətli istifadəçiyə göstərilməlidir. Şübhəli arxiv və Excel fayllarını idxal etməyin.
+Lokal bazanın özü diskdə şifrələnmir; Windows giriş hüquqları, etibarlı ehtiyat nüsxə və disk təhlükəsizliyi vacibdir. PDF-lər, giriş məlumatları, kart reyestrləri və real Excel sənədləri ictimai repozitoriyaya yüklənməməlidir. İlkin sakin giriş kodu yalnız səlahiyyətli istifadəçiyə göstərilməlidir. Şübhəli arxiv və Excel fayllarını idxal etməyin. Köhnə SQLite arxivindən uçot bərpasında cari əməkdaş hesabları, profil və sessiya siyasəti əvəzlənmir; digər sxem fərqləri rədd edilir. Şifrəli məlumat paketi yalnız uyğun boş təyinat bazasında qəbul olunur.

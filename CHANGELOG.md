@@ -1,0 +1,39 @@
+# Dəyişiklik tarixçəsi
+
+Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
+
+## 1.3.1 — hazırlanır
+- Fərdi əməliyyat icazələrinin qruplaşdırılması; Supervayzer, Mühasib, RFID operatoru, Auditor və Baxış istifadəçisi şablonları; administratorun təsdiqi tələb olunur.
+- Əməkdaşın ad-soyad və vəzifəsinin administrator tərəfindən redaktəsi; yeni hesab yaradılarkən profil məlumatları və icazələr.
+- Hesab üzrə 1–168 saatlıq sessiya müddəti seçimi, sessiyanın ləğvi və icazə düzəlişindən sonra köhnə sessiyanın etibarsız edilməsi.
+- Cədvəl sıxlığı, zebra, standart sətir sayı, istifadəçi üzrə yadda qalan görünən sütunlar və görünüşün sıfırlanması.
+- Ayarlar kartlarında uyğunlaşan düzülüş, sənədləşdirmənin yenilənməsi.
+
+## 1.3.0 — PR #28
+- Axtarışlı, kateqoriyalara ayrılmış Ayarlar mərkəzi; administrator və əməkdaş idarəsi.
+- Profilim: ad, soyad, vəzifə, şəkil, giriş və yaradılma tarixləri; başlıqdan birbaşa keçid.
+- Aktiv, deaktiv, bloklanmış hesablar; özbaşına rol yüksəldilməsinin qarşısı.
+- Azərbaycan dilində şəkil seçimi, səliqəli profil forması, köhnə SQLite arxivləri ilə bərpa uyğunluğu.
+
+## 1.2.2 — PR #27
+- Xidmət, faktura, ödəniş və borc ekranlarında optimallaşdırılmış hesablamalar və səhifələnmə.
+- Rəngli maliyyə göstəriciləri; bütün cədvəl bölmələrində tam ekran hündürlüyündən istifadə və sabit idarəetmə hissəsi.
+
+## 1.2.1 — PR #26
+- Görünən sütunlar panelinin dizaynı, X düyməsi və gizli sütunlardan yaranan boşluğun aradan qaldırılması.
+- Bütün qeydlərdə düzgün axtarış, uzun dəyərlərin kopyalanması; sürüşdürmə sərhədləri.
+
+## 1.2.0 — PR #25
+- Ümumi cədvəl kontekst menyusu, yeniləmə, sütun idarəsi, kopyalama, filtr, sıralama və səlahiyyətli ixrac.
+
+## 1.1.1 — PR #24
+- Proqram haqqında kartlarının düzülüşü; Ctrl+A, sağ klik və bütün səhifə seçiminin məhdudlaşdırılması.
+
+## 1.1.0 — PR #23
+- Proqram haqqında səhifəsi, real versiya, ölçü, naşir və dəstək məlumatları.
+
+## 1.0.1 — PR #22
+- Windows quraşdırma metadatası: məhsul adı, versiya, naşir, müəllif, açıqlama, ölçü və dəstək.
+
+## 1.0.0
+- Windows desktop proqramı, lokal uçot, RFID reyestri və ilkin Setup.

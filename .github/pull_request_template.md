@@ -13,6 +13,8 @@ GitHub main branch-ə merge tamamlandıqdan sonra Closes ilə əlaqələndirilmi
 - [ ] Müvafiq avtomatik yoxlamalar keçib.
 - [ ] Məxfi və real məlumatlar repozitoriyaya daxil edilməyib.
 - [ ] Risklər və yoxlanılmayan hissələr göstərilib.
+- [ ] README, SECURITY və CHANGELOG funksiyaya uyğun yenilənib (və ya dəyişiklik tələb etmir).
+- [ ] Hesab səlahiyyətləri, əvvəlki arxiv və məlumat bütövlüyü üzrə regressiyalar yoxlanılıb (aid olduqda).
 
 ## Review təlimatı
 <!-- Nəyə baxılmalı, hansı regressiya riskləri mövcuddur? -->

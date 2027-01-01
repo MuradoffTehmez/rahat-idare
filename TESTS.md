@@ -1,6 +1,19 @@
-# 0.1.0 · 30.12.2026
-- cargo test --release və cargo test --locked --offline --release — tests::full_cycle keçdi. Bir inteqrasiya ssenarisi. Ətraflı yoxlamalar src/tests.rs faylındadır.
-- İlk hesab, səhv giriş, boş baza, Excel oxuma, dublikatın tam geri qaytarılması, DPAPI kodu və icazə, təkrar aylıq faktura, qismən ödəniş, artıq məbləğ, təkrar istinad, iki fakturaya bölgü, rol, sessiya və SQLite yenidən açılışı, Excel məbləğinin oxunması, ləğv, arxiv və korlanmış arxivin rəddi yoxlanıldı.
-- Setup.exe --smoke iki dəfə uğurla bitdi. Çıxarılan Gencler.exe və release faylının SHA-256 nəticələri uyğun gəldi. Microsoft runtime və loader imzaları Valid. Setup imzasızdır.
-- Windows UI Automation vasitəsilə Smoke/Gencler.exe pəncərəsində əsas və demo giriş ekranları görüldü. --isolated-test ilə ayrıca demo administratoru yaradıldı. 6 test mənzili üçün 6 faktura, hərəsi 25 AZN. Borclar ekranında 6 sətir. Ay sonu Excel faylı 8479 bayt və 4 vərəq, SQLite arxivi 69632 bayt.
-- Sınaqdan keçməyib — WebView2 olmayan təmiz kompüter, Start menyusu ilə tam quraşdırma, real versiya yeniləməsi, internet fiziki söndürülmüş mühit, PDF çapı, bütün GUI axınları, real Excel faylları və böyük həcmli iş. Maliyyə testləri Rust əməliyyat qatında sintetik məlumatlarla aparılıb.
+# Sınaq və qəbul qaydaları
+
+## Cari inkişaf — 1.3.1
+- Rust: `cargo test --locked --offline --release` (17 avtomatik sınaq). Əsas ssenari: hesab yaratma, bloklama, parol sıfırlama, profil qorunması, sessiya müddəti və ləğvi, icazəsiz əməliyyatın rəddi, uçot, Excel/PDF, bərpa.
+- JavaScript: `node ui/controls.test.js`, `node ui/table-menu.test.js`, `node ui/about.test.js`. Sintetik 4 801 faktura üçün borc hesablamasının uyğunluğu, cədvəl davranışı, profil, rol şablonları və görünüş ayarları yoxlanır.
+- Sınaq üçün real sakin, kart, Excel/PDF, şifrə və maliyyə məlumatlarını repozitoriyaya daxil etməyin.
+
+## Quraşdırıcı
+`build-local.ps1` Rust testlərini, release EXE-ni və quraşdırıcı paketini hazırlayır. Setup smoke sınağı, SHA-256 uyğunluğu və məhsul versiyası yoxlanmalıdır. Quraşdırıcı imzasız ola bilər; Microsoft runtime və loader imzaları ayrıca yoxlanır.
+
+## Canlı qəbul siyahısı
+- Təmiz Windows/WebView2 mühiti, mövcud versiyadan yenilənmə, quraşdırma və silmə.
+- Giriş, sessiyanın yenidən açılması, hesab statusları, profil şəkli və administrator/əməkdaş səlahiyyətləri.
+- Bütün mövzular, ekran ölçüləri, cədvəl sürüşdürməsi, axtarış, sütunlar və maliyyə nəticələri.
+- Excel ixracı, arxiv bərpası, hesabatlar, RFID cihaz/V5 inteqrasiyası və şəbəkəsiz iş.
+- Canlı qəbul nəticələri avtomatik testlərdən ayrıdır; yoxlanmayan hissə buraxılış qeydində göstərilməlidir.
+
+## Tarix
+0.1.0 (30.12.2026) ilkin sintetik inteqrasiya sınaqları və Setup smoke yoxlamaları aparılmışdı. Sonrakı mənbə dəyişikliyi və yoxlamalar PR-larda, versiya tarixçəsi [CHANGELOG.md](CHANGELOG.md)-də saxlanılır.

@@ -4,6 +4,11 @@ use sha2::{Digest,Sha256};
 use rusqlite::OptionalExtension;
 
 pub const DURATION:i64=24*60*60;
+pub const MAX_DURATION:i64=168*60*60;
+pub fn duration(db:&Db,name:&str)->Result<i64>{
+ let hours=db.query_row("select hours from staff_session_policy where name=?",[name],|r|r.get::<_,i64>(0)).optional()?.unwrap_or(24);
+ ensure!(matches!(hours,1|8|12|24|48|72|168),"Sessiya müddəti");Ok(hours*3600)
+}
 pub fn now()->i64{chrono::Utc::now().timestamp()}
 fn database(dir:&Path)->Result<Db>{
  let db=Db::open(dir.join("session.sqlite"))?;
@@ -15,10 +20,11 @@ pub fn revoke(dir:&Path)->Result<()>{
  if dir.join("session.sqlite").exists(){database(dir)?.execute("DELETE FROM remembered",[])?;}
  Ok(())
 }
-pub fn issue(dir:&Path,name:&str,role:&str,revision:i64,hash:&str)->Result<i64>{
+pub fn issue(dir:&Path,name:&str,role:&str,revision:i64,hash:&str,duration:i64)->Result<i64>{
  let mut token=[0u8;32];OsRng.try_fill_bytes(&mut token).map_err(|_|anyhow::anyhow!("Session random"))?;
  let encrypted=protect(&token,true)?;let fingerprint=digest(&token);token.fill(0);
- let expires=now()+DURATION;
+ ensure!((3600..=MAX_DURATION).contains(&duration));
+ let expires=now()+duration;
  database(dir)?.execute("INSERT OR REPLACE INTO remembered VALUES(1,?,?,?,?,?,?,?)",params![name,role,revision,digest(hash.as_bytes()),expires,fingerprint,encrypted])?;
  Ok(expires)
 }
@@ -28,7 +34,7 @@ pub fn resume(dir:&Path,d:&Db,s:&mut Session)->Result<bool>{
  let row=db.query_row("SELECT name,role,revision,credential,expires,digest,encrypted FROM remembered WHERE id=1",[],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?,r.get::<_,String>(3)?,r.get::<_,i64>(4)?,r.get::<_,String>(5)?,r.get::<_,Vec<u8>>(6)?))).optional()?;
  let Some((name,role,revision,credential,expires,fingerprint,encrypted))=row else{return Ok(false)};
  let current=d.query_row("SELECT u.hash,u.role,i.revision FROM users u JOIN staff_info i ON i.name=u.name WHERE u.name=? AND i.active=1",[&name],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?))).optional()?;
- let valid=expires>now()&&expires<=now()+DURATION&&current.is_some_and(|(hash,r,rev)|digest(hash.as_bytes())==credential&&r==role&&rev==revision)&&protect(&encrypted,false).is_ok_and(|mut token|{let valid=token.len()==32&&digest(&token)==fingerprint;token.fill(0);valid});
+ let valid=expires>now()&&expires<=now()+duration(d,&name)?&&current.is_some_and(|(hash,r,rev)|digest(hash.as_bytes())==credential&&r==role&&rev==revision)&&protect(&encrypted,false).is_ok_and(|mut token|{let valid=token.len()==32&&digest(&token)==fingerprint;token.fill(0);valid});
  if !valid{revoke(dir)?;return Ok(false)}
  *s=Session{name,role,revision,expires_at:expires,..Session::default()};Ok(true)
 }
