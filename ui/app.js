@@ -301,7 +301,7 @@ function render(){
  }else if(tab==='about'){
  html+='</nav><div id="productAbout">'+productAbout.render(aboutMeta,aboutError)+'</div>';
  }else if(tab==='a'){
- const appearance=can('settings')?'<label>Rəng mövzusu<select id="theme" aria-label="Görünüş">'+opts(['Açıq','Tünd','Matrix','Mavi'],({'':'Açıq',dark:'Tünd',matrix:'Matrix',blue:'Mavi'})[localStorage.theme||''])+'</select></label><label>Şrift ölçüsü<select id="fontScale">'+opts(['90%','100%','110%','120%','130%'],document.documentElement.dataset.scale+'%')+'</select></label>'+btn('glass','Şüşə effekti · '+(localStorage.glass==='1'?'Aktiv':'Bağlı'))+settingsCenter.preferenceFields(tablePreferences)+btn('resetTablePrefs','Cədvəl ayarlarını sıfırla','','soft'):''
+ const appearance=can('settings')?'<label>Rəng mövzusu<select id="theme" aria-label="Görünüş">'+opts(['Açıq','Tünd','Matrix','Mavi'],({'':'Açıq',dark:'Tünd',matrix:'Matrix',blue:'Mavi'})[localStorage.theme||''])+'</select></label><label>Şrift ölçüsü<select id="fontScale">'+opts(['90%','100%','110%','120%','130%'],document.documentElement.dataset.scale+'%')+'</select></label>'+'<div class="settings-field"><span>Şüşə effekti</span>'+btn('glass',localStorage.glass==='1'?'Aktiv':'Bağlı','','soft')+'</div>'+settingsCenter.preferenceFields(tablePreferences)+'<div class="settings-reset">'+btn('resetTablePrefs','Cədvəl ayarlarını sıfırla','','soft')+'</div>':''
  html+='</nav>'+settingsCenter.render({admin,btn,appearance,backup:(can('backup')?btn('backup','Ehtiyat nüsxə'):'')+(admin?btn('restore','Bərpa et'):''),
  transfer:admin?btn('seal','Paket yarat')+(!snap&&!data.u.length?btn('openpack','Paketi bərpa et'):''):'',
  rfid:(snap&&admin?btn('source','Excel faylını seç'):'')+mirrorUI(),audit:can('audit')})
@@ -362,7 +362,7 @@ document.onclick=async e=>{
  if(a==='change')form(a,'Yeni şifrə',field('old','password')+field('pw','password'))
 
 
- if((a==='user'||a==='addAdmin')&&role==='admin'){form('user',a==='addAdmin'?'Yeni administrator':'Yeni əməkdaş',field('name')+field('pw','password')+'<label>Ad<input name="first" maxlength="100"></label><label>Soyad<input name="last" maxlength="100"></label><label>Vəzifə<input name="jobTitle" maxlength="160"></label>'+settingsCenter.roles(a==='addAdmin'?'admin':'reviewer')+'<p>Administrator bütün sistem icazələrinə malikdir.</p>'+settingsCenter.permissions([],descriptions));settingsCenter.bindPermissions(dlg.querySelector('form'))}
+ if((a==='user'||a==='addAdmin')&&role==='admin'){const isAdmin=a==='addAdmin';form('user',isAdmin?'Yeni administrator':'Yeni əməkdaş',settingsCenter.newAccountFields(isAdmin,field,descriptions),isAdmin?'Administrator yarat':'Əməkdaş yarat');const accountForm=dlg.querySelector('form');accountForm.dataset.accountKind=isAdmin?'admin':'employee';settingsCenter.bindPermissions(accountForm)}
  if(a==='edit'){back=v;let r=data.u.find(x=>x[0]===v);form(a,'Mənzil məlumatları',keys.map((k,i)=>({0:'<h3>Əmlak</h3>',4:'<h3>Ünvan və vəziyyət</h3>',10:'<h3>Sakin və əlaqə</h3>'}[i]||'')+field(k,'text',r[i],[0,1,4,6].includes(i))).join(''));dlg.querySelector('input').readOnly=true}
  if(a==='unit')form(a,'Yeni mənzil',keys.map((k,i)=>({0:'<h3>Əmlak</h3>',4:'<h3>Ünvan və vəziyyət</h3>',10:'<h3>Sakin və əlaqə</h3>'}[i]||'')+field(k,'text','',[0,1,4,6].includes(i))).join(''))
  if(a==='read'){sheet=await call('read');if(sheet?.length)mapping()}
