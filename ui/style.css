@@ -205,5 +205,25 @@ body{user-select:none;-webkit-user-select:none}
 .table-context-menu button{font-size:1rem;text-align:left;border:0;border-radius:6px;min-height:34px;padding:8px 10px;margin:0;width:100%;background:transparent}
 .table-context-menu button:hover,.table-context-menu button:focus-visible{background:var(--hover);color:var(--accent);outline:none}
 .table-filter-info{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;background:var(--stripe);border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
-.table-column-dialog .permit{display:flex;align-items:center;gap:8px;padding:6px 0}
+.table-column-dialog{width:min(560px,94vw);padding-bottom:22px}
+.table-column-description{margin:0 0 14px;font-size:.929rem;line-height:1.45;overflow-wrap:normal}
+.table-column-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.table-column-count{font-size:.929rem;color:var(--muted);font-weight:600}
+.table-column-toolbar button{font-size:.9rem;min-height:32px;padding:5px 10px}
+.table-column-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.table-column-option{display:flex;align-items:center;gap:12px;min-height:48px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--stripe);color:var(--ink);cursor:pointer;font-size:1rem;line-height:1.35;overflow-wrap:normal}
+.table-column-option:hover{background:var(--hover)}
+.table-column-option:has(input:checked){border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.table-column-option input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;max-width:18px;min-width:18px;margin:0;padding:0;cursor:pointer}
+.table-column-option span{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+@media(max-width:550px){.table-column-grid{grid-template-columns:1fr}}
 table :is(tr,td,th)[hidden]{display:none!important}
+/* Keep the application chrome fixed and let wide tables scroll within their own container. */
+@media screen{
+ html,body{overflow-x:clip}
+ main>section{min-width:0;isolation:isolate;overflow-x:clip}
+ main>aside{z-index:10}
+ .scroll{max-width:100%;min-width:0;isolation:isolate;overscroll-behavior:contain}
+ .linked tr>:first-child[hidden]+:nth-child(2){left:0}
+ tbody tr[aria-selected=true]>td:nth-child(1 of :not([hidden])){box-shadow:inset 3px 0 var(--accent)}
+}
