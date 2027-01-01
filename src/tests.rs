@@ -91,7 +91,10 @@ fn full_cycle()->Result<()>{
  assert_eq!(protect(&enc,false)?,pdf);
  ensure!(snapshot::get(&dst)?.get("operations").is_none());
  }
+ // A pre-1.3.0 backup must restore accounting rows without replacing live profiles.
+ Db::open(bak.as_str().unwrap())?.execute_batch("drop table staff_profile")?;
  act!("op":"restore","confirm":true,"path":bak)?;
+ assert_eq!(act!("op":"profileInfo")?["first"],"Test");
  assert_eq!(act!("op":"list")?["b"],v["b"]);
  std::fs::write(bak.as_str().unwrap(),b"bad")?;
  assert!(act!("op":"restore","confirm":true,"path":bak).is_err());

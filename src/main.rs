@@ -432,7 +432,8 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  ensure!(file.canonicalize()?.parent()==Some(dir.canonicalize()?.as_path()) && file.file_name().unwrap().to_string_lossy().starts_with("Arxiv-"));
  let src=Db::open_with_flags(&file,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
  validate(&src)?;
- let schema="select name,sql from sqlite_master order by name";
+ // Older backups lack the profile table, which restore intentionally does not replace.
+ let schema=if one(&src,"select count(*) from sqlite_master where type='table' and name='staff_profile'")?==0 {"select name,sql from sqlite_master where tbl_name<>'staff_profile' order by name"}else{"select name,sql from sqlite_master order by name"};
  ensure!(rows(&src,schema)?==rows(&d,schema)?);
  backup(&d,&dir)?;
  d.execute("attach database ? as old",[file.to_str().unwrap()])?;
