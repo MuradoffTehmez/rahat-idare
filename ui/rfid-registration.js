@@ -110,7 +110,7 @@ const rfidRegistration=(()=>{
    const wrap=element('div','','scroll'),table=element('table'),head=element('thead'),h=element('tr'),tbody=element('tbody')
    for(const txt of ['Tarix','Mənzil','Kart sırası','UID'])h.append(element('th',txt));head.append(h)
    for(const row of model.log){const tr=element('tr');for(const value of [azDate.display(row.time),row.code,row.slot,row.uid])tr.append(element('td',String(value??'—')));tbody.append(tr)}
-   table.append(head,tbody);wrap.append(table);root.append(wrap)
+   table.dataset.tableKey='local:rfidLog';table.append(head,tbody);wrap.append(table);root.append(wrap)
   }
  }
  function mount(el,bridge){if(!el)return;root=el;api=bridge;root.append(element('p','Reyestr yüklənir…','muted'),errorElement());reload()}

@@ -198,3 +198,12 @@ label :is(input,select){color:var(--ink);font-size:1rem;width:100%;max-width:non
 body{user-select:none;-webkit-user-select:none}
 :is(input,textarea,[contenteditable]:not([contenteditable=false]),td,th,dd,dt,p,li,pre,code){user-select:text;-webkit-user-select:text}
 :is(aside,header,button,img),aside *,header *,button *{user-select:none;-webkit-user-select:none}
+/* Shared desktop-style table context menu, using current application theme. */
+.table-context-menu{position:fixed;inset:auto;margin:0;z-index:1000;display:none;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 35px #0004;padding:6px;min-width:235px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}
+.table-context-menu:popover-open{display:grid;gap:2px}
+.table-context-menu .table-menu-title{padding:6px 10px;color:var(--muted);font-size:.86rem;font-weight:700;border-bottom:1px solid var(--line)}
+.table-context-menu button{font-size:1rem;text-align:left;border:0;border-radius:6px;min-height:34px;padding:8px 10px;margin:0;width:100%;background:transparent}
+.table-context-menu button:hover,.table-context-menu button:focus-visible{background:var(--hover);color:var(--accent);outline:none}
+.table-filter-info{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;background:var(--stripe);border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.table-column-dialog .permit{display:flex;align-items:center;gap:8px;padding:6px 0}
+table :is(tr,td,th)[hidden]{display:none!important}
