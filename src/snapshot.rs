@@ -12,7 +12,7 @@ pub fn sheet(p:&Path,name:&str,start:u32,letters:&str)->Result<Vec<Row>>{
  let mut out=vec![];
  for i in start-1..=a.end().unwrap_or_default().0{
  for b in letters.bytes(){
- if matches!((name,b),("RFID kartları",b'J'|b'K')|("Admin kartları",b'D')|("Əməliyyat jurnalı",b'E')){
+ if matches!((name,b),("RFID kartları",b'J'|b'K')|("Admin kartları",b'D')|("Əlavə RFID kartları",b'D')|("Əməliyyat jurnalı",b'E')){
  if let Some(cell)=a.get_value((i,(b-b'A') as u32)){
  ensure!(matches!(cell,calamine::Data::String(_)|calamine::Data::Empty),"{}!{}{} • UID mətn olmalıdır. Rəqəm bərpa edilmir.",name,b as char,i+1);
  }}}

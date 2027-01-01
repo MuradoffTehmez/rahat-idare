@@ -6,7 +6,7 @@ fn groups(s:&str)->Set<&str>{s.split(',').map(str::trim).collect()}
 fn stamp(p:&Path)->Result<i64>{
  Ok(p.metadata()?.modified()?.duration_since(UNIX_EPOCH)?.as_millis() as i64)
 }
-fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<String>],admin:&[Vec<String>],floors:&[Vec<String>],actor:&str)->Result<V>{
+fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<String>],admin:&[Vec<String>],floors:&[Vec<String>],extras:&[Vec<String>],actor:&str)->Result<V>{
  let mut codes=Map::new();
  let mut uids=Set::new();let mut complete=0;let mut next=String::new();let mut current=String::new();
  let tx=d.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -41,8 +41,26 @@ fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<
  ensure!(tx.execute("insert into cards(uid,unit,slot,permission) values(?,?,?,?) on conflict(uid) do update set permission=excluded.permission where cards.unit=excluded.unit and cards.slot=excluded.slot",params![uid,id,j-7,r.to_vec().join("|")])?==1,"UID başqa mənzilə düşür");
  }
  }
- ensure!(one(&tx,"select count(*) from cards")?==uids.len() as i64,"Kart silinib və ya əvəz edilib");
  let cardcount=uids.len();
+ let mut extra_rows=Vec::new();
+ let mut extra_slots=Set::new();
+ let main_by_code=rows.iter().map(|r| (r[0].as_str(),r)).collect::<Map<_,_>>();
+ for r in extras{
+  ensure!(r.len()==8,"Əlavə kart sütunları uyğun deyil");
+  let id=codes.get(&r[0]).ok_or(anyhow::anyhow!("Əlavə kartın mənzil kodu tapılmadı"))?;
+  let main=main_by_code.get(r[0].as_str()).ok_or(anyhow::anyhow!("Əsas kart reyestri yoxdur"))?;
+  let slot=r[2].parse::<i64>()?;
+  ensure!(matches!(slot,3|4)&&!main[8].is_empty()&&!main[9].is_empty(),"Əlavə kartdan əvvəl iki əsas kart olmalıdır");
+  let uid=&r[3];
+  ensure!(!uid.is_empty()&&uid.len()<=20&&uid.bytes().all(|b|b.is_ascii_digit())&&uids.insert(uid.to_uppercase()),"Əlavə UID yanlışdır və ya təkrarlanır");
+  ensure!(!main[13].is_empty()&&groups(&r[4])==groups(&main[13])&&r[5]=="Aktiv"&&r[6]=="Göndərildi","Əlavə kart təsdiqi və giriş qrupu uyğun deyil");
+  ensure!(extra_slots.insert((id.clone(),slot)),"Əlavə kart yuvası təkrarlanır");
+  ensure!(tx.execute("insert into cards(uid,unit,slot,permission) values(?,?,?,?) on conflict(uid) do update set permission=excluded.permission where cards.unit=excluded.unit and cards.slot=excluded.slot",params![uid,id,slot,r[4]])?==1,"Əlavə kart başqa mənzilə düşür");
+  let mut row=r.clone();row.insert(0,id.clone());extra_rows.push(row);
+ }
+ for (id,slot) in &extra_slots{ensure!(*slot!=4||extra_slots.contains(&(id.clone(),3)),"Əvvəl üçüncü kart qeyd edilməlidir")}
+ ensure!(one(&tx,"select count(*) from cards")?==uids.len() as i64,"Kart silinib və ya əvəz edilib");
+ let extra_count=extra_rows.len();
  for a in admin{if !a[2].is_empty(){ensure!(uids.insert(a[2].to_uppercase()),"Təkrar admin kartı")}}
  let mut events=vec![];
  for l in log{
@@ -56,8 +74,8 @@ fn apply(d:&mut Db,p:&Path,modified:i64,hash:&str,rows:&[Vec<String>],log:&[Vec<
  ensure!(events.len()>=prev["Əməliyyat jurnalı"].as_array().unwrap().len() && admin.len()==prev["Admin kartları"].as_array().unwrap().len() && floors.len()==prev["Mərtəbələr"].as_array().unwrap().len(),"Natamam fayl");
  ensure!(modified>=one(&tx,"select modified from mirror")?,"Köhnə mənbə");
  }
- let meta=json!({"exceptions":exceptions,"path":p,"time":Local::now().to_rfc3339(),"admin":uids.len()-cardcount,"cards":cardcount,"full":complete,"total":rows.len(),"next":next,"current":current,"hash":hash});
- let body=json!({"RFID kartları":normalized,"Əməliyyat jurnalı":events,"Admin kartları":admin,"Mərtəbələr":floors});
+ let meta=json!({"exceptions":exceptions,"path":p,"time":Local::now().to_rfc3339(),"admin":uids.len()-cardcount-extra_count,"cards":cardcount,"extra":extra_count,"full":complete,"total":rows.len(),"next":next,"current":current,"hash":hash});
+ let body=json!({"RFID kartları":normalized,"Əlavə RFID kartları":extra_rows,"Əməliyyat jurnalı":events,"Admin kartları":admin,"Mərtəbələr":floors});
  tx.execute("insert or replace into mirror values(1,?,?,?,?,?)",params![p.to_str().unwrap(),modified,hash,meta.to_string(),body.to_string()])?;
  tx.execute("insert into audit(actor,action,detail) values(?,'RFID',?)",params![actor,meta.to_string()])?;
  tx.commit()?;Ok(meta)
@@ -73,6 +91,11 @@ pub fn refresh(d:&mut Db,selected:Option<PathBuf>,actor:&str)->Result<V>{
  let h=snapshot::fingerprint(&p)?;
  let r=sheet(&p,"RFID kartları",7,"BCDEFGHIJKLMNOPQRST")?;
  let l=sheet(&p,"Əməliyyat jurnalı",2,"ABCDEFGH")?;
+ let extras={
+  use calamine::{open_workbook_auto,Reader};
+  let w=open_workbook_auto(&p)?;
+  if w.sheet_names().iter().any(|n|n=="Əlavə RFID kartları"){drop(w);sheet(&p,"Əlavə RFID kartları",2,"ABCDEFGH")?}else{Vec::new()}
+ };
  let a=sheet(&p,"Admin kartları",7,"BCDEFGHIJK")?;
  let f=sheet(&p,"Mərtəbələr",7,"BCDEFGHI")?;
  let main=sheet(&p,"Mənzillər",5,"BC")?;
@@ -80,7 +103,7 @@ pub fn refresh(d:&mut Db,selected:Option<PathBuf>,actor:&str)->Result<V>{
  let src=old["tables"]["Mənzillər"].as_array().ok_or(anyhow::anyhow!("Əsas baza yoxdur"))?;
  ensure!(src.len()==main.len() && main.iter().all(|x|src.iter().any(|v|v[0]==x[0] && v[2]==x[1])),"Mənzil ID fərqi");
  ensure!(stamp(&p)?==now && snapshot::fingerprint(&p)?==h,"Dəyişən fayl");
- apply(d,&p,now,&h,&r,&l,&a,&f,actor)
+ apply(d,&p,now,&h,&r,&l,&a,&f,&extras,actor)
 }
 pub fn overlay(d:&Db,v:&mut V)->Result<()>{
  if one(d,"select count(*) from mirror")?==0{return Ok(())}
@@ -96,7 +119,7 @@ fn card_update()->Result<()>{
  db.execute("insert into snapshot values(1,?)",[json!({"tables":{"Mənzillər":[["U","U","C"]]}}).to_string()])?;
  db.execute("insert into units(id,code) values('U','C')",[])?;
  let mut row=vec![String::new();19];row[0]="C".into();row[4]="2".into();row[5]="0".into();
- let mut run=|r:Vec<String>,t|apply(&mut db,Path::new("test"),t,"hash",&[r],&[],&[],&[],"test");
+ let mut run=|r:Vec<String>,t|apply(&mut db,Path::new("test"),t,"hash",&[r],&[],&[],&[],&[],"test");
  run(row.clone(),1)?;row[5]="1".into();row[8]="00000000000001AB".into();run(row.clone(),2)?;run(row.clone(),2)?;
  row[5]="2".into();row[9]=row[8].clone();ensure!(run(row.clone(),3).is_err());
  row[9]="00000000000002AB".into();run(row.clone(),4)?;
@@ -162,5 +185,31 @@ fn v5_workbook_live_mirror_keeps_full_uid_and_retries_unchanged_source() -> Resu
  let stored:String=db.query_row("select uid from cards",[],|r|r.get(0))?;
  assert_eq!(stored,uid);
  assert_eq!(one(&db,"select count(*) from cards")?,1);
+ Ok(())
+}
+#[test]
+fn v5_extra_cards_keep_two_main_slots_and_confirmed_groups() -> Result<()> {
+ let mut db=Db::open_in_memory()?;
+ db.execute_batch(include_str!("schema.sql"))?;
+ db.execute("insert into snapshot values(1,?)",[json!({"tables":{"Mənzillər":[["U","U","1021"]]}}).to_string()])?;
+ db.execute("insert into units(id,code) values('U','1021')",[])?;
+ let mut row=vec![String::new();19];
+ row[0]="1021".into();row[1]="A".into();row[4]="2".into();row[5]="2".into();
+ row[8]="9007199254740991".into();row[9]="9007199254740992".into();
+ row[13]="TEST-A".into();row[14]="TEST-A".into();row[16]="TEST-A".into();
+ let extra=|slot:&str,uid:&str,group:&str| ["1021","Test",slot,uid,group,"Aktiv","Göndərildi","01.01.2027"].map(str::to_owned).to_vec();
+ let main=[row];
+ assert!(apply(&mut db,Path::new("test"),1,"hash",&main,&[],&[],&[],&[extra("4","9007199254740993","TEST-A")],"test").is_err());
+ assert_eq!(one(&db,"select count(*) from cards")?,0);
+ assert!(apply(&mut db,Path::new("test"),2,"hash",&main,&[],&[],&[],&[extra("3","9007199254740993","TEST-B")],"test").is_err());
+ let third=extra("3","09007199254740993","TEST-A");
+ let fourth=extra("4","09007199254740994","TEST-A");
+ let result=apply(&mut db,Path::new("test"),3,"hash",&main,&[],&[],&[],&[third,fourth],"test")?;
+ assert_eq!(result["cards"],2);
+ assert_eq!(result["extra"],2);
+ assert_eq!(result["full"],1);
+ assert_eq!(one(&db,"select count(*) from cards")?,4);
+ let uid:String=db.query_row("SELECT uid FROM cards WHERE slot=3",[],|r|r.get(0))?;
+ assert_eq!(uid,"09007199254740993");
  Ok(())
 }
