@@ -157,6 +157,50 @@ fn read(p:&Path)->Result<V>{
  ensure!(a.height()<=20001 && a.width()<=150);
  Ok(json!(a.rows().map(|r|r.iter().map(|c|c.to_string().trim().to_owned()).collect::<Vec<_>>()).collect::<Vec<_>>()))
 }
+fn table_row_export_allowed(key:&str,can:&impl Fn(&str)->bool)->bool{
+ if let Some(k)=key.strip_prefix("archive:"){
+   let perm=match k{
+    "Fakturalar"=>"bills.export","Borclar"|"Tutuşdurma"=>"debt.export",
+    "Mədaxil"|"Əlaqələr"|"Bölgü"=>"payments.export","Xidmətlər"=>"rates.export",
+    "Mənzillər"|"Əmlaklar"|"Mərtəbələr"=>"units.export",
+    "Sakinlər"|"Sakin hesabları"|"Hesab girişləri"=>"accounts.export",
+    "RFID kartları"|"Əlavə RFID kartları"|"Admin kartları"|"Əməliyyat jurnalı"=>"cards.export",
+    "Cihazlar"|"Giriş qrupları"|"Sistem strukturu"=>"infrastructure.export","Hesabat"=>"export",_=>return false};
+   return archive::allowed(k,can)&&(can(perm)||can("export")&&can("report")&&matches!(k,"Fakturalar"|"Borclar"|"Tutuşdurma"|"Mədaxil"|"Xidmətlər"|"Əlaqələr"|"Bölgü"))
+ }
+ let (view,perm)=match key{
+  "local:u"=>(can("units"),"units.export"),
+  "local:d"=>(can("units")&&can("report"),"debt.export"),
+  "local:b"=>(can("bills.view")||can("invoice")||can("report"),"bills.export"),
+  "local:p"|"local:x"=>(can("payments")||can("report"),"payments.export"),
+  "local:t"=>(can("rates.view")||can("invoice")||can("report"),"rates.export"),
+  "local:h"=>(can("audit"),"audit.export"),
+  "local:rfidLog"=>(can("rfid.registration"),"cards.export"),
+  _=>return false};
+ view&&(can("export")||can(perm))
+}
+fn table_row_export_data(a:&V)->Result<V>{
+ let headers=a["headers"].as_array().ok_or_else(||anyhow::anyhow!("Sütunlar"))?;
+ let row=a["row"].as_array().ok_or_else(||anyhow::anyhow!("Sətir"))?;
+ ensure!(!headers.is_empty()&&headers.len()<=150&&headers.len()==row.len(),"Sətir formatı");
+ ensure!(headers.iter().all(|v|v.as_str().is_some_and(|s|!s.is_empty()&&s.len()<=512&&!matches!(s.to_lowercase().as_str(),"şifrə"|"parol"|"password"|"ilkin kod"))),"Sütun formatı");
+ ensure!(row.iter().all(|v|v.as_str().is_some_and(|s|s.len()<=32767)),"Xana formatı");
+ Ok(json!([headers,row]))
+}
+#[test]
+fn table_menu_export_permission_and_data()->Result<()>{
+ assert!(table_row_export_allowed("local:u",&|k|matches!(k,"units"|"units.export")));
+ assert!(!table_row_export_allowed("local:u",&|k|k=="units"));
+ assert!(!table_row_export_allowed("local:h",&|k|k=="export"));
+ assert!(table_row_export_allowed("archive:Fakturalar",&|k|matches!(k,"report"|"export")));
+ assert!(!table_row_export_allowed("archive:Sakinlər",&|k|k=="accounts"));
+ assert!(!table_row_export_allowed("unknown",&|_|true));
+ let v=table_row_export_data(&json!({"headers":["Kod"],"row":["=1+1"]}))?;
+ assert_eq!(v[1][0],"=1+1");
+ assert!(table_row_export_data(&json!({"headers":["Kod"],"row":[]})).is_err());
+ assert!(table_row_export_data(&json!({"headers":["Şifrə"],"row":["test"]})).is_err());
+ Ok(())
+}
 fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let f=|k:&str|a[k].as_str().unwrap_or("").trim();
  let op=f("op");
@@ -210,7 +254,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
- "user"=>admin,"export"=>can("export")&&can("report"),
+ "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
  "backup"=>can("backup"),"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
  "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
@@ -330,6 +374,13 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "t":if can("rates.view")||can("report")||can("invoice"){rows(&d,"select * from services")?}else{json!([])},
  "h":json!([])
  }))}
+ if op=="tableRowExport"{
+  let v=table_row_export_data(&a)?;
+  let p=dir.join(format!("Setir-{}.xlsx",Local::now().format("%s-%f")));
+  excel(&p,&v)?;
+  d.execute("insert into audit(actor,action,detail) values(?,'export',?)",params![&s.name,format!("Cədvəl sətri · {}",f("table"))])?;
+  return Ok(json!(p))
+ }
  if op=="export"{ensure!(day(f("from"))?<=day(f("to"))?);d.execute("insert into audit(actor,action,detail) values(?,'export','Excel')",[&s.name])?;
  let mut v=rows(&d,"select p.id,p.day,p.unit,u.block,p.payer,p.method,p.amount/100.0,p.actor,p.ref from payments p join units u on u.id=p.unit where reason is null order by day")?;
  let r=v.as_array_mut().unwrap();r.retain(|x|{let t=x[1].as_str().unwrap();t>=f("from") && t<=f("to") && (f("block")=="" || x[3]==f("block"))});

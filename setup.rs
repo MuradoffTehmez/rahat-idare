@@ -60,7 +60,7 @@ fn install(smoke:bool)->io::Result<()>{
  if($env:GS_SUPPORT_SECONDARY){$comments+=' Alternativ dəstək telefonu: '+$env:GS_SUPPORT_SECONDARY}
  $fields=@{
      DisplayName='Rahat İdarə – Gənclər Şəhəri'
-     DisplayVersion='1.1.1'
+     DisplayVersion='1.2.0'
      Publisher='Cahan İnşaat MMC'
      Comments=$comments
      Contact='Muradov Təhməz'
