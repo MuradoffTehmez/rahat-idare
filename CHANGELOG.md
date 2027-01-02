@@ -4,7 +4,7 @@ Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın v�
 
 ## 1.4.0 — hazırlanır
 
-- Setup pəncərəsində quraşdırıcının faktiki məhsul versiyası sol marka panelində proqram adının altında bir dəfə göstərilir.
+- Setup pəncərəsində quraşdırıcının faktiki məhsul versiyası sol marka panelində proqram adının altında bir dəfə göstərilir; korporativ brend kompozisiyası və üç mərhələli quraşdırma statusu.
 
 - Şirkət icmalı: yerli reyestr və maliyyə göstəriciləri, kompleks / bina / blok üzrə qruplaşdırma, ayrıca portal tarixçəsi.
 - Ay sonu: dövr üzrə açılış və bağlanış borcu, fakturalar, aktiv ödənişlər və ödəniş üsulları; arxiv xülasəsi ayrıca.
