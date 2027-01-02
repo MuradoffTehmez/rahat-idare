@@ -31,3 +31,5 @@ assert(login.includes('auth-secret-control')&&css.includes('.auth-secret-control
 
 assert(help.includes('name="name"')&&!help.includes('name="pw"')&&!help.includes('name="first"'))
 assert(app.includes('Təsdiq gözləyir · ')&&app.includes('Son giriş: '))
+
+assert(app.includes('card.append(details,actions)')&&app.includes('details.append(heading,desc,date)')&&css.includes('.invite-list article.recovery-card')&&css.includes('.recovery-actions button'))

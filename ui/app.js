@@ -356,7 +356,7 @@ async function inviteList(){
   desc.textContent='İstifadəçi: '+String(username)+' · '+settingsCenter.roleLabel(accountRole)+(jobTitle?' · '+String(jobTitle):'')
   date.textContent='Müraciət: '+azDate.epoch(created)+' · Son giriş: '+(lastLogin?azDate.timestamp(lastLogin):'Məlumat yoxdur')
   badge.textContent='Təsdiq gözləyir · '+settingsCenter.statusLabel(Number(active))
-  reset.type='button';reset.textContent='Şifrəni sıfırla';reset.dataset.a='recoverAccount';reset.dataset.v=String(username);card.append(label,badge,desc,date,reset);recoveryGrid.append(card)
+  reset.type='button';reset.textContent='Şifrəni sıfırla';reset.dataset.a='recoverAccount';reset.dataset.v=String(username);card.className='recovery-card';const details=document.createElement('div'),heading=document.createElement('div'),actions=document.createElement('div');details.className='recovery-details';heading.className='recovery-heading';actions.className='recovery-actions';heading.append(label,badge);details.append(heading,desc,date);actions.append(reset);card.append(details,actions);recoveryGrid.append(card)
  }
  if(!recoveries.length){const p=document.createElement('p');p.textContent='Gözləyən bərpa müraciəti yoxdur.';recoveryGrid.append(p)}
  dlg.append(h,note,requestGrid,recoveryHeading,recoveryGrid,actions,grid);if(!dlg.open)dlg.showModal()
