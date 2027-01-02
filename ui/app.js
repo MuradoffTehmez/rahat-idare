@@ -419,6 +419,7 @@ document.onclick=async e=>{
  if(['seal','openpack','preview'].includes(a))form(a,a==='seal'?'Şifrəli məlumat paketi':a==='preview'?'Excel və ixrac qovluğu':'Şifrəli paketi aç',a==='preview'?'<p>Reyestr faylını və yalnız uyğun ixraclar olan qovluğu seçin.</p>':'<p>Ən azı 12 simvol. Paketdə şəxsi məlumat var. PDF sənədləri şifrəli paketə daxildir.</p><label>Paket şifrəsi<input type=password required minlength=12 name=pw></label>','Davam et')
 
  if(a==='logout'){myProfile=null;back='';dlg.close();document.querySelectorAll('dialog.inspector').forEach(p=>{p.close();p.remove()});await call('logout');snap=null;grants=[];staff=[];lastConflict='';data={};pending=[];sheet=null;role=name=search=block=filter='';tab='o';page=0;await login()}
+ if(a==='qualityNav'&&role==='admin'){if(!['u','rf','p','b'].includes(v))return;tab=v==='rf'?'rc':v;kind='';local=true;block='';onlyMissing=false;page=0;filter=search='';render();return}
  if(a==='nav'){if(!Object.hasOwn(labels,v)||!visible(v))return;kind=v==='z'?'Mənzillər':v==='r'?'Mədaxil':'Fakturalar';tab=v;local=false;block="";onlyMissing=false;page=0;filter=search='';render();window.scrollTo(0,0)}
  if(a==='prev'||a==='next'){if(a==='prev'&&page>0)page--;if(a==='next'&&(page+1)*size<+v)page++;render()}
  if(a==='print'&&can('export')){let old=size,n=page;printing=true;size=1e9;page=0;render();clearTimeout(timer);await fill();window.addEventListener('afterprint',()=>{printing=false;size=old;page=n;render()},{once:true});window.print()}

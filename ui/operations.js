@@ -17,7 +17,7 @@ function quality(box,data){
  const results=node('div','','ops-results');panel.append(results);box.append(panel)
  function draw(){const q=search.value.trim().toLocaleLowerCase('az');results.replaceChildren();for(const r of items.filter(x=>(status.value==='all'||(status.value==='issues'?x.count>0:x.count===0))&&[x.title,...(x.sample||[])].join(' ').toLocaleLowerCase('az').includes(q))){
   const row=node('div','','ops-row'),detail=node('div');detail.append(node('strong',r.title),node('small',Number(r.count)>0?'Nümunə ID: '+(r.sample||[]).slice(0,100).map(x=>x??'Boş').join(', '):'Tapıntı yoxdur'))
-  row.append(detail,node('span',fmt(r.count),r.count?'ops-warning':'ops-ok'),btn('Bölməni aç','nav',r.section));results.append(row)
+  row.append(detail,node('span',fmt(r.count),r.count?'ops-warning':'ops-ok'),btn('Bölməni aç','qualityNav',r.section));results.append(row)
  }if(!results.children.length)results.append(node('p','Nəticə tapılmadı.'))}
  search.oninput=draw;status.onchange=draw;draw()
 }

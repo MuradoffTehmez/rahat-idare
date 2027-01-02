@@ -89,6 +89,7 @@ fn full_cycle()->Result<()>{
  let q=act!("op":"qualityStatus")?;
  assert_eq!(q["integrity"],true);assert_eq!(q["units"],1);assert_eq!(q["balance"],0);
  assert_eq!(q["checks"].as_array().unwrap().len(),8);
+ let incomplete=q["checks"].as_array().unwrap().iter().find(|c|c["key"]=="card_incomplete").unwrap();assert_eq!(incomplete["count"],1);assert_eq!(incomplete["sample"],json!(["AA"]));
  let integration=act!("op":"integrationStatus")?;
  assert_eq!(integration["source"]["state"],"unconfigured");assert_eq!(integration["hardwareVerified"],false);
  let diag=act!("op":"systemDiagnostics")?;
