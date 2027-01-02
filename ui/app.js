@@ -397,7 +397,7 @@ let aboutMeta=null,aboutError='',aboutLoading=false
 async function loadAbout(){
  if(aboutLoading)return;aboutLoading=true;aboutError='';
  try{aboutMeta=await window.__TAURI__.core.invoke('product_metadata')}catch(e){aboutError='Məhsul məlumatları oxuna bilmədi. Yenidən yoxlayın.'}
- finally{aboutLoading=false;const view=document.getElementById('productAbout');if(view)view.innerHTML=productAbout.render(aboutMeta,aboutError)}
+ finally{aboutLoading=false;const view=document.getElementById('productAbout');if(view)view.innerHTML=productAbout.render(aboutMeta&&{...aboutMeta,session_user:myProfile?.display||name,session_login:myProfile?.lastLogin?azDate.timestamp(myProfile.lastLogin):'Məlumat yoxdur'},aboutError)}
 }
 function render(){
  if(!role)return;
@@ -426,7 +426,7 @@ function render(){
  }else if(archive||tab==='z'||tab==='rf'&&admin){html+=snapshotUI()}else if(tab==='r'){
  html+=monthFilters(false)+'</nav><div id="reportCenter" class="report-center"></div><h3 class="month-table-heading">Aktiv əməliyyatlar · '+p.length+'</h3>'+table('p',p,true)
  }else if(tab==='about'){
- html+='</nav><div id="productAbout">'+productAbout.render(aboutMeta,aboutError)+'</div>';
+ html+='</nav><div id="productAbout">'+productAbout.render(aboutMeta&&{...aboutMeta,session_user:myProfile?.display||name,session_login:myProfile?.lastLogin?azDate.timestamp(myProfile.lastLogin):'Məlumat yoxdur'},aboutError)+'</div>';
  }else if(tab==='a'){
  const appearance=can('settings')?'<label>Rəng mövzusu<select id="theme" aria-label="Görünüş">'+opts(['Açıq','Tünd','Matrix','Mavi'],({'':'Açıq',dark:'Tünd',matrix:'Matrix',blue:'Mavi'})[localStorage.theme||''])+'</select></label><label>Şrift ölçüsü<select id="fontScale">'+opts(['90%','100%','110%','120%','130%'],document.documentElement.dataset.scale+'%')+'</select></label>'+'<div class="settings-field"><span>Şüşə effekti</span>'+btn('glass',localStorage.glass==='1'?'Aktiv':'Bağlı','','soft')+'</div>'+settingsCenter.preferenceFields(tablePreferences)+'<div class="settings-reset">'+btn('resetTablePrefs','Cədvəl ayarlarını sıfırla','','soft')+'</div>':''
  html+='</nav>'+settingsCenter.render({admin,btn,appearance,backup:can('backup')?btn('nav','Baza və ehtiyat nüsxə','db'):'',
