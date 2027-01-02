@@ -165,6 +165,12 @@ impl PgDesktop{
         let s=&mut self.session;let granted=grants(&mut tx,tenant,s)?;
         let admin=s.role=="admin";let can=|k:&str|admin||(!matches!(k,"audit"|"audit.export")&&granted.iter().any(|g|g==k));
         let result=match op.as_str(){
+            "platformCatalog"=>{ensure!(admin,"İcazə yoxdur");crate::pg_property::platform_catalog(&mut tx,tenant)?}
+            "platformOrganizationCreate"|"platformComplexCreate"=>{
+                ensure!(admin,"İcazə yoxdur");
+                let created=crate::pg_property::platform_create(&mut tx,tenant,&op,&a)?;
+                audit(&mut tx,tenant,Some(&s.staff),&s.name,&op,created["id"].as_str().unwrap_or_default())?;created
+            }
             "me"=>json!(granted),
             "list"=>list(&mut tx,tenant,&can)?,
             "profileInfo"=>profile(&mut tx,tenant,s)?,
@@ -270,7 +276,7 @@ pub fn public_error(e:anyhow::Error)->String{
         "Dəvət kodu etibarsızdır"|"Çox cəhd edilib. 5 dəqiqə sonra yenidən yoxlayın."|"İcazə yoxdur"|"Məbləğ həmin tarixdə açıq borcdan çoxdur"|"Tarif tarixləri üst-üstə düşür"|"SESSION_EXPIRED"|"Giriş tələb olunur"|"Giriş alınmadı"|"Giriş alınmadı. Bir qədər sonra yenidən cəhd edin."|
         "PostgreSQL runtime konfiqurasiyası qurulmayıb"|"PostgreSQL runtime konfiqurasiyası etibarsızdır"|
         "PostgreSQL rejimində bu əməliyyat hələ yoxlanılmayıb"|"PostgreSQL avtomatik ehtiyat nüsxə hələ qurulmayıb"|
-        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir" => message,
+        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı" => message,
         _ => "PostgreSQL əməliyyatı tamamlanmadı. Konfiqurasiyanı və icazələri yoxlayın.".into()
     }
 }
@@ -359,6 +365,13 @@ mod tests{
         assert!(app.run(&root,json!({"op":"securitySummary"}))?["active"].as_i64().unwrap()>=2);
         assert_eq!(app.run(&root,json!({"op":"recoveryList"}))?.as_array().unwrap().len(),1);
         assert_eq!(app.run(&root,json!({"op":"registrationRequests"}))?.as_array().unwrap().len(),1);
+        let catalog=app.run(&root,json!({"op":"platformCatalog"}))?;
+        assert!(catalog["organizations"].is_array());
+        let org=app.run(&root,json!({"op":"platformOrganizationCreate","code":"SYN-ORG","name":"Synthetic organization","legalName":"","address":""}))?;
+        let complex=app.run(&root,json!({"op":"platformComplexCreate","organizationId":org["id"],"code":"SYN-COMPLEX","name":"Synthetic empty complex","address":"","construction":"planned","sales":"not_started","operation":"not_started"}))?;
+        let catalog=app.run(&root,json!({"op":"platformCatalog"}))?;
+        assert!(catalog["complexes"].as_array().unwrap().iter().any(|c|c["id"]==complex["id"]&&c["units"]==0));
+        assert!(app.run(&root,json!({"op":"platformComplexCreate","organizationId":other,"code":"INVALID","name":"Cross tenant","construction":"planned","sales":"not_started","operation":"not_started"})).is_err());
         let invite=app.run(&root,json!({"op":"inviteCreate","name":"synthetic-worker","role":"operator","jobTitle":"Test","rights":["units"]}))?;
         let code=invite["code"].as_str().unwrap();
         app.run(&root,json!({"op":"logout"}))?;
@@ -366,6 +379,7 @@ mod tests{
         assert!(app.run(&root,json!({"op":"registerInvite","invite":code})).is_err());
         assert_eq!(app.run(&root,json!({"op":"login","name":"synthetic-worker","pw":worker_pw}))?,"operator");
         assert!(app.run(&root,json!({"op":"staff"})).is_err());
+        assert!(app.run(&root,json!({"op":"platformCatalog"})).is_err());
         app.run(&root,json!({"op":"logout"}))?;
         Ok(())
     }
