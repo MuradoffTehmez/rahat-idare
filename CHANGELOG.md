@@ -2,6 +2,12 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
+## 1.3.6 — hazırlanır (1.3.4–1.3.6 birləşdirilib)
+
+- Məlumat keyfiyyəti: natamam mənzil sahələri, təkrar kodlar, RFID əlaqələri və maliyyə tutuşdurması; axtarışlı tapıntılar, yalnız oxuma və aid bölməyə keçid.
+- RFID və inteqrasiya: seçilmiş Excel faylının real vəziyyəti, yerli jurnal və qəbul göstəriciləri; mövcud sinxronizasiya, qeydiyyat və infrastruktur keçidləri. Fiziki cihaz bağlantısı ayrıca təsdiqlənməlidir.
+- Sistem və dəstək: proqram, SQLite, baza bütövlüyü, arxiv ölçüləri/vaxtları və şəxsi məlumat olmayan diaqnostika hesabatı; GitHub Releases, Wiki və Issues.
+
 ## 1.3.3 — hazırlanır
 
 - Yerli baza və ehtiyat nüsxə idarəetmə mərkəzi; arxivlərin tarixi, ölçüsü və bütövlük yoxlaması.
