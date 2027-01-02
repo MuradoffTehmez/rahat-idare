@@ -2,14 +2,14 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.5.0-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.6.0-blue)
 
 **Müəllif:** Muradov Təhməz
-**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.5.0 sınaq versiyası üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.6.0 sınaq versiyası üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
 
 ## Məqsəd
 
-Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödənişləri, borcları və giriş kartlarının reyestrini vahid proqramda idarə etmək. Rust, Tauri və SQLite əsasında işçi kompüterdə ayrıca server olmadan işləyir.
+Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödənişləri, borcları və giriş kartlarının reyestrini vahid proqramda idarə etmək. Rust, Tauri və PostgreSQL əsasında yerli sınaq mühitində işləyir. SQLite yalnız əvvəlki versiyanın miqrasiyası və geri dönüşü üçün saxlanılır; mərkəzi API və şəbəkə üzrə istehsalat qəbulu ayrıca mərhələdir.
 
 ## İmkanlar
 

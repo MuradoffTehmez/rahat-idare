@@ -2,7 +2,17 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
-## 1.5.0 — hazırlanır
+## 1.6.0 — inkişaf və sınaq
+- PostgreSQL keçidi, təşkilatlararası məlumat ayrılığı, məhdud tətbiq hesabı və sınaq quraşdırıcısının vahid sistem/bağlantı yoxlaması (PR #35).
+- Yeni korporativ interfeys istiqaməti: qruplaşdırılmış ikonlu naviqasiya, kontekst başlığı, balanslı göstəricilər və real məlumatlardan trend qrafiki.
+- Giriş və qeydiyyat ekranları, Setup və silmə paneli üçün vahid vizual üslub. Rəsmi buraxılış yalnız qəbul sınaqlarından və rəhbərlik təsdiqindən sonra.
+
+
+- İcmalda təşkilat üzrə ümumi və ayrıca kompleks baxışı; faktiki reyestr, məna daşıyan rəngli kart kənarları, real məlumat qrafikləri və aydın boşluqlar.
+- Komplekslər reyestri, bina/blok strukturu və 16 vizual idarəetmə modulu; üfüqi kateqoriyalar, şirkət/proqram adı və loqonun canlı önizləməsi. Yeni konfiqurasiya formaları hələ backend-ə yazılmır.
+- Bütün modullarda, RFID qeydiyyatında və Ayarlarda vahid rəng və komponent qaydası; kontekstə uyğun sağ klik menyusu (yenilə, kopyala, şrift ölçüsü, menyu və tam ekran). [Dizayn standartı](CONTRIBUTING.md).
+
+## 1.5.0 — sınaq inkişafı
 - Tam ekran mərkəzləşməsi, rəngli giriş sekmələri, loqo məsafəsi və tək şifrə gözü; qeydiyyat üçün ata adı və şifrə, aktivləşdirmə üçün səkkiz rəqəm xanası, yerli şifrə bərpası müraciəti.
 - Qeydiyyat müraciəti, administrator təsdiqi və hesabın aktivləşdirilməsi ayrılıb; şəbəkə serveri bu sınaq versiyasına daxil deyil.
 

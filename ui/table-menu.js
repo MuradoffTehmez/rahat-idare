@@ -72,9 +72,44 @@
   for(const {header,value} of rowValues(t,row)){const pair=element('div');pair.append(element('dt',header),element('dd',value||'—'));d.append(pair)}
   p.append(d);p.onclose=()=>p.remove();document.body.append(p);p.showModal()
  }
+ function openWorkspaceMenu(e){
+  const target=e.target,main=target.closest?.('main'),dialog=target.closest?.('dialog[open]')
+  if(!main&&!dialog)return
+  if(target.closest('input,textarea,select,[contenteditable=true],.table-context-menu'))return
+  const actions=root.tableContextActions||{},panel=element('div','','table-context-menu workspace-context-menu')
+  panel.setAttribute('role','menu');panel.setAttribute('aria-label','Proqram əməliyyatları');panel.popover='manual'
+  e.preventDefault();closeCurrent?.()
+  const parent=dialog||document.body,controller=new AbortController(),on=(o,t,f)=>o.addEventListener(t,f,{capture:true,signal:controller.signal})
+  parent.append(panel)
+  const observer=new MutationObserver(()=>{if(!target.isConnected||dialog&&!dialog.open)close()})
+  function close(){controller.abort();observer.disconnect();panel.remove();if(closeCurrent===close)closeCurrent=null}
+  closeCurrent=close;observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']})
+  function add(label,fn){const b=element('button',label);b.type='button';b.setAttribute('role','menuitem');b.onclick=async()=>{close();try{await fn()}catch(err){actions.notify?.(String(err))}};panel.append(b)}
+  panel.append(element('div','Proqram əməliyyatları','table-menu-title'))
+  const selected=target.closest('p,h1,h2,h3,h4,dt,dd,li,article>strong,article>span,article>small')
+  if(selected&&!selected.closest('.secret,.credentials,[data-private],form,.corporate-auth')&&!selected.querySelector('input,textarea,select,.secret,.credentials,[data-private]')&&selected.textContent.trim())add('Mətni kopyala',async()=>{await copy(selected.textContent.trim());actions.notify?.('Mətn kopyalandı')})
+  if(!dialog&&actions.canPageRefresh?.(target))add('Bölməni yenilə',()=>actions.pageRefresh())
+  const toggle=main?.querySelector('[data-a="sidebarToggle"]')
+  if(toggle&&!dialog)add(toggle.getAttribute('aria-expanded')==='true'?'Menyunu yığ':'Menyunu genişləndir',()=>toggle.click())
+  const scales=[90,100,110,120,130],scale=Number(document.documentElement.dataset.scale||100),at=Math.max(0,scales.indexOf(scale))
+  const setScale=value=>{document.documentElement.dataset.scale=String(value);localStorage.fontScale=String(value);const field=document.getElementById('fontScale');if(field)field.value=value+'%'}
+  if(at<scales.length-1)add('Mətn ölçüsünü artır',()=>setScale(scales[at+1]))
+  if(at>0)add('Mətn ölçüsünü azalt',()=>setScale(scales[at-1]))
+  if(scale!==100)add('Standart mətn ölçüsü (100%)',()=>setScale(100))
+  if(!dialog&&document.fullscreenEnabled&&document.documentElement.requestFullscreen)add(document.fullscreenElement?'Tam ekrandan çıx':'Tam ekran',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())
+  if(panel.querySelectorAll('button').length===0){close();return}
+  panel.showPopover();const rect=panel.getBoundingClientRect(),x=e.clientX||target.getBoundingClientRect().left||0,y=e.clientY||target.getBoundingClientRect().bottom||0
+  Object.assign(panel.style,{left:Math.max(8,Math.min(x,innerWidth-rect.width-8))+'px',top:Math.max(8,Math.min(y,innerHeight-rect.height-8))+'px'})
+  panel.querySelector('button')?.focus()
+  on(document,'pointerdown',ev=>{if(!panel.contains(ev.target))close()})
+  on(document,'scroll',ev=>{if(!panel.contains(ev.target))close()})
+  on(window,'resize',close)
+  on(document,'keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();return}if(!panel.contains(ev.target))return;const buttons=Array.from(panel.querySelectorAll('button')),i=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();buttons[ev.key==='Home'?0:ev.key==='End'?buttons.length-1:(i+(ev.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}if(ev.key==='Tab')close()})
+ }
  function openMenu(e){
   const cell=e.target.closest?.('td,th'),table=e.target.closest?.('table')
-  if(!table||e.target.closest('input,textarea,select,[contenteditable=true]'))return
+  if(e.target.closest('input,textarea,select,[contenteditable=true]'))return
+  if(!table){openWorkspaceMenu(e);return}
   e.preventDefault();closeCurrent?.()
   const row=cell?.closest('tbody tr')||null,index=cell?.cellIndex??-1,header=table.tHead?.rows[0]?.cells[index],value=cell?.tagName==='TD'?textOf(cell):''
   if(row)selected(row)
