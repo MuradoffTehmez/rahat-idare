@@ -217,16 +217,25 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  if new{d.execute("insert or ignore into enrollment values(1,1)",[])?;}
  let empty=one(&d,"select count(*) from users")?==0 && one(&d,"select count(*) from enrollment where permitted=1")?==1;
  if op=="status"{return Ok(json!(empty))}
- if op=="logout"{*s=Session::default();session::revoke(&dir)?;return Ok(V::Null)}
+ if op=="logout"{if !s.name.is_empty(){d.execute("insert into audit(actor,action,detail) values(?,'logout','')",[&s.name])?;}*s=Session::default();session::revoke(&dir)?;return Ok(V::Null)}
  if op=="resume"{
   ensure!(s.name.is_empty(),"Already signed in");
-  if session::resume(&dir,&d,s).unwrap_or(false){return Ok(json!({"name":s.name,"role":s.role}))}
+  if session::resume(&dir,&d,s).unwrap_or(false){d.execute("insert into audit(actor,action,detail) values(?,'sessionResume','')",[&s.name])?;return Ok(json!({"name":s.name,"role":s.role}))}
   return Ok(V::Null)
  }
  let name=f("name");let pw=a["pw"].as_str().unwrap_or("");
  if op=="login"{ensure!(s.name.is_empty(),"Əvvəlcə çıxış edin");
- let (h,role):(String,String)=d.query_row("select hash,role from users where name=?",[name],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|anyhow::anyhow!("Giriş alınmadı"))?;
- ensure!(Argon2::default().verify_password(pw.as_bytes(),&PasswordHash::new(&h).map_err(|_|anyhow::anyhow!("Hesab"))?).is_ok(),"Giriş alınmadı");
+ let record=d.query_row("select u.hash,u.role,coalesce(i.active,1) from users u left join staff_info i on i.name=u.name where u.name=?",[name],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?)));
+ let (h,role,active)=match record {
+  Ok(row)=>row,
+  Err(rusqlite::Error::QueryReturnedNoRows)=>{d.execute("insert into audit(actor,action,detail) values('Naməlum hesab','loginFailed','Hesab və ya şifrə uyğun deyil')",[])?;bail!("Giriş alınmadı")},
+  Err(e)=>return Err(e.into())
+ };
+ let verified=PasswordHash::new(&h).is_ok_and(|hash|Argon2::default().verify_password(pw.as_bytes(),&hash).is_ok());
+ if !verified || active!=1 {
+  d.execute("insert into audit(actor,action,detail) values(?,'loginFailed',?)",params![name,if active!=1{"Hesab aktiv deyil"}else{"Hesab və ya şifrə uyğun deyil"}])?;
+  bail!("Giriş alınmadı")
+ }
  let tx=d.transaction()?;
  tx.execute("insert or ignore into staff_info(name,display) values(?1,?1)",[name])?;
  ensure!(tx.execute("update staff_info set last_login=CURRENT_TIMESTAMP where name=? and active=1",[name])?==1,"Giriş alınmadı");
@@ -236,14 +245,14 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  }
  let init=op=="init" && empty;
  if !s.name.is_empty() && (s.expires_at<=session::now() || s.expires_at>session::now()+session::MAX_DURATION){
-  *s=Session::default();session::revoke(&dir)?;bail!("SESSION_EXPIRED")
+  d.execute("insert into audit(actor,action,detail) values(?,'sessionExpired','')",[&s.name])?;session::revoke_for(&dir,&s.name)?;*s=Session::default();bail!("SESSION_EXPIRED")
  }
  ensure!(init || !s.name.is_empty(),"Giriş tələb olunur");
  use access::ACTIONS;
  let admin=s.role=="admin";
  let mut grants=vec![];
  if !init{
- ensure!(d.query_row("select count(*) from staff_info where name=? and revision=? and active=1",params![s.name,s.revision],|r|r.get::<_,i64>(0))?==1,"Sessiya bağlanıb");
+ if d.query_row("select count(*) from staff_info where name=? and revision=? and active=1",params![s.name,s.revision],|r|r.get::<_,i64>(0))?!=1 {d.execute("insert into audit(actor,action,detail) values(?,'sessionInvalid','Sessiya etibarsızdır')",[&s.name])?;session::revoke_for(&dir,&s.name)?;*s=Session::default();bail!("Sessiya bağlanıb")}
  ensure!(d.query_row("select role from users where name=?",[&s.name],|r|r.get::<_,String>(0))?==s.role);
  let mut st=d.prepare("select action from rights where name=?")?;
  grants=st.query_map([&s.name],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -252,14 +261,14 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let allowed=match op{
  "rfidRegistrationStatus"|"rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
  "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
- "init"=>init,"list"|"folder"|"change"|"me"|"profileInfo"|"profileSave"=>true,
+ "init"=>init,"list"|"folder"|"change"|"me"|"profileInfo"|"profileSave"|"sessionTouch"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
  "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
  "backup"=>can("backup"),"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
- "auditPage"=>can("audit"),"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
+ "auditPage"=>can("audit"),"securitySummary"|"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
- ensure!(allowed,"İcazə yoxdur");
+ if !allowed{if !s.name.is_empty(){d.execute("insert into audit(actor,action,detail) values(?,'accessDenied','Əməliyyat rədd edildi')",[&s.name])?;}bail!("İcazə yoxdur")}
  match op {
     "rfidCaptureStart" => {
         let path = rfd::FileDialog::new()
@@ -301,17 +310,23 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
     }
     _ => {}
  }
+ if op=="securitySummary"{
+  let count=|sql:&str|one(&d,sql);
+  return Ok(json!({"active":count("select count(*) from users u left join staff_info i on i.name=u.name where coalesce(i.active,1)=1")?,"deactivated":count("select count(*) from staff_info where active=0")?,"blocked":count("select count(*) from staff_info where active=2")?,"failed24h":count("select count(*) from audit where action='loginFailed' and stamp>=datetime('now','-1 day')")?,"login24h":count("select count(*) from audit where action='login' and stamp>=datetime('now','-1 day')")?,"expiresAt":s.expires_at,"user":s.name}));
+ }
  if op=="auditPage"{
  let term=format!("%{}%",f("query"));
- let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp,'+4 hours')>=?2) and (?3='' or date(stamp,'+4 hours')<=?3)";
- let n:i64=d.query_row(&format!("select count(*) {sql}"),params![term,f("from"),f("to")],|r|r.get(0))?;
- let mut st=d.prepare(&format!("select * {sql} order by id desc limit ?4 offset ?5"))?;
+ let category=f("category");ensure!(matches!(category,""|"security"|"work"),"Audit kateqoriyası");let event=f("event");ensure!(matches!(event,""|"login"|"loginFailed"|"sessionResume"|"logout"|"sessionExpired"|"sessionInvalid"|"sessionPolicy"|"sessionRevoke"|"password"|"passwordChange"|"account"|"rights"|"user"|"profile"|"accessDenied"),"Hadisə növü");
+ let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp,'+4 hours')>=?2) and (?3='' or date(stamp,'+4 hours')<=?3) and (?4='' or (?4='security' and action in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid','sessionPolicy','sessionRevoke','password','passwordChange','account','rights','user','profile','accessDenied')) or (?4='work' and action not in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid','sessionPolicy','sessionRevoke','password','passwordChange','account','rights','user','profile','accessDenied'))) and (?5='' or action=?5)";
+ let n:i64=d.query_row(&format!("select count(*) {sql}"),params![term,f("from"),f("to"),category,event],|r|r.get(0))?;
+ let mut st=d.prepare(&format!("select * {sql} order by id desc limit ?6 offset ?7"))?;
  let mut rows=vec![];
- let mut rs=st.query(params![term,f("from"),f("to"),a["size"].as_u64().unwrap_or(40).min(20000),a["offset"].as_u64().unwrap_or(0)])?;
+ let mut rs=st.query(params![term,f("from"),f("to"),category,event,a["size"].as_u64().unwrap_or(40).min(20000),a["offset"].as_u64().unwrap_or(0)])?;
  while let Some(r)=rs.next()?{rows.push(json!([r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,Option<String>>(3)?,r.get::<_,Option<String>>(4)?]));}
  return Ok(json!({"total":n,"rows":rows}))
  }
  if matches!(op,"profileInfo"|"profileSave"){return access::profile(&mut d,&a,&s.name,admin)}
+ if op=="sessionTouch"{return Ok(json!(session::touch(&dir,&d,s)?))}
  if op=="me"{return Ok(if admin{json!(ACTIONS)}else{json!(grants)})}
  if matches!(op,"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"){ensure!(admin);return access::admin(&mut d,&a,&s.name)}
  if matches!(op,"enrollCodes"|"approveException"){
@@ -407,7 +422,11 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let h:String=d.query_row("select hash from users where name=?",[&s.name],|r|r.get(0))?;
  ensure!(Argon2::default().verify_password(a["old"].as_str().unwrap_or("").as_bytes(),&PasswordHash::new(&h).map_err(|_|anyhow::anyhow!("Hesab"))?).is_ok(),"Şifrə yanlışdır");
  let hash=Argon2::default().hash_password(pw.as_bytes()).map_err(|_|anyhow::anyhow!("Şifrə"))?.to_string();
- session::revoke(&dir)?;d.execute("update users set hash=? where name=?",params![hash,s.name])?;return Ok(V::Null)
+ let tx=d.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+ tx.execute("update users set hash=? where name=?",params![hash,s.name])?;
+ tx.execute("update staff_info set revision=revision+1 where name=?",[&s.name])?;
+ tx.execute("insert into audit(actor,action,detail) values(?,'passwordChange','')",[&s.name])?;
+ tx.commit()?;session::revoke_for(&dir,&s.name)?;*s=Session::default();return Ok(V::Null)
  }
  
  if op=="seal"{d.execute("insert into audit(actor,action,detail) values(?,'seal','gsdata')",[&s.name])?;
@@ -419,7 +438,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  bundle::save(&d,&v,&p,pw)?;return Ok(json!(p))
  }
  if op=="openpack"{
- s.pending=None;ensure!(one(&d,"select count(*) from units")?==0&&one(&d,"select count(*) from users")?==1&&one(&d,"select count(*) from audit where action not in ('init','login')")?==0,"Yalnız boş iş bazasına köçürülə bilər");
+ s.pending=None;ensure!(one(&d,"select count(*) from units")?==0&&one(&d,"select count(*) from users")?==1&&one(&d,"select count(*) from audit where action not in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid')")?==0,"Yalnız boş iş bazasına köçürülə bilər");
  let path=rfd::FileDialog::new().add_filter("Yerli uçot",&["gsdata"]).pick_file().ok_or(anyhow::anyhow!("İmtina"))?;
  let v=bundle::open(&path,pw,None)?;
  let result=local_preview(&v)?;s.pending=Some((v,path,true));return Ok(result)

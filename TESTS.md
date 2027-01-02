@@ -1,7 +1,7 @@
 # Sınaq və qəbul qaydaları
 
-## Cari inkişaf — 1.3.1
-- Rust: `cargo test --locked --offline --release` (17 avtomatik sınaq). Əsas ssenari: hesab yaratma, bloklama, parol sıfırlama, profil qorunması, sessiya müddəti və ləğvi, icazəsiz əməliyyatın rəddi, uçot, Excel/PDF, bərpa.
+## Cari inkişaf — 1.3.2
+- Rust: `cargo test --locked --offline --release` (17 avtomatik sınaq). Əsas ssenari: hesab yaratma, bloklama, parol sıfırlama, profil qorunması, sürüşən sessiya müddəti, fon sorğusunun müddəti uzatmaması və ləğv, təhlükəsizlik auditi, icazəsiz əməliyyatın rəddi, uçot, Excel/PDF, bərpa.
 - JavaScript: `node ui/controls.test.js`, `node ui/table-menu.test.js`, `node ui/about.test.js`. Sintetik 4 801 faktura üçün borc hesablamasının uyğunluğu, cədvəl davranışı, profil, rol şablonları və görünüş ayarları yoxlanır.
 - Sınaq üçün real sakin, kart, Excel/PDF, şifrə və maliyyə məlumatlarını repozitoriyaya daxil etməyin.
 

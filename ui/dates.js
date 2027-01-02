@@ -1,6 +1,6 @@
 const azDate = (() => {
  const locale = 'az-AZ', zone = 'Asia/Baku'
- const clock = new Intl.DateTimeFormat(locale,{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+ const clock = new Intl.DateTimeFormat(locale,{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
  const pad = value => String(value).padStart(2,'0')
  const parts = date => Object.fromEntries(clock.formatToParts(date).map(part=>[part.type,part.value]))
  const utc = (year,month,day) => {
@@ -40,6 +40,13 @@ const azDate = (() => {
   const {day,month,year,hour,minute}=parts(date)
   return day+'.'+month+'.'+year+' '+hour+':'+minute
  }
+ function timestampSeconds(value){
+  if(!value)return '—';const source=String(value).replace(' ','T');
+  const date=new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(source)?source:source+'Z');
+  if(!Number.isFinite(+date))return timestamp(value);
+  const {day,month,year,hour,minute,second}=parts(date);return day+'.'+month+'.'+year+' '+hour+':'+minute+':'+second
+ }
+ function epoch(seconds){const date=new Date(Number(seconds)*1000);return Number.isFinite(+date)?timestampSeconds(date.toISOString()):'—'}
  function today(){
   const {year,month,day}=parts(new Date())
   return year+'-'+month+'-'+day
@@ -109,5 +116,5 @@ const azDate = (() => {
  document.addEventListener('input',e=>{if(e.target.matches('[data-az-date] input[type=text]'))update(e.target)})
  document.addEventListener('change',e=>{if(e.target.matches('[data-az-date] input[type=text]'))update(e.target,true)})
  document.addEventListener('click',e=>{const button=e.target.closest('[data-open-calendar]');if(button)open(button)})
- return {display,timestamp,today,parse,months,weekdays}
+ return {display,timestamp,timestampSeconds,epoch,today,parse,months,weekdays}
 })()

@@ -347,3 +347,32 @@ form[data-op="user"]>footer,form[data-op="rights"]>footer{justify-content:flex-e
 form[data-op="user"]>footer button,form[data-op="rights"]>footer button{min-width:142px;padding:9px 16px}
 @media(max-width:760px){.permission-groups{grid-template-columns:repeat(2,minmax(0,1fr))}form[data-op="user"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.permission-groups,form[data-op="user"],form[data-account-kind="admin"]{grid-template-columns:1fr}.settings-appearance .actions{grid-template-columns:1fr}}
+
+.staff-filter{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:end;margin-bottom:15px}
+.staff-grid article[hidden],[data-staff-empty][hidden]{display:none}
+@media(max-width:650px){.staff-filter{grid-template-columns:1fr}}
+main[data-page="h"]>section>nav>label{min-width:min(100%,190px)}
+
+/* A dedicated security management workspace instead of burying actions in the audit page. */
+main[data-page="sec"]>section{display:flex;flex-direction:column;min-width:0;gap:10px;overflow:hidden}
+main[data-page="sec"]>section>:is(header,nav,.security-filters){flex:0 0 auto}
+.security-nav{display:flex;flex-wrap:wrap;gap:10px}
+.security-nav button{min-height:38px;padding:8px 15px}
+.security-nav button.active{background:var(--accent);color:var(--on)}
+#securityPage{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+#securityPage>.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px;flex:none}
+#securityPage>.cards strong{font-size:clamp(1rem,1.4vw,1.45rem);overflow-wrap:anywhere}
+.security-account-panel{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.security-heading{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.security-heading>div{flex:1 1 240px}.security-heading h3,.security-log-title h3{margin:0 0 5px}.security-heading p,.security-log-title p{margin:0;color:var(--muted)}
+.security-account-panel .staff-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.security-account-panel .staff-grid article{background:var(--stripe)}
+.security-filters{display:grid;grid-template-columns:minmax(180px,2fr) minmax(190px,1.5fr) repeat(2,minmax(155px,1fr));align-items:end;gap:12px}
+.security-filters .az-date input[type=text]{width:100%}.security-filters .az-date label>span{gap:7px}
+.security-range{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+.security-range button{min-width:80px}
+#securityPage[data-security-panel="history"]{overflow:hidden}
+#securityPage[data-security-panel="history"]>.scroll{flex:1;min-height:0;max-height:none;overflow:auto}
+#securityPage[data-security-panel="history"]>footer,#securityPage .security-log-title{flex:0 0 auto}
+@media(max-width:1050px){.security-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.security-filters{grid-template-columns:1fr}.security-heading{align-items:stretch}}
