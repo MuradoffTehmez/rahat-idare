@@ -37,3 +37,5 @@ Lokal bazanın özü diskdə şifrələnmir; Windows giriş hüquqları, etibarl
 
 ### Qeydiyyatın təsdiqi (1.5.0)
 - Qeydiyyat müraciəti hesab və giriş hüququ yaratmır. Administrator təsdiqi və məhdud müddətli, bir dəfə istifadə olunan kod olmadan aktivləşdirmə mümkün deyil. Kodun Windows DPAPI ilə qorunan açarla hesablanan izi saxlanılır; rol və icazələr yalnız administrator tərəfindən seçilir. Müraciətlər bu versiyada yerli bazadadır.
+
+- Təhlükəsizlik auditinin və ümumi auditin baxış və ixracı yalnız administratora aiddir; əvvəlki audit icazələri adi istifadəçidə bu hüququ açmır.

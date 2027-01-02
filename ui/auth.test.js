@@ -35,3 +35,5 @@ assert(app.includes('Təsdiq gözləyir · ')&&app.includes('Son giriş: '))
 assert(app.includes('card.append(details,actions)')&&app.includes('details.append(heading,desc,date)')&&css.includes('.invite-list article.recovery-card')&&css.includes('.recovery-actions button'))
 
 for(const action of ['approve','reject','revoke'])assert(app.includes('controls.append('+action+')'))
+
+const canLine=app.match(/^const can=k=>.*$/m)[0];const legacy={role:'operator',grants:['audit','audit.export','units']};assert.equal(vm.runInNewContext(canLine+';can("audit")',{...legacy}),false);assert.equal(vm.runInNewContext(canLine+';can("audit.export")',{...legacy}),false);assert.equal(vm.runInNewContext(canLine+';can("units")',{...legacy}),true);assert.equal(vm.runInNewContext(canLine+';can("audit")',{role:'admin',grants:[]}),true);

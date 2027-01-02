@@ -263,7 +263,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let mut st=d.prepare("select action from rights where name=?")?;
  grants=st.query_map([&s.name],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
  }
- let can=|k:&str|admin || grants.iter().any(|a|a==k);
+ let can=|k:&str|admin || (!matches!(k,"audit"|"audit.export") && grants.iter().any(|a|a==k));
  let allowed=match op{
  "rfidRegistrationStatus"|"rfidCaptureStart"|"rfidCapturePoll"|"rfidCaptureStop"|"rfidCaptureStatus"|"rfidCaptureExport"=>admin,
  "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
@@ -272,7 +272,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "user"|"inviteCreate"|"inviteList"|"inviteRevoke"|"registrationRequests"|"registrationReject"|"recoveryList"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
  "backup"|"backupList"|"backupVerify"|"backupIntegrity"|"backupOpenFolder"=>can("backup"),"backupAuto"=>true,"qualityStatus"|"integrationStatus"|"systemDiagnostics"=>admin,"backupPolicy"=>admin,"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
- "auditPage"=>can("audit"),"securitySummary"|"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
+ "auditPage"|"securitySummary"|"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
  if !allowed{if !s.name.is_empty(){d.execute("insert into audit(actor,action,detail) values(?,'accessDenied','Əməliyyat rədd edildi')",[&s.name])?;}bail!("İcazə yoxdur")}
  match op {

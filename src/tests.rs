@@ -53,7 +53,7 @@ fn full_cycle()->Result<()>{
  assert_eq!(act!("op":"list")?["b"].as_array().unwrap().len(),2);
  macro_rules! pay{($amt:expr,$ref:expr)=>{act!("op":"pay","unit":"AA","day":"2026-02-02","amount":$amt,"payer":"Demo","method":"Bank","ref":$ref)}}
  assert!(act!("op":"rights","name":"A","rights":[]).is_err());
- act!("op":"rights","name":"operator","rights":["pay","report","payments","units"])?;
+ act!("op":"rights","name":"operator","rights":["pay","report","payments","units","audit","audit.export"])?;
  act!("op":"logout")?;act!("op":"login","name":"reviewer","pw":pw)?;
  act!("op":"profileSave","first":"Test","last":"Reviewer","title":"Administrator","avatar":"")?;
  let profile=act!("op":"profileInfo")?;assert_eq!(profile["role"],"reviewer");assert_eq!(profile["title"],"Auditor");
@@ -62,6 +62,7 @@ fn full_cycle()->Result<()>{
  for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit","securitySummary","backupList","backupVerify","backupPolicy","backupIntegrity","backupOpenFolder","qualityStatus","integrationStatus","systemDiagnostics"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
  assert!(act!("op":"reveal","unit":"AA").is_err());assert!(pay!(1,"x").is_err());assert!(act!("op":"backup").is_err());
  act!("op":"logout")?;act!("op":"login","name":"operator","pw":pw)?;
+ for category in ["","security","work"]{assert!(act!("op":"auditPage","category":category).is_err());} assert!(act!("op":"securitySummary").is_err());assert!(act!("op":"tableRowExport","table":"local:h").is_err());
  pay!(1101,"x")?;assert_eq!(act!("op":"list")?["b"][1][8],1399);
  assert!(pay!(1,"x").is_err());assert!(pay!(3900,"y").is_err());
  pay!(3899,"y")?;let v=act!("op":"list")?;assert_eq!(v["b"][0][8],0);assert_eq!(v["x"].as_array().unwrap().len(),3);
