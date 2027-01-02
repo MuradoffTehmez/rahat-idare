@@ -76,7 +76,7 @@ fn platform_rows(tx:&mut Transaction<'_>,tenant:&str,sql:&str)->Result<V>{
 }
 pub fn platform_catalog(tx:&mut Transaction<'_>,tenant:&str)->Result<V>{
     let organizations=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',id::text,'code',code,'name',name,'legalName',coalesce(legal_name,''),'registrationNumber',coalesce(registration_number,''),'address',coalesce(address,''))::text FROM rahat.organizations WHERE tenant_id=($1::text)::uuid ORDER BY name,id")?;
-    let complexes=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',c.id::text,'organizationId',c.organization_id::text,'organization',o.name,'code',c.code,'name',c.name,'address',coalesce(c.address,''),'construction',c.construction_status,'sales',c.sales_status,'operation',c.operation_status,'buildings',(SELECT count(*) FROM rahat.buildings b WHERE (b.tenant_id,b.complex_id)=(c.tenant_id,c.id)),'blocks',(SELECT count(*) FROM rahat.entrances e WHERE (e.tenant_id,e.complex_id)=(c.tenant_id,c.id)),'units',(SELECT count(*) FROM rahat.units u WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id)))::text FROM rahat.complexes c JOIN rahat.organizations o ON (o.tenant_id,o.id)=(c.tenant_id,c.organization_id) WHERE c.tenant_id=($1::text)::uuid ORDER BY o.name,c.name,c.id")?;
+    let complexes=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',c.id::text,'organizationId',c.organization_id::text,'organization',o.name,'code',c.code,'name',c.name,'address',coalesce(c.address,''),'construction',c.construction_status,'sales',c.sales_status,'operation',c.operation_status,'codeTemplate',c.code_template,'buildings',(SELECT count(*) FROM rahat.buildings b WHERE (b.tenant_id,b.complex_id)=(c.tenant_id,c.id)),'blocks',(SELECT count(*) FROM rahat.entrances e WHERE (e.tenant_id,e.complex_id)=(c.tenant_id,c.id)),'units',(SELECT count(*) FROM rahat.units u WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id)))::text FROM rahat.complexes c JOIN rahat.organizations o ON (o.tenant_id,o.id)=(c.tenant_id,c.organization_id) WHERE c.tenant_id=($1::text)::uuid ORDER BY o.name,c.name,c.id")?;
     let structure=platform_rows(tx,tenant,"SELECT jsonb_build_object('complexId',b.complex_id::text,'buildingId',b.id::text,'building',b.name,'blockId',e.id::text,'block',coalesce(e.name,''),'floors',(SELECT count(*) FROM rahat.floors f WHERE (f.tenant_id,f.entrance_id)=(e.tenant_id,e.id)),'units',(SELECT count(*) FROM rahat.units u JOIN rahat.floors f ON(f.tenant_id,f.id)=(u.tenant_id,u.floor_id) WHERE (f.tenant_id,f.entrance_id)=(e.tenant_id,e.id)))::text FROM rahat.buildings b LEFT JOIN rahat.entrances e ON(e.tenant_id,e.building_id)=(b.tenant_id,b.id) WHERE b.tenant_id=($1::text)::uuid ORDER BY b.name,e.name,b.id,e.id")?;
     let floors=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',f.id::text,'complexId',f.complex_id::text,'blockId',f.entrance_id::text,'level',f.level,'label',f.label,'kind',f.kind)::text FROM rahat.floors f WHERE f.tenant_id=($1::text)::uuid ORDER BY f.level,f.id")?;
     let properties=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',u.id::text,'floorId',u.floor_id::text,'complexId',u.complex_id::text,'number',u.number,'code',coalesce(u.code,''),'kind',u.kind)::text FROM rahat.units u WHERE u.tenant_id=($1::text)::uuid ORDER BY u.number,u.id")?;
@@ -140,18 +140,20 @@ pub fn platform_floor_create(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V
 pub fn platform_unit_create(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
     let floor=platform_field(a,"floorId",36,true)?;
     let number=platform_field(a,"number",80,true)?;
-    let code=platform_field(a,"code",128,true)?;
+    let manual_code=platform_field(a,"code",128,false)?;
     let kind=platform_field(a,"kind",24,true)?;
     ensure!(matches!(kind,"apartment"|"office"|"shop"|"storage"|"parking"|"technical"|"other"),"Əmlak növü düzgün deyil");
     let area=platform_field(a,"area",24,false)?.replace(',',".");
     if !area.is_empty(){let n:f64=area.parse()?;ensure!(n.is_finite()&&n>=0.0&&n<10_000_000.0,"Sahə düzgün deyil");}
-    let complex:String=tx.query_opt("SELECT complex_id::text FROM rahat.floors WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&floor])?.ok_or_else(||anyhow::anyhow!("Mərtəbə tapılmadı"))?.get(0);
+    let parent=tx.query_opt("SELECT c.id::text,c.code,b.code,e.code,f.level::text,c.code_template FROM rahat.floors f JOIN rahat.entrances e ON(e.tenant_id,e.id)=(f.tenant_id,f.entrance_id) JOIN rahat.buildings b ON(b.tenant_id,b.id)=(e.tenant_id,e.building_id) JOIN rahat.complexes c ON(c.tenant_id,c.id)=(f.tenant_id,f.complex_id) WHERE f.tenant_id=($1::text)::uuid AND f.id::text=$2",&[&tenant,&floor])?.ok_or_else(||anyhow::anyhow!("Mərtəbə tapılmadı"))?;
+    let complex:String=parent.get(0);
+    let code=if manual_code.is_empty(){let template:String=parent.get(5);let c:String=parent.get(1);let b:String=parent.get(2);let e:String=parent.get(3);let f:String=parent.get(4);render_code(&template,[&c,&b,&e,&f,number])?}else{manual_code.to_owned()};
     let rooms=if a["rooms"].is_null(){None}else{Some(a["rooms"].as_i64().and_then(|n|i32::try_from(n).ok()).filter(|n|(0..=200).contains(n)).ok_or_else(||anyhow::anyhow!("Otaq sayı düzgün deyil"))?)};
     let status=platform_field(a,"status",24,false)?;
     let status=if status.is_empty(){"available"}else{status};
     ensure!(matches!(status,"available"|"occupied"|"sold"|"inactive"),"Əmlak statusu düzgün deyil");
     let id:String=tx.query_one("INSERT INTO rahat.units(tenant_id,complex_id,floor_id,number,code,kind,area_m2,rooms,status) VALUES(($1::text)::uuid,($2::text)::uuid,($3::text)::uuid,$4,$5,$6,NULLIF($7,'')::numeric,$8,$9) RETURNING id::text",&[&tenant,&complex,&floor,&number,&code,&kind,&area,&rooms,&status])?.get(0);
-    Ok(json!({"id":id}))
+    Ok(json!({"id":id,"code":code}))
 }
 
 
@@ -198,4 +200,48 @@ pub fn platform_occupancy_end(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<
     let ends=crate::day(platform_field(a,"ends",10,true)?)?;
     ensure!(tx.execute("UPDATE rahat.occupancy SET ends_on=($4::text)::date WHERE tenant_id=($1::text)::uuid AND unit_id=($2::text)::uuid AND id::text=$3 AND ends_on IS NULL AND (starts_on IS NULL OR starts_on<=($4::text)::date)",&[&tenant,&unit,&id,&ends])?==1,"Əlaqə bağlana bilmədi");
     Ok(json!({"id":id}))
+}
+
+
+// A template is a limited, non-executable grammar. Only the five known
+// placeholders and bounded numeric zero-padding are allowed.
+fn render_code(template:&str,values:[&str;5])->Result<String>{
+    ensure!(!template.is_empty()&&template.chars().count()<=128&&!template.chars().any(char::is_control),"Kodlaşdırma qaydası düzgün deyil");
+    let mut out=String::new();let mut rest=template;let mut unit_used=false;
+    while let Some(open)=rest.find('{'){
+        let literal=&rest[..open];ensure!(!literal.contains('}'),"Kodlaşdırma qaydası düzgün deyil");out.push_str(literal);
+        let tail=&rest[open+1..];let close=tail.find('}').ok_or_else(||anyhow::anyhow!("Kodlaşdırma qaydası düzgün deyil"))?;
+        let token=&tail[..close];let mut parts=token.split(':');let name=parts.next().unwrap_or_default();let width=parts.next();
+        ensure!(parts.next().is_none(),"Kodlaşdırma qaydası düzgün deyil");
+        let index=match name{"complex"=>0,"building"=>1,"entrance"=>2,"floor"=>3,"unit"=>{unit_used=true;4},_=>anyhow::bail!("Kodlaşdırma qaydası düzgün deyil")};
+        let value=values[index];
+        if let Some(width)=width{
+            ensure!(matches!(index,3|4),"Kodlaşdırma qaydası düzgün deyil");
+            let n:usize=width.parse().map_err(|_|anyhow::anyhow!("Kodlaşdırma qaydası düzgün deyil"))?;ensure!((1..=6).contains(&n),"Kodlaşdırma qaydası düzgün deyil");
+            let (sign,digits)=value.strip_prefix('-').map(|v|("-",v)).unwrap_or(("",value));
+            if !digits.is_empty()&&digits.bytes().all(|b|b.is_ascii_digit()){
+                out.push_str(sign);for _ in digits.len()..n{out.push('0')}out.push_str(digits);
+            }else{out.push_str(value)}
+        }else{out.push_str(value)}
+        rest=&tail[close+1..];
+    }
+    ensure!(unit_used&&!rest.contains('}'),"Kodlaşdırma qaydası düzgün deyil");out.push_str(rest);
+    ensure!(!out.trim().is_empty()&&out.chars().count()<=128&&!out.chars().any(char::is_control),"Yaradılan kod düzgün deyil");
+    Ok(out)
+}
+pub fn platform_code_template(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let complex=platform_field(a,"complexId",36,true)?;
+    let template=platform_field(a,"template",128,true)?;
+    let example=render_code(template,["CMP","B1","A","2","1"])?;
+    ensure!(tx.execute("UPDATE rahat.complexes SET code_template=$3 WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&complex,&template])?==1,"Kompleks tapılmadı");
+    Ok(json!({"id":complex,"template":template,"example":example}))
+}
+#[cfg(test)]
+#[test]
+fn platform_code_template_is_bounded_and_non_executable(){
+    assert_eq!(render_code("{entrance}-{floor:2}-{unit:2}",["C","B","A","2","1"]).unwrap(),"A-02-01");
+    assert_eq!(render_code("P/{building}/{floor:2}/{unit:3}",["C","B","A","-1","005"]).unwrap(),"P/B/-01/005");
+    assert!(render_code("{unknown}-{unit}",["C","B","A","2","1"]).is_err());
+    assert!(render_code("{entrance}-{floor}",["C","B","A","2","1"]).is_err());
+    assert!(render_code("{unit:999}",["C","B","A","2","1"]).is_err());
 }

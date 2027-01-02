@@ -166,6 +166,12 @@ impl PgDesktop{
         let admin=s.role=="admin";let can=|k:&str|admin||(!matches!(k,"audit"|"audit.export")&&granted.iter().any(|g|g==k));
         let result=match op.as_str(){
             "platformCatalog"=>{ensure!(admin,"İcazə yoxdur");crate::pg_property::platform_catalog(&mut tx,tenant)?}
+            "platformCodeTemplateSave"=>{
+                ensure!(admin,"İcazə yoxdur");
+                let changed=crate::pg_property::platform_code_template(&mut tx,tenant,&a)?;
+                audit(&mut tx,tenant,Some(&s.staff),&s.name,&op,changed["id"].as_str().unwrap_or_default())?;changed
+            }
+
             "platformOccupancyList"=>{ensure!(admin,"İcazə yoxdur");crate::pg_property::platform_occupancy_list(&mut tx,tenant,&a)?}
             "platformOccupancyCreate"|"platformOccupancyEnd"=>{
                 ensure!(admin,"İcazə yoxdur");
@@ -283,7 +289,7 @@ pub fn public_error(e:anyhow::Error)->String{
         "Dəvət kodu etibarsızdır"|"Çox cəhd edilib. 5 dəqiqə sonra yenidən yoxlayın."|"İcazə yoxdur"|"Məbləğ həmin tarixdə açıq borcdan çoxdur"|"Tarif tarixləri üst-üstə düşür"|"SESSION_EXPIRED"|"Giriş tələb olunur"|"Giriş alınmadı"|"Giriş alınmadı. Bir qədər sonra yenidən cəhd edin."|
         "PostgreSQL runtime konfiqurasiyası qurulmayıb"|"PostgreSQL runtime konfiqurasiyası etibarsızdır"|
         "PostgreSQL rejimində bu əməliyyat hələ yoxlanılmayıb"|"PostgreSQL avtomatik ehtiyat nüsxə hələ qurulmayıb"|
-        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı"|"Kompleks tapılmadı"|"Bina tapılmadı"|"Blok tapılmadı"|"Mərtəbə tapılmadı"|"Mərtəbə düzgün deyil"|"Əmlak növü düzgün deyil"|"Sahə düzgün deyil"|"Otaq sayı düzgün deyil"|"Əmlak statusu düzgün deyil"|"Əmlak tapılmadı"|"Əlaqə növü düzgün deyil"|"Tarix aralığı düzgün deyil"|"Şəxs tapılmadı"|"Bu əlaqə tarix aralığında artıq mövcuddur"|"Əlaqə bağlana bilmədi" => message,
+        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı"|"Kompleks tapılmadı"|"Bina tapılmadı"|"Blok tapılmadı"|"Mərtəbə tapılmadı"|"Mərtəbə düzgün deyil"|"Əmlak növü düzgün deyil"|"Sahə düzgün deyil"|"Otaq sayı düzgün deyil"|"Əmlak statusu düzgün deyil"|"Əmlak tapılmadı"|"Əlaqə növü düzgün deyil"|"Tarix aralığı düzgün deyil"|"Şəxs tapılmadı"|"Bu əlaqə tarix aralığında artıq mövcuddur"|"Əlaqə bağlana bilmədi"|"Kodlaşdırma qaydası düzgün deyil"|"Yaradılan kod düzgün deyil" => message,
         _ => "PostgreSQL əməliyyatı tamamlanmadı. Konfiqurasiyanı və icazələri yoxlayın.".into()
     }
 }
@@ -381,7 +387,10 @@ mod tests{
         let building=app.run(&root,json!({"op":"platformBuildingCreate","complexId":complex["id"],"code":"SYN-B","name":"Synthetic Building"}))?;
         let block=app.run(&root,json!({"op":"platformBlockCreate","buildingId":building["id"],"code":"SYN-A","name":"Synthetic Block"}))?;
         let floor=app.run(&root,json!({"op":"platformFloorCreate","blockId":block["id"],"level":2,"label":"2","kind":"residential"}))?;
-        let unit=app.run(&root,json!({"op":"platformUnitCreate","floorId":floor["id"],"number":"1","code":"SYN-NEW-1","kind":"apartment","area":"65.50"}))?;
+        let template=app.run(&root,json!({"op":"platformCodeTemplateSave","complexId":complex["id"],"template":"{entrance}-{floor:2}-{unit:2}"}))?;
+        assert_eq!(template["example"],"A-02-01");
+        let unit=app.run(&root,json!({"op":"platformUnitCreate","floorId":floor["id"],"number":"1","code":"","kind":"apartment","area":"65.50"}))?;
+        assert_eq!(unit["code"],"SYN-A-02-01");
         assert!(app.run(&root,json!({"op":"list"}))?["u"].as_array().unwrap().iter().any(|r|r[0]==unit["id"]));
         let catalog=app.run(&root,json!({"op":"platformCatalog"}))?;
         assert!(catalog["complexes"].as_array().unwrap().iter().any(|c|c["id"]==complex["id"]&&c["units"]==1&&c["buildings"]==1&&c["blocks"]==1));
