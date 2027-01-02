@@ -3,6 +3,7 @@ mod snapshot;
 mod sync;
 mod bundle;
 mod access;
+mod invites;
 mod archive;
 mod transfer;
 mod session;
@@ -245,6 +246,8 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  tx.execute("insert into audit(actor,action,detail) values(?,'login','')",[name])?;tx.commit()?;
  let expires=session::issue(&dir,name,&role,s.revision,&h,session::duration(&d,name)?)?;s.name=name.into();s.role=role;s.expires_at=expires;return Ok(json!(s.role))
  }
+ if op=="registrationRequest"{ensure!(s.name.is_empty()&&!empty,"Qeydiyyat yalnız giriş ekranında mümkündür");return invites::request(&mut d,&a)}
+ if op=="registerInvite"{ensure!(s.name.is_empty()&&!empty,"Qeydiyyat yalnız giriş ekranında mümkündür");return invites::register(&mut d,&a)}
  let init=op=="init" && empty;
  if !s.name.is_empty() && (s.expires_at<=session::now() || s.expires_at>session::now()+session::MAX_DURATION){
   d.execute("insert into audit(actor,action,detail) values(?,'sessionExpired','')",[&s.name])?;session::revoke_for(&dir,&s.name)?;*s=Session::default();bail!("SESSION_EXPIRED")
@@ -265,7 +268,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "query"|"snapshot"|"archiveExport"=>true,"refresh"|"enrollCodes"|"source"|"approveException"=>admin,"pdf"=>can("accounts")&&can("pdf"),"initial"=>can("accounts")&&can("reveal"),
  "init"=>init,"list"|"folder"|"change"|"me"|"profileInfo"|"profileSave"|"sessionTouch"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
- "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
+ "user"|"inviteCreate"|"inviteList"|"inviteRevoke"|"registrationRequests"|"registrationReject"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
  "backup"|"backupList"|"backupVerify"|"backupIntegrity"|"backupOpenFolder"=>can("backup"),"backupAuto"=>true,"qualityStatus"|"integrationStatus"|"systemDiagnostics"=>admin,"backupPolicy"=>admin,"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
  "auditPage"=>can("audit"),"securitySummary"|"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
@@ -312,14 +315,19 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
     }
     _ => {}
  }
+ if op=="registrationRequests"{return invites::requests(&d)}
+ if op=="registrationReject"{return invites::reject(&mut d,&a,&s.name)}
+ if op=="inviteCreate"{return invites::create(&mut d,&a,&s.name)}
+ if op=="inviteList"{return invites::list(&d)}
+ if op=="inviteRevoke"{return invites::revoke(&mut d,&a,&s.name)}
  if op=="securitySummary"{
   let count=|sql:&str|one(&d,sql);
   return Ok(json!({"active":count("select count(*) from users u left join staff_info i on i.name=u.name where coalesce(i.active,1)=1")?,"deactivated":count("select count(*) from staff_info where active=0")?,"blocked":count("select count(*) from staff_info where active=2")?,"failed24h":count("select count(*) from audit where action='loginFailed' and stamp>=datetime('now','-1 day')")?,"login24h":count("select count(*) from audit where action='login' and stamp>=datetime('now','-1 day')")?,"expiresAt":s.expires_at,"user":s.name}));
  }
  if op=="auditPage"{
  let term=format!("%{}%",f("query"));
- let category=f("category");ensure!(matches!(category,""|"security"|"work"),"Audit kateqoriyası");let event=f("event");ensure!(matches!(event,""|"login"|"loginFailed"|"sessionResume"|"logout"|"sessionExpired"|"sessionInvalid"|"sessionPolicy"|"sessionRevoke"|"password"|"passwordChange"|"account"|"rights"|"user"|"profile"|"accessDenied"),"Hadisə növü");
- let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp,'+4 hours')>=?2) and (?3='' or date(stamp,'+4 hours')<=?3) and (?4='' or (?4='security' and action in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid','sessionPolicy','sessionRevoke','password','passwordChange','account','rights','user','profile','accessDenied')) or (?4='work' and action not in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid','sessionPolicy','sessionRevoke','password','passwordChange','account','rights','user','profile','accessDenied'))) and (?5='' or action=?5)";
+ let category=f("category");ensure!(matches!(category,""|"security"|"work"),"Audit kateqoriyası");let event=f("event");ensure!(matches!(event,""|"login"|"loginFailed"|"sessionResume"|"logout"|"sessionExpired"|"sessionInvalid"|"sessionPolicy"|"sessionRevoke"|"password"|"passwordChange"|"account"|"rights"|"user"|"inviteCreate"|"inviteRevoke"|"registrationRequest"|"registrationReject"|"registration"|"profile"|"accessDenied"),"Hadisə növü");
+ let sql="from audit where (actor like ?1 or action like ?1 or detail like ?1) and (?2='' or date(stamp,'+4 hours')>=?2) and (?3='' or date(stamp,'+4 hours')<=?3) and (?4='' or (?4='security' and action in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid','sessionPolicy','sessionRevoke','password','passwordChange','account','rights','user','inviteCreate','inviteRevoke','registrationRequest','registrationReject','registration','profile','accessDenied')) or (?4='work' and action not in ('init','login','loginFailed','logout','sessionResume','sessionExpired','sessionInvalid','sessionPolicy','sessionRevoke','password','passwordChange','account','rights','user','inviteCreate','inviteRevoke','registrationRequest','registrationReject','registration','profile','accessDenied'))) and (?5='' or action=?5)";
  let n:i64=d.query_row(&format!("select count(*) {sql}"),params![term,f("from"),f("to"),category,event],|r|r.get(0))?;
  let mut st=d.prepare(&format!("select * {sql} order by id desc limit ?6 offset ?7"))?;
  let mut rows=vec![];

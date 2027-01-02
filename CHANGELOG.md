@@ -2,7 +2,13 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
-## 1.4.0 — hazırlanır
+## 1.5.0 — hazırlanır
+- Qeydiyyat müraciəti, administrator təsdiqi və hesabın aktivləşdirilməsi ayrılıb; şəbəkə serveri bu sınaq versiyasına daxil deyil.
+
+- Premium korporativ giriş və qeydiyyat; vahid tünd göy brend sahəsi, menyu, başlıq və kartlar. Digər mövzular saxlanılır.
+- Administrator tərəfindən birdəfəlik 24 saatlıq dəvət kodu, əvvəlcədən verilmiş rol və icazələr, dəvətləri idarə etmə və ləğv etmə. Şifrə və kod audit jurnalında saxlanılmır.
+
+## 1.4.0 — sınaq buraxılışı yayımlandı (PR #33)
 
 - Silmə paneli: Setup ilə eyni korporativ görünüş, faktiki versiya, mərhələlər və məlumatları qoruyan / tam silmə seçimlərinin aydın ayrılması.
 

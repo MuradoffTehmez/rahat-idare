@@ -16,7 +16,7 @@ fn archive_file(dir:&Path,name:&str)->Result<PathBuf>{
 pub fn compatible(src:&Db,d:&Db)->Result<()>{
     validate(src)?;
     let mut schema="select name,sql from sqlite_master where tbl_name<>'backup_policy'".to_owned();
-    for table in ["staff_profile","staff_session_policy"]{
+    for table in ["staff_profile","staff_session_policy","staff_invites","staff_requests"]{
         if src.query_row("select count(*) from sqlite_master where type='table' and name=?",[table],|r|r.get::<_,i64>(0))?==0{
             schema.push_str(&format!(" and tbl_name<>'{table}'"));
         }

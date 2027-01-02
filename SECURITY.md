@@ -2,7 +2,7 @@
 
 ## Dəstəklənən versiyalar
 
-1.4.0 cari inkişaf versiyasıdır; 1.3.6 yayımlanmış buraxılışdır. Yeni hesabatlar yalnız mövcud icazəli məlumatlardan istifadə edir və dinamik mətnlər HTML kimi şərh edilmir. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
+1.5.0 cari inkişaf versiyasıdır; 1.3.6 yayımlanmış buraxılışdır. Yeni hesabatlar yalnız mövcud icazəli məlumatlardan istifadə edir və dinamik mətnlər HTML kimi şərh edilmir. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
 
 ## Təhlükəsizlik boşluğunun bildirilməsi
 
@@ -28,3 +28,12 @@ Hesabatda versiya/commit, təsirlənən funksiya, təkrarlama addımları, təsi
 ## İstifadəçi məlumatlarının qorunması
 
 Lokal bazanın özü diskdə şifrələnmir; Windows giriş hüquqları, etibarlı ehtiyat nüsxə və disk təhlükəsizliyi vacibdir. PDF-lər, giriş məlumatları, kart reyestrləri və real Excel sənədləri ictimai repozitoriyaya yüklənməməlidir. İlkin sakin giriş kodu yalnız səlahiyyətli istifadəçiyə göstərilməlidir. Şübhəli arxiv və Excel fayllarını idxal etməyin. Köhnə SQLite arxivindən uçot bərpasında cari əməkdaş hesabları, profil və sessiya siyasəti əvəzlənmir; digər sxem fərqləri rədd edilir. Şifrəli məlumat paketi yalnız uyğun boş təyinat bazasında qəbul olunur.
+
+
+## Dəvətlə əməkdaş qeydiyyatı
+
+- Dəvət yalnız aktiv administrator tərəfindən yaradılır; 24 saatlıq, 128-bit təsadüfi kod yalnız bir dəfə göstərilir. Bazada yalnız SHA-256 izi saxlanılır. İstifadəçi adı, rol və icazələr dəvətə bağlanır. Administrator rolu bu axınla verilmir; qeydiyyat sessiya və icazə yaratmadan əvvəl dəvəti atomik istehlak edir. Kod audit jurnalına yazılmır.
+
+
+### Qeydiyyatın təsdiqi (1.5.0)
+- Qeydiyyat müraciəti hesab və giriş hüququ yaratmır. Administrator təsdiqi və məhdud müddətli, bir dəfə istifadə olunan kod olmadan aktivləşdirmə mümkün deyil. Kodun yalnız SHA-256 izi saxlanılır; rol və icazələr yalnız administrator tərəfindən seçilir. Müraciətlər bu versiyada yerli bazadadır.

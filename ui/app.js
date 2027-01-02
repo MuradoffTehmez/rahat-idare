@@ -152,7 +152,7 @@ function displayCell(k,i,c){
 
 
 
-const securityEvents={login:'Uğurlu giriş',loginFailed:'Uğursuz giriş',sessionResume:'Sessiya bərpası',logout:'Çıxış',sessionExpired:'Sessiya bitdi',sessionInvalid:'Sessiya etibarsızdır',sessionPolicy:'Müddət dəyişikliyi',sessionRevoke:'Sessiya ləğvi',password:'Parol sıfırlama',passwordChange:'Şifrə dəyişikliyi',account:'Hesab redaktəsi',rights:'İcazə dəyişikliyi',user:'Yeni əməkdaş',profile:'Profil yeniləndi',accessDenied:'İcazə rədd edildi'}
+const securityEvents={login:'Uğurlu giriş',loginFailed:'Uğursuz giriş',sessionResume:'Sessiya bərpası',logout:'Çıxış',sessionExpired:'Sessiya bitdi',sessionInvalid:'Sessiya etibarsızdır',sessionPolicy:'Müddət dəyişikliyi',sessionRevoke:'Sessiya ləğvi',password:'Parol sıfırlama',passwordChange:'Şifrə dəyişikliyi',account:'Hesab redaktəsi',rights:'İcazə dəyişikliyi',user:'Yeni əməkdaş',inviteCreate:'Dəvət yaradıldı',inviteRevoke:'Dəvət ləğv edildi',registrationRequest:'Qeydiyyat müraciəti',registrationReject:'Müraciət rədd edildi',registration:'Hesab aktivləşdirildi',profile:'Profil yeniləndi',accessDenied:'İcazə rədd edildi'}
 function securitySummaryCards(summary){
  return cards({'Aktiv hesablar':Number(summary.active),'Deaktiv hesablar':Number(summary.deactivated),'Bloklanmış hesablar':Number(summary.blocked),'24 saatda girişlər':Number(summary.login24h),'24 saatda uğursuz girişlər':Number(summary.failed24h),'Cari sessiya bitir':azDate.epoch(summary.expiresAt)})
 }
@@ -161,7 +161,7 @@ async function securityPage(){
  try{
   if(securityPanel==='accounts'&&role==='admin'){
    const [summary,accounts]=await Promise.all([call('securitySummary'),call('staff')]);if(!box.isConnected)return;staff=accounts
-   box.innerHTML=securitySummaryCards(summary)+'<div class="security-account-panel"><div class="security-heading"><div><h3>Hesablar və sessiyalar</h3><p>Aktiv status hesabın giriş hüququdur. Bu kompüterdə cari sessiya yalnız bir hesab üzərindədir.</p></div>'+btn('user','Əməkdaş əlavə et')+btn('addAdmin','Administrator əlavə et','','soft')+'</div>'+settingsCenter.staffCards(staff.map(r=>r.map((x,i)=>i===5||i===6?azDate.timestampSeconds(x):x)),name,btn,descriptions)+'</div>';
+   box.innerHTML=securitySummaryCards(summary)+'<div class="security-account-panel"><div class="security-heading"><div><h3>Hesablar və sessiyalar</h3><p>Aktiv status hesabın giriş hüququdur. Bu kompüterdə cari sessiya yalnız bir hesab üzərindədir.</p></div>'+btn('user','Əməkdaş əlavə et')+btn('addAdmin','Administrator əlavə et','','soft')+btn('inviteList','Qeydiyyat müraciətləri','','soft')+'</div>'+settingsCenter.staffCards(staff.map(r=>r.map((x,i)=>i===5||i===6?azDate.timestampSeconds(x):x)),name,btn,descriptions)+'</div>';
    settingsCenter.bindStaffFilter(box)
   }else{
    const q=await call('auditPage',{query:search,from:af,to:at,category:'security',event:securityEvent,offset:page*size,size});if(!box.isConnected)return;
@@ -303,12 +303,52 @@ const btn=(a,t,v='',c='')=>'<button type="button" class="'+c+'" data-a="'+a+'" d
 const dlg=document.createElement('dialog');document.body.append(dlg)
 function form(op,title,fields,ok='Yadda saxla'){delete dlg.dataset.tableRefresh;dlg.scrollTop=0;dlg.innerHTML='<h2>'+title+'</h2><form data-op="'+op+'">'+fields+'<footer><button>'+ok+'</button></footer></form>';hydrateDateFields(dlg);dlg.showModal()}
 function notify(e){let el=document.createElement('div');el.className='toast';el.textContent=e;document.body.append(el);el.onclick=()=>el.remove();setTimeout(()=>el.remove(),8000)}
+let authFirst=false,authMode='login';
+function paintAuth(){
+ main.dataset.page='auth';main.removeAttribute('data-table-workspace');main.removeAttribute('data-printing');
+ main.innerHTML=authUi.render(authFirst,authMode,isolated);
+ const form=main.querySelector('form'),saved=localStorage.getItem('rahat.rememberName');
+ if(!authFirst&&authMode==='login'&&saved){form.elements.name.value=saved;form.elements.rememberName.checked=true}
+}
 async function login(){
- isolated=await call('isolated');const first=await call('status')
- if(!first){const saved=await call('resume');if(saved){name=saved.name;role=saved.role;grants=await call('me');applyTablePreferences();tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return}}
- main.innerHTML='<section class="login"><div class="identity">'+brand+'<small>CAHAN İNŞAAT MMC</small><h1>Gənclər şəhəri</h1><p>Yaşayış kompleksinin idarəetmə sistemi</p><span class="environment">'+(isolated?'SINAQ · ayrıca baza':'Oflayn · yerli reyestr')+'</span></div>'+
- '<div class="sign"><h2>'+(first?'İlk administrator':'Sistemə giriş')+'</h2><p>'+(first?'Bu kompüterdə yerli idarəçi hesabı yaradın.':'Yerli əməkdaş hesabınızla daxil olun.')+'</p>'+
- '<form data-op="'+(first?'init':'login')+'">'+field('name')+field('pw','password')+'<p role="alert" class="error"></p><button>'+(first?'İlk administratoru yarat':'Daxil ol')+'</button></form><small>İKT Departamenti · Muradov Təhməz</small></div></section>'
+ isolated=await call('isolated');authFirst=await call('status');authMode='login'
+ if(!authFirst){const saved=await call('resume');if(saved){name=saved.name;role=saved.role;grants=await call('me');applyTablePreferences();tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return}}
+ paintAuth()
+}
+function inviteResult(value){
+ dlg.replaceChildren()
+ const heading=document.createElement('h2');heading.textContent='Dəvət kodu yaradıldı'
+ const message=document.createElement('p');message.textContent='İstifadəçi: '+String(value.name)+' · Son istifadə: '+azDate.epoch(value.expires)+'. Kodu əməkdaşa təhlükəsiz şəkildə verin. Kod yalnız bir dəfə göstərilir.'
+ const code=document.createElement('code');code.className='invite-secret';code.textContent=String(value.code)
+ const actions=document.createElement('div');actions.className='actions'
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Kodu kopyala';copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);notify('Dəvət kodu kopyalandı')}catch(_){notify('Kodu seçib əl ilə kopyalayın')}}
+ const close=document.createElement('button');close.type='button';close.textContent='Bağla';close.onclick=()=>dlg.close();actions.append(copy,close);dlg.append(heading,message,code,actions)
+ if(!dlg.open)dlg.showModal()
+}
+async function inviteList(){
+ const [list,requests]=await Promise.all([call('inviteList'),call('registrationRequests')]);dlg.replaceChildren()
+ const h=document.createElement('h2');h.textContent='Qeydiyyat müraciətləri və aktivləşdirmə'
+ const note=document.createElement('p');note.textContent='Müraciəti yoxlayın, rol və icazələri təyin edin. Təsdiqdən sonra kod yalnız bir dəfə göstərilir.'
+ const requestGrid=document.createElement('div');requestGrid.className='invite-list'
+ const requestStatus={pending:'Təsdiq gözləyir',approved:'Aktivləşdirmə gözləyir',rejected:'Rədd edilib',activated:'Aktivləşdirilib'}
+ for(const [username,first,last,created,state] of requests){
+  const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),badge=document.createElement('span')
+  title.textContent=String(first)+' '+String(last);desc.textContent=String(username)+' · '+azDate.epoch(created);badge.textContent=requestStatus[state]||'Naməlum';card.append(title,desc,badge)
+  if(state==='pending'||state==='approved'){const approve=document.createElement('button');approve.type='button';approve.textContent=state==='pending'?'Təsdiqlə və kod yarat':'Yeni kod yarat';approve.dataset.a='inviteCreate';approve.dataset.v=String(username);card.append(approve)}
+  if(state==='pending'){const reject=document.createElement('button');reject.type='button';reject.className='soft';reject.textContent='Rədd et';reject.dataset.a='registrationReject';reject.dataset.v=String(username);card.append(reject)}
+  requestGrid.append(card)
+ }
+ if(!requests.length){const empty=document.createElement('p');empty.textContent='Hələ müraciət yoxdur.';requestGrid.append(empty)}
+ const actions=document.createElement('h3');actions.textContent='Aktivləşdirmə kodlarının tarixçəsi'
+ const grid=document.createElement('div');grid.className='invite-list'
+ for(const [username,accountRole,issuer,created,expires,status] of list){
+  const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),state=document.createElement('span')
+  title.textContent=String(username);desc.textContent=settingsCenter.roleLabel(accountRole)+' · '+String(issuer)+' · '+azDate.epoch(created)+' / '+azDate.epoch(expires);state.textContent=String(status);card.append(title,desc,state)
+  if(status==='Aktiv'){const revoke=document.createElement('button');revoke.type='button';revoke.className='soft';revoke.textContent='Dəvəti ləğv et';revoke.dataset.a='inviteRevoke';revoke.dataset.v=String(username);card.append(revoke)}
+  grid.append(card)
+ }
+ if(!list.length){const empty=document.createElement('p');empty.textContent='Hələ dəvət yaradılmayıb.';grid.append(empty)}
+ dlg.append(h,note,requestGrid,actions,grid);if(!dlg.open)dlg.showModal()
 }
 function table(k,list,limit=false){
  let r=limit?list.slice(page*size,(page+1)*size):list
@@ -399,6 +439,13 @@ document.onclick=async e=>{
  const el=e.target.closest('button[data-a]');if(!el)return
  let {a,v}=el.dataset
  try{
+ if(a==='authMode'&&!role&&!authFirst){authMode=['register','activate'].includes(v)?v:'login';paintAuth();return}
+ if(a==='authTogglePassword'&&!role){const input=main.querySelector('input[name="'+(v==='confirmPw'?'confirmPw':'pw')+'"]');if(input){const show=input.type==='password';input.type=show?'text':'password';el.textContent=show?'Gizlət':'Göstər';el.setAttribute('aria-pressed',String(show));el.setAttribute('aria-label',show?'Şifrəni gizlət':'Şifrəni göstər')}return}
+ if(a==='authHelp'&&!role){notify('Şifrəni sıfırlamaq üçün İKT Departamentinə və ya səlahiyyətli administratora müraciət edin.');return}
+ if(a==='inviteList'&&role==='admin'){await inviteList();return}
+ if(a==='inviteCreate'&&role==='admin'){if(!v)return;if(dlg.open)dlg.close();form('inviteCreate','Müraciəti təsdiqlə',settingsCenter.inviteFields(field,descriptions),'Təsdiqlə və 24 saatlıq kod yarat');const f=dlg.querySelector('form');f.elements.name.value=v;f.elements.name.readOnly=true;settingsCenter.bindPermissions(f);return}
+ if(a==='registrationReject'&&role==='admin'){if(confirm('Qeydiyyat müraciəti rədd edilsin?')){await call('registrationReject',{name:v});await inviteList()}return}
+ if(a==='inviteRevoke'&&role==='admin'){if(confirm('Bu dəvəti ləğv etmək istəyirsiniz?')){await call('inviteRevoke',{name:v});await inviteList()}return}
  if(a==='productLink'){await window.__TAURI__.core.invoke('open_product_link',{key:v});return}
  if(a==='aboutReload'){aboutMeta=null;await loadAbout();return}
  if(a==='rfidCaptureOpen'&&role==='admin'){openRfidCapture();return}
@@ -426,7 +473,7 @@ document.onclick=async e=>{
  if(a==='securityPanel'&&can('audit')){securityPanel=v==='accounts'&&role==='admin'?'accounts':'history';search='';page=0;render();return}
  if(a==='securityReload'&&can('audit')){await securityPage();return}
  if(a==='securityRange'&&can('audit')){const end=azDate.today();const start=new Date(end+'T00:00:00Z');const days=v==='week'?6:v==='month'?29:0;start.setUTCDate(start.getUTCDate()-days);af=v==='all'?'':start.toISOString().slice(0,10);at=v==='all'?'':end;page=0;render();return}
- if(a==='staff'&&role==='admin'){staff=await call('staff');dlg.innerHTML='<h2>İstifadəçilər və səlahiyyətlər</h2><p>Yalnız proqramın yerli əməkdaş hesabları.</p><div class="actions">'+btn('user','Əməkdaş əlavə et')+btn('addAdmin','Administrator əlavə et','','soft')+'</div>'+settingsCenter.staffCards(staff.map(r=>r.map((x,i)=>i===5||i===6?azDate.timestamp(x):x)),name,btn,descriptions);settingsCenter.bindStaffFilter(dlg);dlg.showModal()}
+ if(a==='staff'&&role==='admin'){staff=await call('staff');dlg.innerHTML='<h2>İstifadəçilər və səlahiyyətlər</h2><p>Yalnız proqramın yerli əməkdaş hesabları.</p><div class="actions">'+btn('user','Əməkdaş əlavə et')+btn('addAdmin','Administrator əlavə et','','soft')+btn('inviteList','Qeydiyyat müraciətləri','','soft')+'</div>'+settingsCenter.staffCards(staff.map(r=>r.map((x,i)=>i===5||i===6?azDate.timestamp(x):x)),name,btn,descriptions);settingsCenter.bindStaffFilter(dlg);dlg.showModal()}
  if(a==='grant'){let [n,r,g]=staff[+v];form('rights','İcazələr • '+esc(n),'<input type=hidden name=name value="'+esc(n)+'">'+settingsCenter.permissions(g.split(',').filter(Boolean),descriptions));settingsCenter.bindPermissions(dlg.querySelector('form'))}
  if(a==='profile'){myProfile=await call('profileInfo');form('profileSave','Mənim profilim',settingsCenter.profileFields(myProfile,role==='admin')+'<div class="actions">'+btn('change','Şifrəni dəyiş')+btn('logout','Çıxış','','soft')+'</div>');settingsCenter.bindAvatar(dlg.querySelector('form'),myProfile)}
 
@@ -484,7 +531,16 @@ document.onsubmit=async e=>{
  const status=el.querySelector('[role=alert]'),caption=button.textContent
  if(status){status.textContent='';button.textContent='Yoxlanılır…';el.setAttribute('aria-busy','true')}
  try{
- if(op==='login'||op==='init'){if(op==='init')await call(op,v);role=await call('login',v);name=v.name;grants=await call('me');applyTablePreferences();tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return}
+ if(op==='registrationRequest'){await call(op,v);authMode='activate';paintAuth();notify('Müraciət göndərildi. Administratorun təsdiqini və aktivləşdirmə kodunu gözləyin.');return}
+ if(op==='login'||op==='init'||op==='registerInvite'){
+  if(op!=='login'&&v.pw!==v.confirmPw)throw 'Şifrələr eyni olmalıdır.'
+  if(op==='init')await call(op,{name:v.name,pw:v.pw})
+  if(op==='registerInvite')v.name=await call(op,v)
+  role=await call('login',{name:v.name.trim(),pw:v.pw});name=v.name.trim()
+  if(op==='login'&&v.rememberName)localStorage.setItem('rahat.rememberName',name);else if(op==='login')localStorage.removeItem('rahat.rememberName')
+  grants=await call('me');applyTablePreferences();tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return
+ }
+ if(op==='inviteCreate'){v.rights=new FormData(el).getAll('right');inviteResult(await call(op,v));return}
  if(op==='pay'&&!confirm(v.unit+' • '+v.payer+' • '+v.amount+' ₼ • '+v.method+' • '+v.ref+'\nÖdənişi təsdiqləyirsiniz?'))return
  if(op==='reverse'&&!confirm('Ödəniş ləğv edilsin?'))return
  if(op==='map'||op==='unit'){
@@ -511,7 +567,7 @@ document.onsubmit=async e=>{
  if(op==='import')v.rows=pending
  if(v.amount){if(!/^\d{1,8}([.,]\d{1,2})?$/.test(v.amount))throw 'Məbləğ düzgün deyil';v.amount=Math.round(Number(v.amount.replace(',','.'))*100)}
  button.textContent='İcra edilir…';let res=await call(op,v);if(op==='profileSave'){myProfile=res;res=null}if(op==='change'||op==='sessionPolicy'&&v.name===name){await call('logout');dlg.close();snap=null;data={};role=name='';staff=[];grants=[];myProfile=null;await login();return}back='';dlg.close();if(res==='SWITCH'){data={};snap=null;role=name='';staff=[];grants=[];myProfile=null;await login();return}sheet=null;pending=[];notify('Saxlandı '+(res||''));await refresh()
-  }catch(err){if(status){status.textContent=String(err).includes('Giriş alınmadı')?'Giriş alınmadı. İstifadəçi adını və şifrəni yoxlayın.':'Əməliyyat tamamlanmadı. Daxil etdiyiniz məlumatları yoxlayın.'}
+  }catch(err){if(status){status.textContent=op==='registerInvite'?'Aktivləşdirmə alınmadı. Kodu, istifadəçi adını və şifrəni yoxlayın.':op==='init'&&String(err).includes('Şifrələr eyni')?'Şifrələr eyni olmalıdır.':String(err).includes('Giriş alınmadı')?'Giriş alınmadı. İstifadəçi adını və şifrəni yoxlayın.':'Əməliyyat tamamlanmadı. Daxil etdiyiniz məlumatları yoxlayın.'}
  else if(dlg.open){dlg.querySelector('.error')?.remove();let p=document.createElement('p');p.className='error';p.textContent=err;dlg.append(p)}else notify(err)}finally{button.disabled=false;el.removeAttribute('aria-busy');button.textContent=caption}
 }
 document.onchange=e=>{let {id,value:v}=e.target;if(!id)return;if(id==='af')af=azDate.parse(v);if(id==='at')at=azDate.parse(v);if(id==='auditCategory')auditCategory=['security','work'].includes(v)?v:'';if(id==='securityEvent')securityEvent=Object.hasOwn(securityEvents,v)?v:'';if(['tableDensity','tableZebra','defaultRows'].includes(id)&&can('settings')){saveTablePreferences({...tablePreferences,...(id==='tableDensity'?{density:v}:id==='tableZebra'?{zebra:v==='1'}:{rows:Number(v)})});return}if(id==='fontScale'){localStorage.fontScale=v.slice(0,-1);document.documentElement.dataset.scale=localStorage.fontScale;return}if(id==='theme'){applyAppearance({'Açıq':'','Tünd':'dark','Matrix':'matrix','Mavi':'blue'}[v]);return}if(id==='kind'){kind=available(tab).find(x=>x===v)||available(tab)[0]||'';onlyMissing=false;search=''}if(id==='block')block=[...new Set((data.u||[]).map(r=>r[4]))].find(x=>x===v)||'';if(id==='size'){size=+v||1e9;if(tab==='r'&&!local&&main.querySelector('#results')){size=Math.min(size,200);page=0;queueArchiveFill();return}}if(id==='filter')filter=v;if(id==='from')from=azDate.parse(v);if(id==='to')to=azDate.parse(v);if(id==='search')return;page=0;render()}

@@ -18,6 +18,8 @@ CREATE VIEW IF NOT EXISTS ledger AS SELECT b.id,s.unit,s.title,b.period,b.issued
 CREATE TABLE IF NOT EXISTS enrollment(id INTEGER PRIMARY KEY CHECK(id=1), permitted INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS staff_info(name TEXT PRIMARY KEY REFERENCES users,display TEXT,active INTEGER DEFAULT 1,created TEXT,last_login TEXT,revision INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS staff_profile(name TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,first_name TEXT NOT NULL DEFAULT '' CHECK(length(first_name)<=100),last_name TEXT NOT NULL DEFAULT '' CHECK(length(last_name)<=100),job_title TEXT NOT NULL DEFAULT '' CHECK(length(job_title)<=160),avatar TEXT NOT NULL DEFAULT '' CHECK(length(avatar)<=160000));
+CREATE TABLE IF NOT EXISTS staff_requests(name TEXT PRIMARY KEY COLLATE NOCASE,first_name TEXT NOT NULL,last_name TEXT NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','activated')));
+CREATE TABLE IF NOT EXISTS staff_invites(code_hash TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE,role TEXT NOT NULL CHECK(role IN ('reviewer','operator')),rights TEXT NOT NULL,job_title TEXT NOT NULL,issuer TEXT NOT NULL REFERENCES users(name),expires INTEGER NOT NULL,created INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0 CHECK(used IN (0,1)),revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1)));
 CREATE TABLE IF NOT EXISTS staff_session_policy(name TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,hours INTEGER NOT NULL CHECK(hours IN (1,8,12,24,48,72,168)));
 CREATE TABLE IF NOT EXISTS initial_codes(idx INTEGER PRIMARY KEY,identity TEXT,secret BLOB);
 CREATE TABLE IF NOT EXISTS approved_access(unit TEXT PRIMARY KEY,expected TEXT,stamp TEXT DEFAULT CURRENT_TIMESTAMP);
