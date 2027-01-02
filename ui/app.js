@@ -221,7 +221,7 @@ function mountPlatformPreview(root){
  async function loadCatalog(){
   if(catalog)return catalog
   if(!catalogRequest)catalogRequest=call('platformCatalog').then(value=>{
-   if(!Array.isArray(value?.organizations)||!Array.isArray(value?.complexes)||!Array.isArray(value?.structure))throw Error('Kompleks reyestri alına bilmədi.')
+   if(!Array.isArray(value?.organizations)||!Array.isArray(value?.complexes)||!Array.isArray(value?.structure)||!Array.isArray(value?.floors))throw Error('Kompleks reyestri alına bilmədi.')
    return catalog=value
   }).finally(()=>catalogRequest=null)
   return catalogRequest
@@ -322,6 +322,60 @@ function mountPlatformPreview(root){
    }
   }).catch(error=>{if(status.isConnected)status.textContent=String(error)})
  }
+ function structureForm(form,moduleName){
+  const heading=node('div',undefined,'report-subheading'),status=node('p','PostgreSQL strukturu yüklənir…','muted'),modeBar=node('div',undefined,'preview-module-tabs'),contentBox=node('div')
+  heading.append(node('h3',moduleName),node('p','Hər kompleks, bina, blok və mərtəbənin strukturu sərbəst yaradılır.'));status.setAttribute('role','status');form.replaceChildren(heading,modeBar,status,contentBox)
+  const modes=moduleName==='Binalar və bloklar'?[['building','Bina yarat'],['block','Blok / giriş yarat']]:[['floor','Mərtəbə yarat'],['unit','Əmlak yarat']]
+  const epoch=sessionEpoch;let activeMode=modes[0][0],ticket=0
+  async function draw(mode){
+   activeMode=mode;const revision=++ticket;status.textContent='Struktur yüklənir…';contentBox.replaceChildren()
+   for(const button of modeBar.children){button.classList.toggle('active',button.dataset.mode===mode);button.setAttribute('aria-pressed',String(button.dataset.mode===mode))}
+   try{
+    const current=await loadCatalog();if(revision!==ticket||!status.isConnected||epoch!==sessionEpoch||role!=='admin')return
+    const controls=node('div',undefined,'preview-form-grid'),inputs={},choices=(input,values,preserve=false)=>{
+     const selected=preserve?input.value:'';input.replaceChildren(new Option('Seçin',''));for(const [key,text] of values)input.append(new Option(text,key));if([...input.options].some(o=>o.value===selected))input.value=selected
+    }
+    function field(key,label,{items=null,type='text',required=true,max=120,min=null,step=null}={}){
+     const wrapper=node('label',label),input=node(items!==null?'select':'input');if(items!==null)choices(input,items);else{input.type=type;input.maxLength=max;input.autocomplete='off';if(min!==null)input.min=String(min);if(step!==null)input.step=String(step)}
+     input.required=required;inputs[key]=input;wrapper.append(input);controls.append(wrapper);return input
+    }
+    const complex=field('complexId','Kompleks',{items:current.complexes.map(c=>[c.id,c.organization+' · '+c.name+' · '+c.code])})
+    let building,block,floor
+    if(mode!=='building')building=field('buildingId','Bina',{items:[]})
+    if(mode==='floor'||mode==='unit')block=field('blockId','Blok / giriş',{items:[]})
+    if(mode==='unit')floor=field('floorId','Mərtəbə',{items:[]})
+    function fillFloors(){if(floor)choices(floor,current.floors.filter(f=>f.blockId===block.value).map(f=>[f.id,f.label+' · '+f.level]))}
+    function fillBlocks(){if(block){choices(block,current.structure.filter(r=>r.buildingId===building.value&&r.blockId).map(r=>[r.blockId,r.block]));fillFloors()}}
+    function fillBuildings(){if(building){const map=new Map(current.structure.filter(r=>r.complexId===complex.value).map(r=>[r.buildingId,r.building]));choices(building,[...map]);fillBlocks()}}
+    complex.onchange=fillBuildings;if(building)building.onchange=fillBlocks;if(block)block.onchange=fillFloors
+    if(mode==='building'||mode==='block'){field('code','Unikal kod',{max:80});field('name',mode==='building'?'Bina adı':'Blok / giriş adı')}
+    if(mode==='floor'){field('level','Mərtəbə nömrəsi',{type:'number',min:-20,step:1}).max='300';field('label','Mərtəbə adı',{max:80});field('kind','Mərtəbə növü',{items:[['residential','Yaşayış'],['commercial','Kommersiya'],['mixed','Qarışıq'],['parking','Avtodayanacaq'],['technical','Texniki'],['other','Digər / zirzəmi']]})}
+    if(mode==='unit'){
+     field('number','Əmlak nömrəsi',{max:80});field('code','Unikal əmlak kodu',{max:128});field('kind','Əmlak növü',{items:[['apartment','Mənzil'],['shop','Mağaza'],['office','Ofis'],['storage','Anbar'],['parking','Avtodayanacaq'],['technical','Texniki sahə'],['other','Digər']]})
+     field('area','Sahə (m²)',{type:'number',required:false,min:0,step:.01});field('rooms','Otaq sayı',{type:'number',required:false,min:0,step:1}).max='200'
+     field('status','Status',{items:[['available','Boş'],['occupied','Məskunlaşıb'],['sold','Satılıb'],['inactive','Deaktiv']]}).value='available'
+    }
+    const actions=node('div',undefined,'report-actions'),save=node('button','Yadda saxla','soft');save.type='button';actions.append(save);contentBox.append(controls,actions);status.textContent='Məlumat yalnız PostgreSQL bazasında saxlanılır.'
+    save.onclick=async()=>{
+     if(save.disabled)return;for(const input of Object.values(inputs))if(!input.reportValidity())return
+     const values=Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]))
+     if(mode==='floor')values.level=Number(values.level)
+     if(mode==='unit')values.rooms=values.rooms===''?null:Number(values.rooms)
+     const operation={building:'platformBuildingCreate',block:'platformBlockCreate',floor:'platformFloorCreate',unit:'platformUnitCreate'}[mode]
+     save.disabled=true;status.textContent='Saxlanılır…'
+     try{
+      const result=await call(operation,values);if(!result?.id)throw Error('Qeydin yaradılması təsdiqlənmədi.')
+      if(epoch!==sessionEpoch)return;catalog=null
+      if(revision!==ticket||!status.isConnected)return
+      for(const input of Object.values(inputs))if(input.tagName==='INPUT')input.value=''
+      status.textContent='Yeni qeyd PostgreSQL bazasında saxlanıldı.'
+     }catch(error){if(revision===ticket&&status.isConnected)status.textContent=String(error)}
+     finally{if(revision===ticket&&status.isConnected)save.disabled=false}
+    }
+   }catch(error){if(revision===ticket&&status.isConnected)status.textContent=String(error)}
+  }
+  for(const [mode,label] of modes){const b=node('button',label,'soft');b.type='button';b.dataset.mode=mode;b.onclick=()=>draw(mode);modeBar.append(b)};void draw(activeMode)
+ }
  function choose(index){
   selectMenu(index+1);const [title,note,modules]=previewSections[index],head=node('div',undefined,'report-subheading')
   head.append(node('h3',title),node('p',note))
@@ -348,7 +402,7 @@ function mountPlatformPreview(root){
   }
   function fieldView(module,i){
    for(const [j,b] of [...tabs.children].entries()){b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j))}
-   const [name,fields]=module;if(name==='Brend və ilkin konfiqurasiya'){brandingForm(form);return}if(name==='Təşkilatlar / MTK'||name==='Komplekslər'){organizationForm(form,name);return}
+   const [name,fields]=module;if(name==='Brend və ilkin konfiqurasiya'){brandingForm(form);return}if(name==='Təşkilatlar / MTK'||name==='Komplekslər'){organizationForm(form,name);return}if(name==='Binalar və bloklar'||name==='Mərtəbələr və əmlak'){structureForm(form,name);return}
    const heading=node('div',undefined,'report-subheading');heading.append(node('h3',name),node('p','Vizual forma · məlumat bazasına yazılmır'))
    const controls=node('div',undefined,'preview-form-grid')
    for(const [field,type,options] of schemas[name]||fields.split(' · ').map(f=>txt(f))){

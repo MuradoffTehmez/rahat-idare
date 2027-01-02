@@ -64,3 +64,13 @@ Backend acceptance is staged, not inferred from UI previews:
 6. Connect each approved visual form to its authorized operation and build/install from the same tested source; test empty, populated, reconnect, unauthorized and conflicting-write cases in disposable PostgreSQL fixtures before updating the real database.
 
 No customer data, database credentials, migration keys, backup files or setup binaries may be committed.
+
+
+### Third stage: universal building and property registry (user-approved scope)
+
+- Multiple organizations/MTKs and complexes inside one authorized tenant; independent names, codes, addresses and construction/sales/operation statuses. Cross-complex comparisons only within authorized scope.
+- Buildings and entrances/blocks have stable IDs and freely chosen codes/names (A/B/C, 1/2/3 or other); entrance number and address, lifts, access devices and zones are independent records. Building/block counts derive from actual records, not hard-coded assumptions.
+- Every floor has its own level, label, type (basement/parking/technical/residential/commercial/mixed) and independently registered unit count. A floor may contain apartments, offices, shops, storage, parking, technical and other units. Never force all blocks/floors to share one layout.
+- Each unit has an independent stable ID, unique scope-aware code, number, type, area in m², rooms, lifecycle status. Ownership and occupancy are people-to-unit relationships with start/end dates; multiple simultaneous residents, family members and owners are supported. Do not replace old occupancy history when editing current assignments.
+- Configurable code-generation template, communal/service categories and effective-date tariffs; financial invariants, RFID/card categories, lift and zone assignments, employee roles and object-level permissions. All inputs are plain data through parameterized PostgreSQL commands.
+- A create/edit/list workflow is considered finished only when PostgreSQL persistence, readback, isolation, audit, backups, and the installed screen are verified. New customer configuration does not modify the existing migrated customer records unless explicitly selected and saved.

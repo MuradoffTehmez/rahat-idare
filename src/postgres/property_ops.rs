@@ -78,7 +78,8 @@ pub fn platform_catalog(tx:&mut Transaction<'_>,tenant:&str)->Result<V>{
     let organizations=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',id::text,'code',code,'name',name,'legalName',coalesce(legal_name,''),'registrationNumber',coalesce(registration_number,''),'address',coalesce(address,''))::text FROM rahat.organizations WHERE tenant_id=($1::text)::uuid ORDER BY name,id")?;
     let complexes=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',c.id::text,'organizationId',c.organization_id::text,'organization',o.name,'code',c.code,'name',c.name,'address',coalesce(c.address,''),'construction',c.construction_status,'sales',c.sales_status,'operation',c.operation_status,'buildings',(SELECT count(*) FROM rahat.buildings b WHERE (b.tenant_id,b.complex_id)=(c.tenant_id,c.id)),'blocks',(SELECT count(*) FROM rahat.entrances e WHERE (e.tenant_id,e.complex_id)=(c.tenant_id,c.id)),'units',(SELECT count(*) FROM rahat.units u WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id)))::text FROM rahat.complexes c JOIN rahat.organizations o ON (o.tenant_id,o.id)=(c.tenant_id,c.organization_id) WHERE c.tenant_id=($1::text)::uuid ORDER BY o.name,c.name,c.id")?;
     let structure=platform_rows(tx,tenant,"SELECT jsonb_build_object('complexId',b.complex_id::text,'buildingId',b.id::text,'building',b.name,'blockId',e.id::text,'block',coalesce(e.name,''),'floors',(SELECT count(*) FROM rahat.floors f WHERE (f.tenant_id,f.entrance_id)=(e.tenant_id,e.id)),'units',(SELECT count(*) FROM rahat.units u JOIN rahat.floors f ON(f.tenant_id,f.id)=(u.tenant_id,u.floor_id) WHERE (f.tenant_id,f.entrance_id)=(e.tenant_id,e.id)))::text FROM rahat.buildings b LEFT JOIN rahat.entrances e ON(e.tenant_id,e.building_id)=(b.tenant_id,b.id) WHERE b.tenant_id=($1::text)::uuid ORDER BY b.name,e.name,b.id,e.id")?;
-    Ok(json!({"organizations":organizations,"complexes":complexes,"structure":structure}))
+    let floors=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',f.id::text,'complexId',f.complex_id::text,'blockId',f.entrance_id::text,'level',f.level,'label',f.label,'kind',f.kind)::text FROM rahat.floors f WHERE f.tenant_id=($1::text)::uuid ORDER BY f.level,f.id")?;
+    Ok(json!({"organizations":organizations,"complexes":complexes,"structure":structure,"floors":floors}))
 }
 pub fn platform_create(tx:&mut Transaction<'_>,tenant:&str,op:&str,a:&V)->Result<V>{
     let code=platform_field(a,"code",80,true)?;
@@ -100,6 +101,16 @@ pub fn platform_create(tx:&mut Transaction<'_>,tenant:&str,op:&str,a:&V)->Result
             ensure!(parent.is_some(),"Təşkilat tapılmadı");
             tx.query_one("INSERT INTO rahat.complexes(tenant_id,organization_id,code,name,address,construction_status,sales_status,operation_status) VALUES(($1::text)::uuid,($2::text)::uuid,$3,$4,NULLIF($5,''),$6,$7,$8) RETURNING id::text",&[&tenant,&organization,&code,&name,&address,&construction,&sales,&operation])?.get(0)
         },
+        "platformBuildingCreate"=>{
+            let complex=platform_field(a,"complexId",36,true)?;
+            ensure!(tx.query_opt("SELECT id FROM rahat.complexes WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&complex])?.is_some(),"Kompleks tapılmadı");
+            tx.query_one("INSERT INTO rahat.buildings(tenant_id,complex_id,code,name) VALUES(($1::text)::uuid,($2::text)::uuid,$3,$4) RETURNING id::text",&[&tenant,&complex,&code,&name])?.get(0)
+        },
+        "platformBlockCreate"=>{
+            let building=platform_field(a,"buildingId",36,true)?;
+            let complex:String=tx.query_opt("SELECT complex_id::text FROM rahat.buildings WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&building])?.ok_or_else(||anyhow::anyhow!("Bina tapılmadı"))?.get(0);
+            tx.query_one("INSERT INTO rahat.entrances(tenant_id,complex_id,building_id,code,name) VALUES(($1::text)::uuid,($2::text)::uuid,($3::text)::uuid,$4,$5) RETURNING id::text",&[&tenant,&complex,&building,&code,&name])?.get(0)
+        },
         _=>anyhow::bail!("Əməliyyat tanınmadı")
     };
     Ok(json!({"id":id}))
@@ -112,4 +123,32 @@ fn platform_fields_are_bounded_plain_text(){
 B"}),"name",120,true).is_err());
     assert!(platform_field(&json!({"name":"x".repeat(121)}),"name",120,true).is_err());
     assert_eq!(platform_field(&json!({"name":"  Test ' ; --  "}),"name",120,true).unwrap(),"Test ' ; --");
+}
+
+
+pub fn platform_floor_create(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let block=platform_field(a,"blockId",36,true)?;
+    let label=platform_field(a,"label",80,true)?;
+    let level=a["level"].as_i64().and_then(|v|i32::try_from(v).ok()).ok_or_else(||anyhow::anyhow!("Mərtəbə düzgün deyil"))?;
+    let kind=platform_field(a,"kind",24,true)?;
+    ensure!((-20..=300).contains(&level)&&matches!(kind,"residential"|"commercial"|"mixed"|"parking"|"technical"|"other"),"Mərtəbə düzgün deyil");
+    let complex:String=tx.query_opt("SELECT complex_id::text FROM rahat.entrances WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&block])?.ok_or_else(||anyhow::anyhow!("Blok tapılmadı"))?.get(0);
+    let id:String=tx.query_one("INSERT INTO rahat.floors(tenant_id,complex_id,entrance_id,level,label,kind) VALUES(($1::text)::uuid,($2::text)::uuid,($3::text)::uuid,$4,$5,$6) RETURNING id::text",&[&tenant,&complex,&block,&level,&label,&kind])?.get(0);
+    Ok(json!({"id":id}))
+}
+pub fn platform_unit_create(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let floor=platform_field(a,"floorId",36,true)?;
+    let number=platform_field(a,"number",80,true)?;
+    let code=platform_field(a,"code",128,true)?;
+    let kind=platform_field(a,"kind",24,true)?;
+    ensure!(matches!(kind,"apartment"|"office"|"shop"|"storage"|"parking"|"technical"|"other"),"Əmlak növü düzgün deyil");
+    let area=platform_field(a,"area",24,false)?.replace(',',".");
+    if !area.is_empty(){let n:f64=area.parse()?;ensure!(n.is_finite()&&n>=0.0&&n<10_000_000.0,"Sahə düzgün deyil");}
+    let complex:String=tx.query_opt("SELECT complex_id::text FROM rahat.floors WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&floor])?.ok_or_else(||anyhow::anyhow!("Mərtəbə tapılmadı"))?.get(0);
+    let rooms=if a["rooms"].is_null(){None}else{Some(a["rooms"].as_i64().and_then(|n|i32::try_from(n).ok()).filter(|n|(0..=200).contains(n)).ok_or_else(||anyhow::anyhow!("Otaq sayı düzgün deyil"))?)};
+    let status=platform_field(a,"status",24,false)?;
+    let status=if status.is_empty(){"available"}else{status};
+    ensure!(matches!(status,"available"|"occupied"|"sold"|"inactive"),"Əmlak statusu düzgün deyil");
+    let id:String=tx.query_one("INSERT INTO rahat.units(tenant_id,complex_id,floor_id,number,code,kind,area_m2,rooms,status) VALUES(($1::text)::uuid,($2::text)::uuid,($3::text)::uuid,$4,$5,$6,NULLIF($7,'')::numeric,$8,$9) RETURNING id::text",&[&tenant,&complex,&floor,&number,&code,&kind,&area,&rooms,&status])?.get(0);
+    Ok(json!({"id":id}))
 }
