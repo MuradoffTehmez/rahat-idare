@@ -19,3 +19,8 @@ assert(pg.includes('PostgreSQL'))
 assert(pg.includes('Birbaşa EXE'))
 assert(pg.includes('02.01.2027'))
 assert(pg.includes('Sınaq'))
+
+const company=about.render({name:'Rahat',primary_phone:'*8575',secondary_phone:'+994 10 398 00 00',company_website:'https://cahaninsaat.az/'})
+assert(company.includes('*8575'))
+assert(company.includes('https://cahaninsaat.az/'))
+assert(company.includes('data-v="company"'))

@@ -62,15 +62,15 @@ fn install(smoke:bool)->io::Result<()>{
  $sizeKiB=[int][Math]::Min([long][int]::MaxValue,[Math]::Ceiling($sizeBytes/1024.0))
  $repo='https://github.com/MuradoffTehmez/rahat-idare'
  $comments='Bina, mənzil, sakin, RFID kartları, ödəniş və hesabatların vahid lokal idarəetmə proqramı. Müəllif: Muradov Təhməz.'
- if($env:GS_SUPPORT_SECONDARY){$comments+=' Alternativ dəstək telefonu: '+$env:GS_SUPPORT_SECONDARY}
+ $comments+=' Cahan İnşaat: *8575; İnşaat ofisi: +994 10 398 00 00.'
  $fields=@{
      DisplayName='Rahat İdarə – Gənclər Şəhəri'
      DisplayVersion='1.5.0'
      Publisher='Cahan İnşaat MMC'
      Comments=$comments
-     Contact='Muradov Təhməz'
+     Contact='İKT Departamenti'
      HelpLink=($repo+'/issues')
-     URLInfoAbout=$repo
+     URLInfoAbout='https://cahaninsaat.az/'
      URLUpdateInfo=($repo+'/releases')
      Readme=($repo+'/wiki')
      InstallDate=(Get-Date -Format 'yyyyMMdd')
@@ -81,7 +81,7 @@ fn install(smoke:bool)->io::Result<()>{
      DisplayIcon=$env:GS_APP+',0'
      UninstallString=('"'+(Join-Path $dir 'Uninstall.exe')+'"')
  }
- if($env:GS_SUPPORT_PRIMARY){$fields['HelpTelephone']=$env:GS_SUPPORT_PRIMARY}
+ $fields['HelpTelephone']='+994 10 398 00 00'
  foreach($k in $fields.Keys){New-ItemProperty -Path $key -Name $k -Value $fields[$k] -PropertyType String -Force|Out-Null}
  New-ItemProperty -Path $key -Name EstimatedSize -Value $sizeKiB -PropertyType DWord -Force|Out-Null
  foreach($k in 'NoModify','NoRepair'){New-ItemProperty -Path $key -Name $k -Value 1 -PropertyType DWord -Force|Out-Null}

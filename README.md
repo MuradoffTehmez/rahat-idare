@@ -153,8 +153,9 @@ Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyr�
 
 - Müəllif və texniki əlaqələndirici: **Muradov Təhməz**.
 - Naşir: **Cahan İnşaat MMC**.
-- Əsas dəstək telefonu: **+994 60 553 69 90**.
-- Alternativ dəstək telefonu: **+994 51 871 74 83**.
+- Cahan İnşaat çağrı nömrəsi: **\*8575**.
+- İnşaat ofisi / WhatsApp: **+994 10 398 00 00**.
+- Rəsmi sayt: [cahaninsaat.az](https://cahaninsaat.az/).
 - Texniki müraciətlər: [GitHub Issues](https://github.com/MuradoffTehmez/rahat-idare/issues).
 - Sənədləşdirmə: [GitHub Wiki](https://github.com/MuradoffTehmez/rahat-idare/wiki).
 
