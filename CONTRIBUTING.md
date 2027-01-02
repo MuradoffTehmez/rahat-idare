@@ -45,3 +45,4 @@ Bütün ekranlarda eyni korporativ vizual dil tətbiq edilir. İstifadəçi bir 
 
 - **Sadə naviqasiya:** əsas bölmələr üçün yan menyu əsas keçid yeridir. Ayarlar kartları yalnız aidiyyəti iş axınını açır; alt ekranlarda bir qayıtma keçidi kifayətdir. Audit, RFID, İcmal və dəstək ekranlarında təkrar ümumi keçidlər deyil, kontekstə uyğun funksional əməliyyatlar saxlanılır.
 - Şüşə görünüşü seçilən saydamlıq səviyyəsi ilə yüngül səthlərdə tətbiq olunur (0–35%, ilkin 12%). Yapışqan başlıq, əsas naviqasiya, PDF/Çap və profil idarələri örtülü və oxunaqlı qalmalıdır; daxili compositor blur tətbiq edilmir. Şüşə söndürüləndə sürgü passivdir, dəyər lokal saxlanılır və görünüş sıfırlananda ilkin səviyyəyə qayıdır.
+- Düymələrin üzərinə gəldikdə bütün sistemdə funksiyanın semantik rəngindən 15% səth vurğusu istifadə olunur; aktiv seçim daha aydın, sidebar isə öz tünd səthi ilə uyğun işarələnir. Mətn və ikon temanın oxunaqlı rəngində qalır.

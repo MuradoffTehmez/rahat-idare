@@ -220,7 +220,7 @@ function mountPlatformPreview(root){
  for(const r of units){const name=String(r[2]||'Təyin edilməyib');if(!hierarchy.has(name))hierarchy.set(name,[]);hierarchy.get(name).push(r)}
  const banner=node('article',undefined,'report-hero'),left=node('div');left.append(node('small','RAHAT İDARƏ · ƏMLAK İDARƏETMƏSİ'),node('h2','Komplekslər və bina strukturu'),node('p','Mövcud kompleksləri seçin, bina və bloklar üzrə əmlaka baxın.'));banner.append(left,node('span','İdarəetmə','settings-badge'));root.replaceChildren(banner)
  const layout=node('div',undefined,'platform-layout'),menu=node('nav',undefined,'platform-menu'),content=node('div',undefined,'platform-content');menu.setAttribute('aria-label','İdarəetmə kateqoriyaları');layout.append(menu,content);root.append(layout)
- function selectMenu(index){for(const [i,b] of [...menu.children].entries()){b.setAttribute('aria-pressed',String(i===index));b.classList.toggle('active',i===index)}}
+ function selectMenu(index){content.dataset.category=String(index+1);for(const [i,b] of [...menu.children].entries()){b.setAttribute('aria-pressed',String(i===index));b.classList.toggle('active',i===index)}}
  function directory(){
   selectMenu(0);const head=node('div',undefined,'report-subheading');head.append(node('h3','Komplekslər reyestri'),node('p','Mövcud yerli reyestr məlumatları'))
   const grid=node('div',undefined,'platform-grid')

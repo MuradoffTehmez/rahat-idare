@@ -904,3 +904,32 @@ main[data-page="auth"]>.corporate-auth.login{position:relative!important;display
 @media print{.workspace-footer,.workspace-mode,.scope-control-grid,.local-scope-controls{display:none!important}}
 
 @media screen{.settings-appearance .glass-opacity{display:grid;gap:6px;align-content:start;min-width:0}.glass-opacity>span{display:flex;justify-content:space-between;gap:8px;align-items:center}.glass-opacity output{font-weight:750;color:var(--accent);font-variant-numeric:tabular-nums}.settings-appearance .glass-opacity input[type=range]{display:block;width:100%;min-height:36px;max-width:100%;accent-color:var(--accent);padding:0;background:transparent;border:0;cursor:pointer}.glass-opacity input:disabled{opacity:.5;cursor:default}.glass-opacity small{margin:0;color:var(--muted);font-size:.73rem;font-weight:400}}
+
+/* Shared buttons: semantic accents remain recognizable in every theme.
+   Leave text on the theme's readable ink; only the surface and rail are tinted. */
+@media screen{
+ button{--button-tone:var(--action-tone,var(--card-tone,var(--category-tone,var(--section-tone,var(--tone-info)))))}
+ button:is([data-a="unit"],[data-a="map"],[data-a="import"],[data-a="openUnit"],[data-v="u"],[data-v="platform"]){--action-tone:var(--tone-property)}
+ button:is([data-a="user"],[data-a="profile"],[data-a="account"],[data-a="inviteCreate"],[data-a="inviteList"],[data-v="z"]){--action-tone:var(--tone-people)}
+ button:is([data-a="service"],[data-a="glass"],[data-a="recoveryRequest"],[data-v="t"],[data-v="help"]){--action-tone:var(--tone-service)}
+ button:is([data-a="bill"],[data-a="print"],[data-a="opsReload"],[data-v="o"],[data-v="b"],[data-v="login"]){--action-tone:var(--tone-info)}
+ button:is([data-a="pay"],[data-a="approve"],[data-a="xlsx"],[data-a="export"],[data-a="folder"],[data-v="p"],[data-v="activate"]){--action-tone:var(--ok)}
+ button:is([data-a="reverse"],[data-a="logout"],[data-a="reject"],[data-a="sessionRevoke"],[data-a="inviteRevoke"],[data-a="registrationReject"],[data-v="d"]){--action-tone:var(--bad)}
+ button:is([data-a="restore"],[data-a="password"],[data-a="securityAudit"],[data-a="recoverAccount"],[data-v="sec"],[data-v="quality"]){--action-tone:var(--warn)}
+ button:is([data-a="rfidCaptureOpen"],[data-a="initial"],[data-v="rf"],[data-v="rc"],[data-v="infra"],[data-v="integrations"]){--action-tone:var(--tone-device)}
+ button:is([data-a="aboutReload"],[data-a="productLink"],[data-v="db"],[data-v="h"],[data-v="about"],[data-v="support"],[data-v="r"]){--action-tone:var(--tone-archive)}
+ button[data-v="register"]{--action-tone:var(--tone-people)}
+ .platform-menu button:nth-child(1),.platform-content[data-category="1"]{--category-tone:var(--tone-property)}
+ .platform-menu button:nth-child(2),.platform-content[data-category="2"]{--category-tone:var(--tone-people)}
+ .platform-menu button:nth-child(3),.platform-content[data-category="3"]{--category-tone:var(--tone-property)}
+ .platform-menu button:nth-child(4),.platform-content[data-category="4"]{--category-tone:var(--ok)}
+ .platform-menu button:nth-child(5),.platform-content[data-category="5"]{--category-tone:var(--tone-device)}
+ .platform-menu button:nth-child(6),.platform-content[data-category="6"]{--category-tone:var(--tone-archive)}
+ .platform-menu button,.preview-module-tabs button{border-inline-start:4px solid var(--button-tone)}
+ .platform-menu button.active,.preview-module-tabs button.active{background:color-mix(in srgb,var(--button-tone) 22%,var(--paper));color:var(--ink);border-inline-start-color:var(--button-tone)}
+ main>section button:hover:enabled,dialog button:hover:enabled,.table-context-menu button:hover:enabled,.header-menu-action:hover:enabled{background:color-mix(in srgb,var(--button-tone) 15%,var(--paper));color:var(--ink);box-shadow:inset 3px 0 0 var(--button-tone)}
+ main>section button.active:hover:enabled,dialog button.active:hover:enabled{background:color-mix(in srgb,var(--button-tone) 24%,var(--paper));color:var(--ink)}
+ main>aside :is(.nav-link,.sidebar-toggle):hover:enabled{background:color-mix(in srgb,var(--button-tone) 24%,var(--nav-bg))!important;color:var(--nav-text)!important;box-shadow:inset 3px 0 0 var(--button-tone)}
+ main>section button:focus-visible,dialog button:focus-visible{outline-color:var(--button-tone)}
+ .corporate-auth .auth-tabs button:hover:enabled{background:color-mix(in srgb,var(--button-tone) 15%,var(--paper));color:var(--ink)}
+}

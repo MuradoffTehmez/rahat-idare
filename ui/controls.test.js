@@ -168,3 +168,8 @@ console.log('Glass appearance keeps header opaque and disables nested compositor
 assert(css.includes('--glass-opacity,88%')&&css.includes('.glass-opacity input:disabled'))
 const glassSource=require('node:fs').readFileSync(__dirname+'/app.js','utf8');const g=glassSource.slice(0,glassSource.indexOf('function applyGlassAmount'));const gv=require('node:vm');for(const [raw,expected] of [[null,12],['',12],['29',29],['-5',0],['99',35],['not-a-number',12]]){assert.equal(gv.runInNewContext(g+';glassAmount(raw)',{raw,localStorage:{getItem:()=>null}}),expected)}
 console.log('Glass opacity validation and safe limits passed')
+
+assert(css.includes('--button-tone:var(--action-tone,var(--card-tone,var(--category-tone,var(--section-tone,var(--tone-info)))))'))
+assert(css.includes('var(--button-tone) 15%,var(--paper)')&&css.includes('var(--button-tone) 24%,var(--nav-bg)'))
+assert(css.includes('.platform-menu button:nth-child(4),.platform-content[data-category="4"]{--category-tone:var(--ok)}'))
+console.log('Semantic button hover tones and category inheritance rules passed')
