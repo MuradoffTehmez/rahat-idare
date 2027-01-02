@@ -130,6 +130,7 @@ pub fn summary(v:&V)->V{
  for (k,r) in v["tables"].as_object().unwrap(){counts.insert(k,r.as_array().unwrap().len());}
  json!({"counts":counts,"stats":v["stats"],"time":v["time"],"hashes":v["hashes"]})
 }
+#[cfg(test)]
 pub fn write(d:&mut Db,v:&V,actor:&str,base:&Path,password:Option<&str>)->Result<()>{
  ensure!(v["version"]==2);
  let tx=d.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -169,6 +170,7 @@ pub fn unseal(b:&[u8],pw:&str)->Result<V>{
  let v:V=serde_json::from_slice(&raw)?;ensure!(v["version"]==2 && v["tables"].is_object() && v["units"].is_array() && v["tables"].as_object().unwrap().values().all(|r|r.is_array()));
  Ok(v)
 }
+#[cfg(test)]
 pub fn get(d:&Db)->Result<V>{
  if one(d,"select count(*) from snapshot")?==0{return Ok(V::Null)}
  let raw:String=d.query_row("select body from snapshot",[],|r|r.get(0))?;
@@ -219,6 +221,7 @@ fn pdf_index(book:&Path,accounts:&[Row])->Result<Vec<Row>>{
  Ok(result)
 }
 #[cfg(feature = "legacy-source-tools")]
+#[cfg(test)]
 pub fn document(d:&Db,root:&Path,actor:&str,index:usize)->Result<PathBuf>{
  let v=get(d)?;let doc=&v["docs"][index];let p=pdf_path(root,doc[0].as_str().unwrap_or(""))?;
  ensure!(doc[1]==fingerprint(&p)?,"PDF uyğun deyil");

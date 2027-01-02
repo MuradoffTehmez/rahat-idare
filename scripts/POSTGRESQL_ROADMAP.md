@@ -51,4 +51,16 @@ Bu sənəd hədəf dizaynıdır; mövcud 1.5.0-da PostgreSQL inteqrasiyasının 
 ### Migration helper - current implementation boundary
 Schema versions 1-4 and the separately gated PostgreSQL helper support verified, encrypted legacy staging, normalized property hierarchies, resident and administrator cards, staff/request history, archived snapshots, documents, initial codes and audit. Original blank or duplicate display codes remain distinguishable by stable property IDs and addresses. Stored encrypted rows and re-encrypted documents are verified against the source. Historical portal invoices and payments remain in the imported snapshot; they are not mistaken for the local operational ledger. Migration deliberately rejects an unexpected nonempty legacy operational table until it has an explicit mapping.
 
-The PostgreSQL helper is not yet the desktop application backend. The current executable still uses SQLite; it must not be cut over, deleted, or advertised as PostgreSQL-only until trusted-service authentication, authorization, all app commands, backup/restore, installer and end-to-end checks are complete. A migration run stays pending while those steps remain. No customer data, database credentials, migration keys, backup files or setup binaries may be committed.
+### PostgreSQL-only backend implementation
+
+The installed local PostgreSQL desktop path already handles existing operational actions. The 1.7.0 frontend stage is separate from backend changes. The next development branch makes PostgreSQL mandatory for the desktop and installer: no SQLite IPC dispatch, no automatic fallback, no parallel writes. SQLite remains only in the opt-in migration helper and historical isolated tests; the verified legacy backup stays offline until cutover acceptance. Run the migration helper explicitly with `cargo run --locked --features postgres,legacy-migration --bin rahat-postgres-check -- ...`.
+
+Backend acceptance is staged, not inferred from UI previews:
+1. Enforce a PostgreSQL-only desktop dependency graph and setup; fail closed if the server, schema, tenant binding or account is unavailable. Maintain a verified rollback backup without enabling dual writes.
+2. Implement tenant-scoped organization/MTK, complex, building, block, floor and unit creation/edit/list operations with stable IDs, validation and audit; retain existing identifiers and scope each export.
+3. Persist company branding and optional employee assignment fields. Profile fields do not grant authorization. Persist scoped notifications/read state and keep account switching password-authenticated.
+4. Implement tariff models, comparative reports, expense planning, equipment and access policies, maintenance and staff role templates; verify cross-complex access and monetary invariants.
+5. Implement server/client separation, restricted API and database roles, transport security, backup/restore verification, and licensing with explicit provisioning. Do not expose a local database port or assume production network approval.
+6. Connect each approved visual form to its authorized operation and build/install from the same tested source; test empty, populated, reconnect, unauthorized and conflicting-write cases in disposable PostgreSQL fixtures before updating the real database.
+
+No customer data, database credentials, migration keys, backup files or setup binaries may be committed.

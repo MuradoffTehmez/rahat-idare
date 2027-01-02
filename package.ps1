@@ -8,7 +8,7 @@ rustc -C link-arg=brand.o --edition 2021 -C linker=clang -L native=gcc -O uninst
 if($LASTEXITCODE){throw 'uninstall.rs'}
  # Optional local installer contact configuration is excluded from Git.
  $supportFile=Join-Path $PSScriptRoot 'installer-support.local.json'
- $oldPrimary=$env:GS_SUPPORT_PRIMARY; $oldSecondary=$env:GS_SUPPORT_SECONDARY; $oldPg=$env:GS_POSTGRES_SETUP; $env:GS_POSTGRES_SETUP=if($PostgresPreview){'1'}else{'0'}
+ $oldPrimary=$env:GS_SUPPORT_PRIMARY; $oldSecondary=$env:GS_SUPPORT_SECONDARY; $oldPg=$env:GS_POSTGRES_SETUP; $env:GS_POSTGRES_SETUP='1'
  try{
      if(Test-Path -LiteralPath $supportFile){
          $support=Get-Content -LiteralPath $supportFile -Raw -Encoding UTF8 | ConvertFrom-Json

@@ -1,5 +1,6 @@
 use super::*;
 pub const ACTIONS:&[&str]=&["units","accounts","pdf","reveal","cards","infrastructure","payments","pay","invoice","reverse","report","export","audit","settings","backup","edit","bills.view","debt.view","rates.view","cards.export","payments.export","bills.export","debt.export","units.export","audit.export","accounts.export","infrastructure.export","rates.export","units.create","rates.create","rates.edit","bills.create"];
+#[cfg(test)]
 pub fn profile(db:&mut Db,a:&V,actor:&str,admin:bool)->Result<V>{
  let read=|db:&Db|->Result<V>{
   Ok(db.query_row("select u.name,u.role,coalesce(s.display,u.name),coalesce(p.first_name,''),coalesce(p.last_name,''),coalesce(p.job_title,''),coalesce(p.avatar,''),coalesce(s.created,''),coalesce(s.last_login,'') from users u left join staff_info s on s.name=u.name left join staff_profile p on p.name=u.name where u.name=?",[actor],|r|Ok(json!({"username":r.get::<_,String>(0)?,"role":r.get::<_,String>(1)?,"display":r.get::<_,String>(2)?,"first":r.get::<_,String>(3)?,"last":r.get::<_,String>(4)?,"title":r.get::<_,String>(5)?,"avatar":r.get::<_,String>(6)?,"created":r.get::<_,String>(7)?,"lastLogin":r.get::<_,String>(8)?})))?)
@@ -23,6 +24,7 @@ pub fn profile(db:&mut Db,a:&V,actor:&str,admin:bool)->Result<V>{
  tx.execute("insert into audit(actor,action,detail) values(?,'profile','Profil yeniləndi')",[actor])?;
  tx.commit()?;read(db)
 }
+#[cfg(test)]
 pub fn admin(db:&mut Db,a:&V,actor:&str)->Result<V>{
  let op=a["op"].as_str().unwrap_or("");
  if op=="staff"{return rows(db,"select u.name,u.role,coalesce((select group_concat(action) from rights where name=u.name),''),coalesce(s.display,u.name),coalesce(s.active,1),s.created,s.last_login,coalesce(p.first_name,''),coalesce(p.last_name,''),coalesce(p.job_title,''),coalesce((select hours from staff_session_policy where name=u.name),24) from users u left join staff_info s on u.name=s.name left join staff_profile p on u.name=p.name order by u.name")}

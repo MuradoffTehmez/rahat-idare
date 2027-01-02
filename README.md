@@ -21,7 +21,7 @@ Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödəniş
 - Administrator və əməkdaşların yaradılması, redaktəsi, parol sıfırlama, fərdi əməliyyat icazələri və Supervayzer, Mühasib, RFID operatoru, Auditor, Baxış istifadəçisi rol şablonları. Şablonlar seçilən icazələri göstərir; yalnız administrator saxladıqda tətbiq olunur. RFID qeydiyyatı administratora məxsusdur.
 - Standart 24 saatlıq sürüşən fəaliyyətsizlik müddəti: real istifadə və yenidən açılış müddəti uzadır, fon yenilənməsi uzatmır. Administrator tərəfindən 1–168 saat seçimi və sessiyanın ləğvi; status/rol/şifrə dəyişikliyi əvvəlki sessiyanı etibarsız edir.
 - Təhlükəsizlik və audit bölməsi: uğurlu/uğursuz girişlər, çıxış, sessiya bərpası və ləğvi, parol dəyişikliyi və icazə rəddi; təhlükəsizlik və uçot üzrə filter, son 24 saatın göstəriciləri. Şifrə və token jurnala yazılmır.
-- Lokal SQLite bazası, ehtiyat nüsxə və şifrəli məlumat paketi; əvvəlki profil cədvəli olmayan arxivlərə uyğunluq.
+- PostgreSQL bazası, ehtiyat nüsxə və şifrəli məlumat paketi; əvvəlki arxivlər yalnız ayrıca miqrasiya aləti ilə oxunur.
 - RFID kart reyestrinin Excel mənbəyindən yoxlanması və sinxronizasiyası.
 - Açıq, tünd, Matrix və mavi mövzular; şrift ölçüsü və şüşə effekti. Cədvəl sıxlığı, zebra, standart sətir sayı və istifadəçiyə məxsus sütun seçimi.
 - Cədvəllərdə kontekst menyusu: aç/redaktə et (icazəyə uyğun), xana/sətir kopyalama, bütün qeydlərdə axtarış, cari səhifədə filtr, sıralama, görünən sütunlar, yenilə və icazəli Excel ixracı. Ümumi proqram səthində Ctrl+A və sistemin standart sağ klik menyusu məhdudlaşdırılıb; mətn xanalarında normal davranış qorunur.
@@ -35,7 +35,7 @@ Portal arxivi, ay sonu hesabatı, fiziki RFID inteqrasiyası və istehsalat qəb
 
 ### V5 reyestrinin canlı izlənməsi (yalnız administrator)
 
-RFID bölməsində **V5 Excel reyestrini seç** düyməsi ilə mövcud, təsdiqlənmiş yerli reyestri seçin. Rahat Bina və BAS-IP ilə işləyən mövcud V5 köməkçisi kartı oxuyur, qeydiyyatı təsdiqləyir və Excel-i saxlayır. Rahat İdarə administrator sessiyasında fayldakı dəyişiklikləri hər saniyə yoxlayır, yazılma başa çatdıqdan sonra UID, mənzil və giriş qruplarını yoxlayıb yalnız öz SQLite reyestrinə sinxronlaşdırır. Orijinal Excel-ə yazmır, cihazlara giriş icazəsi vermir və hesab parollarını saxlamır. Operator və nəzarətçi bu sinxronizasiyanı başlada və ya idarə edə bilməz.
+RFID bölməsində **V5 Excel reyestrini seç** düyməsi ilə mövcud, təsdiqlənmiş yerli reyestri seçin. Rahat Bina və BAS-IP ilə işləyən mövcud V5 köməkçisi kartı oxuyur, qeydiyyatı təsdiqləyir və Excel-i saxlayır. Rahat İdarə administrator sessiyasında fayldakı dəyişiklikləri hər saniyə yoxlayır, yazılma başa çatdıqdan sonra UID, mənzil və giriş qruplarını yoxlayıb yalnız öz PostgreSQL reyestrinə sinxronlaşdırır. Orijinal Excel-ə yazmır, cihazlara giriş icazəsi vermir və hesab parollarını saxlamır. Operator və nəzarətçi bu sinxronizasiyanı başlada və ya idarə edə bilməz.
 
 Həmçinin **Yerli jurnal oxunuşu** vasitəsilə administrator oxuyucunun TSV jurnalını seçə və yeni UID-ləri qəbul reyestrinə avtomatik yaza bilər. Qəbul reyestri kartlara mənzil və ya giriş icazəsi təyin etmir. Canlı cihaz və V5 köməkçisinin bağlantısı fiziki şəbəkədə ayrıca sınaqdan keçirilməlidir.
 

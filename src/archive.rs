@@ -134,6 +134,7 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  }
  Ok(json!({"total":count,"rows":result,"sums":sums}))
 }
+#[cfg(test)]
 pub fn export(d:&Db,v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool,dir:&Path)->Result<V>{
  let mut req=a.clone();let kind=req["kind"].as_str().unwrap_or("").to_owned();
  let perm=match kind.as_str(){"Fakturalar"=>"bills.export","Borclar"|"Tutuşdurma"=>"debt.export","Mədaxil"=>"payments.export","Xidmətlər"=>"rates.export","Mənzillər"|"Əmlaklar"|"Mərtəbələr"=>"units.export","Sakinlər"|"Sakin hesabları"|"Hesab girişləri"=>"accounts.export","RFID kartları"|"Əlavə RFID kartları"|"Admin kartları"|"Əməliyyat jurnalı"=>"cards.export","Cihazlar"|"Giriş qrupları"|"Sistem strukturu"=>"infrastructure.export",_=>"export"};
