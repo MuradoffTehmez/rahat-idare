@@ -47,8 +47,8 @@
   const ph=node('div',undefined,'header-account-summary');ph.append(node('strong',fullName||name),node('small',name+' · '+role),node('span','Cari hesab','settings-badge'));pp.append(ph)
   function action(label,k,fn){const b=node('button',undefined,'header-menu-action');b.type='button';b.append(icon(k),node('span',label));b.onclick=async()=>{pp.hidePopover();try{await fn()}catch(e){onError?.(e)}};return b}
   pp.append(action('Profilim','profile',onProfile),action('Şifrəni dəyiş','key',onPassword))
-  const group=node('div',undefined,'header-account-group');group.append(node('small','HESABLAR'),node('p','Başqa hesaba keçəndə cari sessiya bitir; yeni şifrə tələb olunur.','header-account-note'))
-  for(const account of remembered.filter(v=>v!==name))group.append(action('Keç: '+account,'switch',()=>onSwitch(account,'switch')))
+  const group=node('div',undefined,'header-account-group');group.append(node('small','BU KOMPÜTERDƏKİ HESABLAR'),node('p','Hesabı seçin. Giriş üçün şifrə yenidən tələb olunur.','header-account-note'))
+  for(const account of remembered.filter(v=>v!==name))group.append(action(account,'user',()=>onSwitch(account,'switch')))
   group.append(action('Hesab dəyiş','switch',()=>onSwitch('','switch')),action('Hesab əlavə et','add',()=>onSwitch('','add')));pp.append(group,action('Çıxış et','exit',onLogout))
   placeholder.replaceWith(controls);paintNotices()
  }

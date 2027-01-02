@@ -452,15 +452,15 @@ const btn=(a,t,v='',c='')=>'<button type="button" class="'+c+'" data-a="'+a+'" d
 const dlg=document.createElement('dialog');document.body.append(dlg)
 function form(op,title,fields,ok='Yadda saxla'){delete dlg.dataset.tableRefresh;dlg.scrollTop=0;dlg.innerHTML='<h2>'+title+'</h2><form data-op="'+op+'">'+fields+'<footer><button>'+ok+'</button></footer></form>';hydrateDateFields(dlg);dlg.showModal()}
 function notify(e){if(role)headerUi.record(e);let el=document.createElement('div');el.className='toast';el.textContent=e;document.body.append(el);el.onclick=()=>el.remove();setTimeout(()=>el.remove(),8000)}
-let authFirst=false,authMode='login',authPreset=null,authPrevious='',signingOut=false,sessionEpoch=0;
+let authFirst=false,authMode='login',authPreset=null,authPrevious='',authRemember=false,signingOut=false,sessionEpoch=0;
 function paintAuth(){
  main.dataset.page='auth';main.removeAttribute('data-table-workspace');main.removeAttribute('data-printing');
  main.innerHTML=authUi.render(authFirst,authMode,isolated,Boolean(authPrevious));
  const form=main.querySelector('form'),saved=localStorage.getItem('rahat.rememberName');authUi.bindCode(form);
- if(!authFirst&&authMode==='login'){const candidate=authPreset===null?saved:authPreset;if(candidate){form.elements.name.value=candidate;form.elements.rememberName.checked=candidate===saved||headerUi.accounts(localStorage).includes(candidate)}}
+ if(!authFirst&&authMode==='login'){const candidate=authPreset===null?saved:authPreset;if(candidate){form.elements.name.value=candidate;form.elements.rememberName.checked=authRemember||candidate===saved||headerUi.accounts(localStorage).includes(candidate)}}
 }
 async function login(){
- headerUi.reset();resetLocalScope();document.querySelectorAll('.toast').forEach(n=>n.remove());authPreset=null;authPrevious='';
+ headerUi.reset();resetLocalScope();document.querySelectorAll('.toast').forEach(n=>n.remove());authPreset=null;authPrevious='';authRemember=false;
  isolated=await call('isolated');authFirst=await call('status');authMode='login'
  if(!authFirst){const saved=await call('resume');if(saved){name=saved.name;role=saved.role;grants=await call('me');applyTablePreferences();tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return}}
  paintAuth()
@@ -475,14 +475,22 @@ async function openMyProfile(){
 function openAccountSwitch(preset='',mode='switch'){
  if(!role||signingOut)return
  const title=mode==='add'?'Hesab əlavə et':'Hesab dəyiş'
- form('accountSwitch',title,'<p>Cari hesab: <strong>'+esc(name)+'</strong></p><p>Başqa mövcud hesaba daxil olmaq üçün istifadəçi adını seçin və davam edin. Geri qayıtsanız cari sessiya açıq qalacaq.</p>'+field('name','text',preset,false),'Davam et')
+ const remembered=headerUi.accounts(localStorage).filter(account=>account!==name)
+ const description='<p>Cari hesab: <strong>'+esc(name)+'</strong></p><p>Başqa hesaba keçid yalnız təsdiqdən sonra cari sessiyanı bağlayır. Şifrə saxlanmır.</p>'
+ if(mode==='switch'&&!preset){
+  form('accountSwitch',title,description+(remembered.length?'<label>Yadda saxlanmış hesab<select name="name" required>'+opts(remembered,'')+'</select></label>':'<p>Yadda saxlanmış başqa hesab yoxdur. Əlavə etmək üçün aşağıdakı düyməni seçin.</p>'),'Davam et')
+  if(!remembered.length)dlg.querySelector('footer button').hidden=true
+  const add=document.createElement('button');add.type='button';add.className='soft';add.textContent='Hesab əlavə et';add.onclick=()=>{dlg.close();openAccountSwitch('','add')};dlg.querySelector('footer').prepend(add)
+ }else{
+  form('accountSwitch',title,description+'<p>'+(mode==='add'?'Digər mövcud hesabınızla daxil olun və istifadəçi adını yadda saxlayın.':'Seçilmiş hesabla daxil olmaq üçün davam edin.')+'</p>'+(mode==='switch'&&preset?'<label>Seçilmiş hesab<input name="name" value="'+esc(preset)+'" readonly required></label>':field('name','text',preset,true))+(mode==='add'?'<input type="hidden" name="remember" value="yes">':''),'Davam et')
+ }
  const cancel=document.createElement('button');cancel.type='button';cancel.className='soft';cancel.textContent='← Geri qayıt';cancel.onclick=()=>dlg.close();dlg.querySelector('footer').prepend(cancel)
 }
-async function leaveAccount(preset){
+async function leaveAccount(preset,remember=false){
  if(signingOut||!role)return
  signingOut=true
  try{
-  const previous=name;await call('logout');authPrevious=preset===null?'':previous
+  const previous=name;await call('logout');authPrevious=preset===null?'':previous;authRemember=remember
   sessionEpoch++;fillGeneration++;resetLocalScope();clearTimeout(timer);myProfile=null;back='';if(dlg.open)dlg.close()
   document.querySelectorAll('dialog.inspector').forEach(p=>{p.close();p.remove()});document.querySelectorAll('.toast').forEach(n=>n.remove());headerUi.reset()
   snap=null;grants=[];staff=[];lastConflict='';data={};pending=[];sheet=null;role=name=search=block=filter=focus='';tab='o';page=0;kind='Fakturalar';onlyMissing=false;from=mo+'-01';to=today;af=at=auditCategory=securityEvent='';securityPanel='accounts';authFirst=false;authMode='login';authPreset=preset;paintAuth()
@@ -631,7 +639,7 @@ document.onclick=async e=>{
  try{
  if(a==='authMode'&&!role&&!authFirst){authMode=['register','activate'].includes(v)?v:'login';paintAuth();return}
  if(a==='authTogglePassword'&&!role){const input=main.querySelector('input[name="'+(v==='confirmPw'?'confirmPw':'pw')+'"]');if(input){const show=input.type==='password';input.type=show?'text':'password';el.title=show?'Şifrəni gizlət':'Şifrəni göstər';el.setAttribute('aria-pressed',String(show));el.setAttribute('aria-label',show?'Şifrəni gizlət':'Şifrəni göstər')}return}
- if(a==='authReturn'&&!role&&authPrevious){authPreset=authPrevious;authMode='login';paintAuth();main.querySelector('input[name=pw]')?.focus();return}
+ if(a==='authReturn'&&!role&&authPrevious){authPreset=authPrevious;authRemember=false;authMode='login';paintAuth();main.querySelector('input[name=pw]')?.focus();return}
  if(a==='authHelp'&&!role){authMode='help';paintAuth();return}
  if(a==='inviteList'&&role==='admin'){await inviteList();return}
  if(a==='inviteCreate'&&role==='admin'){if(!v)return;if(dlg.open)dlg.close();form('inviteCreate','Müraciəti təsdiqlə',settingsCenter.inviteFields(field,descriptions),'Təsdiqlə və 15 dəqiqəlik kod yarat');const f=dlg.querySelector('form');f.elements.name.value=v;f.elements.name.readOnly=true;settingsCenter.bindPermissions(f);return}
@@ -724,7 +732,7 @@ document.onsubmit=async e=>{
  const status=el.querySelector('[role=alert]'),caption=button.textContent
  if(status){status.textContent='';button.textContent='Yoxlanılır…';el.setAttribute('aria-busy','true')}
  try{
- if(op==='accountSwitch'){await leaveAccount(String(v.name||'').trim());return}
+ if(op==='accountSwitch'){await leaveAccount(String(v.name||'').trim(),v.remember==='yes');return}
  if(op==='registrationRequest'){if(v.pw!==v.confirmPw)throw 'Şifrələr eyni olmalıdır.';await call(op,v);authMode='activate';paintAuth();notify('Müraciət göndərildi. Administratorun təsdiqini və aktivləşdirmə kodunu gözləyin.');return}
  if(op==='recoveryRequest'){await call(op,v);authMode='login';paintAuth();notify('Müraciət qəbul edildi. Hesab mövcuddursa administratora təqdim olunacaq.');return}
  if(op==='registerInvite'){const username=await call(op,{invite:authUi.code(el)});authMode='login';paintAuth();main.querySelector('input[name=name]').value=String(username);notify('Hesab aktivləşdirildi. Seçdiyiniz şifrə ilə daxil olun.');return}
@@ -732,7 +740,7 @@ document.onsubmit=async e=>{
   if(op!=='login'&&v.pw!==v.confirmPw)throw 'Şifrələr eyni olmalıdır.'
   if(op==='init')await call(op,{name:v.name,pw:v.pw})
   role=await call('login',{name:v.name.trim(),pw:v.pw});name=v.name.trim()
-  if(op==='login'){headerUi.remember(localStorage,name,Boolean(v.rememberName));if(v.rememberName)localStorage.setItem('rahat.rememberName',name);else localStorage.removeItem('rahat.rememberName')}authPreset=null;authPrevious=''
+  if(op==='login'){headerUi.remember(localStorage,name,Boolean(v.rememberName));if(v.rememberName)localStorage.setItem('rahat.rememberName',name);else localStorage.removeItem('rahat.rememberName')}authPreset=null;authPrevious='';authRemember=false
   grants=await call('me');applyTablePreferences();tab=visible('o')?'o':visible('u')?'u':'z';local=false;await refresh();return
  }
  if(op==='inviteCreate'){v.rights=new FormData(el).getAll('right');inviteResult(await call(op,v));return}
