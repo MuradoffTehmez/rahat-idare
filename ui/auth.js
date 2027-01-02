@@ -14,7 +14,7 @@
         })
     }
     function code(form){return Array.from(form.querySelectorAll('[data-otp]'),x=>x.value).join('')}
-    function render(first = false, mode = 'login', isolated = false) {
+    function render(first = false, mode = 'login', isolated = false, previous = false) {
         const register = !first && mode === 'register', activate = !first && mode === 'activate', help=!first&&mode==='help'
         const title = first ? 'İlk administrator' : register ? 'Qeydiyyat müraciəti' : activate ? 'Hesabı aktivləşdir' : help?'Şifrəni bərpa et':'Xoş gəlmisiniz'
         const desc = first ? 'Bu kompüterin ilk administrator hesabını yaradın.' : register ? 'Məlumatlarınızı və şifrənizi seçin. Administrator müraciəti təsdiqləyəcək.' : activate ? 'Administratorun verdiyi birdəfəlik səkkizrəqəmli kodu daxil edin.' : help?'Hesabınızın şifrəsini sıfırlamaq üçün İKT Departamentinə müraciət edin.':'İdarəetmə panelinə keçmək üçün hesabınıza daxil olun.'
@@ -25,7 +25,7 @@
         const options = !first && !register && !activate && !help ? '<div class="auth-options"><label><input name="rememberName" type="checkbox"> İstifadəçi adını yadda saxla</label><button type="button" class="link" data-a="authHelp">Şifrəni unutmusunuz?</button></div>' : ''
         const op=first?'init':register?'registrationRequest':activate?'registerInvite':help?'recoveryRequest':'login'
         const condition=register?'Müraciət giriş hüququ yaratmır. Şifrə yalnız qorunan heş kimi saxlanılır.':activate?'Kod 15 dəqiqə etibarlıdır, yalnız bir dəfə istifadə edilir.':help?'Müraciət yerli administrator panelində görünür. Mövcud şifrə açıqlanmır.':'Giriş yalnız səlahiyyətli əməkdaşlara açıqdır. Məlumatlar yerli bazada saxlanılır.'
-        return '<section class="login corporate-auth" data-auth-mode="' + (first ? 'init' : mode) + '">' + hero + '<div class="sign auth-form"><small class="auth-eyebrow">RAHAT İDARƏ / İŞÇİ PORTALI</small><h2>' + title + '</h2><p class="auth-description">' + desc + '</p>' + tabs + '<form data-op="' + op + '">' + fields + options + '<p role="alert" class="error"></p><button type="submit" class="auth-submit">' + (first ? 'Administrator yarat' : register ? 'Müraciət göndər' : activate ? 'Hesabı aktivləşdir' : help?'Bərpa müraciəti göndər':'Daxil ol →') + '</button></form><p class="auth-condition">' + condition + '</p><div class="auth-foot"><span>İKT dəstəyi</span><span>' + (isolated ? 'SINAQ · ayrıca baza' : 'Windows x64 · Oflayn') + '</span></div></div></section>'
+        return '<section class="login corporate-auth" data-auth-mode="' + (first ? 'init' : mode) + '">' + hero + '<div class="sign auth-form"><small class="auth-eyebrow">RAHAT İDARƏ / İŞÇİ PORTALI</small><h2>' + title + '</h2><p class="auth-description">' + desc + '</p>' + tabs + '<form data-op="' + op + '">' + fields + options + '<p role="alert" class="error"></p><button type="submit" class="auth-submit">' + (first ? 'Administrator yarat' : register ? 'Müraciət göndər' : activate ? 'Hesabı aktivləşdir' : help?'Bərpa müraciəti göndər':'Daxil ol →') + '</button></form><p class="auth-condition">' + condition + '</p>' + (!first&&previous?'<button type="button" class="soft auth-return" data-a="authReturn">← Əvvəlki hesabla daxil ol</button>':'') + '<div class="auth-foot"><span>İKT dəstəyi</span><span>' + (isolated ? 'SINAQ · ayrıca baza' : 'Windows x64 · Oflayn') + '</span></div></div></section>'
     }
     const api = { render, bindCode, code }
     if (typeof module === 'object' && module.exports) module.exports = api; else root.authUi = api

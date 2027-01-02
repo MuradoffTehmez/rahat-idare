@@ -89,7 +89,9 @@ const ownProfile=Settings.profileFields({username:'demo',first:'<script>',title:
 assert(ownProfile.includes('&lt;script&gt;')&&ownProfile.includes('readonly')&&!ownProfile.includes('name="role"'))
 const mock={name:'demo',role:'reviewer',admin:false,btn:(a,t)=>'<button>'+t+'</button>',appearance:'',backup:'',transfer:'',rfid:'',audit:false}
 assert(!Settings.render(mock).includes('Administrator əlavə et'))
-assert(Settings.render({...mock,admin:true,role:'admin'}).includes('Administrator əlavə et'))
+const adminSettings=Settings.render({...mock,admin:true,role:'admin',audit:true})
+assert(adminSettings.includes('Hesablar və rollar')&&!adminSettings.includes('Administrator əlavə et'))
+assert(!adminSettings.includes('Ümumi audit'))
 const unsafeProfile={name:'<img src=x onerror=alert(1)>',profile:{first:'<img src=x onerror=alert(1)>',title:'<svg onload=alert(1)>',avatar:'data:image/svg+xml;base64,AAAA'}}
 const settingsHtml=Settings.render({...mock,...unsafeProfile});assert(!settingsHtml.includes('onerror')&&!settingsHtml.includes('onload')&&!settingsHtml.includes('data:image/svg'));assert(settingsHtml.includes('data-settings-name'))
 assert.match(Settings.staffCards([['demo','reviewer','','Demo',2,'','','A','B','Auditor']],'admin',mock.btn,{}),/Bloklanmış/)
@@ -119,8 +121,9 @@ assert.match(css,/\.settings-dashboard>\.settings-appearance\{flex:1 0 100%/)
 console.log('Compact account forms and full-width appearance controls passed')
 
 const appSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8')
+assert(appSource.includes("btn('addAdmin','Administrator əlavə et'")&&appSource.includes("securityPanel==='accounts'&&role==='admin'"))
 assert(!appSource.includes('esc(block)')&&!appSource.includes("esc(block||'Bütün bloklar')"))
-assert.match(appSource,/printBlock\.textContent=block/)
+assert.match(appSource,/printBlock\.textContent=\(localScopePage\(\)\|\|tab===\x27o\x27\?scopeLabel\(\):block\)/)
 assert.match(appSource,/reportBlock\.textContent=block\|\|/)
 console.log('Block filter labels assigned through textContent')
 assert.match(appSource,/!event\.isTrusted/)

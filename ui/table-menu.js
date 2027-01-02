@@ -27,14 +27,29 @@
  function restoreColumns(container,name){try{for(const t of container.querySelectorAll("table[data-table-key]")){if(t.closest("form"))continue;const key=columnKey(t,name);if(!key)continue;const headers=Array.from(t.tHead.rows[0].cells),hidden=validHidden(JSON.parse(localStorage.getItem(key)),headers.length);for(const i of hidden){headers[i].hidden=true;for(const row of rows(t))if(row.cells[i])row.cells[i].hidden=true;getState(t).columns.add(i)}}}catch(_){}}
  function saveColumns(t){try{const key=columnKey(t,root.tableContextActions?.currentUser?.());if(!key||t.closest("form"))return;const headers=Array.from(t.tHead.rows[0].cells);localStorage.setItem(key,JSON.stringify(headers.flatMap((h,i)=>h.hidden?[i]:[])))}catch(_){}}
  function resetColumns(name){try{for(const k of Object.keys(localStorage))if(k.startsWith(prefix(name)))localStorage.removeItem(k)}catch(_){}}
+ function applyLocalFilters(t){
+  const state=getState(t),query=(state.searchText||'').toLocaleLowerCase('az')
+  for(const row of rows(t)){const matches=!query||Array.from(row.cells).some(c=>!c.hidden&&textOf(c).toLocaleLowerCase('az').includes(query));row.hidden=!matches||Boolean(state.filter&&textOf(row.cells[state.filter.index])!==state.filter.value)}
+  const count=t.closest('.report-table')?.querySelector('.compact-table-count');if(count)count.textContent=rows(t).filter(r=>!r.hidden).length+' / '+rows(t).length+' sətir'
+ }
+ function mountCompactTable(wrap){
+  if(!wrap||wrap.querySelector('.compact-table-tools'))return
+  const t=wrap.querySelector('table');if(!t||t.dataset.tableKey)return
+  const bar=element('div','','compact-table-tools'),label=element('label','Axtarış'),input=element('input');input.type='search';input.placeholder='Cədvəldə axtar';input.setAttribute('aria-label','Cədvəldə axtar');label.append(input)
+  const count=element('span','','compact-table-count');count.setAttribute('aria-live','polite')
+  const reset=element('button','Sıfırla','soft'),cols=element('button','Sütunlar','soft');reset.type=cols.type='button'
+  input.oninput=()=>{getState(t).searchText=input.value.trim();applyLocalFilters(t)}
+  reset.onclick=()=>{input.value='';getState(t).searchText='';getState(t).filter=null;wrap.querySelector('.table-filter-info')?.remove();applyLocalFilters(t)}
+  cols.onclick=()=>columns(t,()=>{})
+  bar.append(label,count,reset,cols);const scroll=element('div','','compact-table-scroll');scroll.append(t);wrap.append(scroll);wrap.prepend(bar);applyLocalFilters(t)
+ }
  function filterTable(t,index,value){
-  const state=getState(t);state.filter={index,value}
-  for(const r of rows(t))r.hidden=textOf(r.cells[index])!==value
+  const state=getState(t);state.filter={index,value};applyLocalFilters(t)
   const wrap=t.closest('.scroll')||t.parentElement
   wrap.querySelector(':scope > .table-filter-info')?.remove()
   const bar=element('div','','table-filter-info')
   bar.append(element('span','Cari səhifə: '+rows(t).filter(r=>!r.hidden).length+' / '+rows(t).length+' sətir'))
-  const clear=element('button','Filtri təmizlə','soft');clear.type='button';clear.onclick=()=>{getState(t).filter=null;for(const r of rows(t))r.hidden=false;bar.remove()};bar.append(clear)
+  const clear=element('button','Filtri təmizlə','soft');clear.type='button';clear.onclick=()=>{getState(t).filter=null;applyLocalFilters(t);bar.remove()};bar.append(clear)
   wrap.prepend(bar)
  }
  function closeButton(p){
@@ -146,7 +161,7 @@
   on(document,'keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();close();return}if(!panel.contains(ev.target))return;const buttons=Array.from(panel.querySelectorAll('button')),at=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){ev.preventDefault();buttons[ev.key==='Home'?0:ev.key==='End'?buttons.length-1:(at+(ev.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}if(ev.key==='Tab')close()})
  }
  function sortTable(t,index,direction){for(const b of t.tBodies){const list=Array.from(b.rows);list.sort((a,c)=>direction*compare(textOf(a.cells[index]),textOf(c.cells[index])));b.append(...list)}}
- const api={compare,textOf,rowValues,searchValue,restoreColumns,resetColumns,validHidden}
+ const api={compare,textOf,rowValues,searchValue,restoreColumns,resetColumns,validHidden,mountCompactTable}
  if(typeof module==='object'&&module.exports)module.exports=api
  else{root.tableMenu=api;document.addEventListener('contextmenu',openMenu,true)}
 })(globalThis)

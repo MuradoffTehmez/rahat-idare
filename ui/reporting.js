@@ -16,6 +16,8 @@
   const methods=Object.entries(p.reduce((a,r)=>{const k=String(r[7]||'Digər');a[k]=(a[k]||0)+Number(r[3]||0);return a},Object.create(null))).sort((a,b)=>b[1]-a[1])
   return {opening,billed,paid,closing:opening+billed-paid,invoiceCount:b.length,paymentCount:p.length,currentDue:sum(b,8),currentAllocated:sum(b,7),closedCount:b.filter(r=>Number(r[8])===0).length,openCount:b.filter(r=>Number(r[8])>0).length,methods,transactions:p}
  }
+ function scopeUnits(units,scope={}){return units.filter(r=>(!scope.complex||String(r[2]||'').trim()===scope.complex)&&(!scope.building||String(r[3]||'').trim()===scope.building)&&(!scope.block||String(r[4]||'').trim()===scope.block))}
+ const scopeValues=(units,i)=>[...new Set(units.map(r=>String(r[i]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'az',{numeric:true}))
  function buildings(units,bills,payments){
   const groups=new Map(),byId=new Map()
   for(const u of units){const key=JSON.stringify([u[2]||'Təyin edilməyib',u[3]||'—',u[4]||'—'])
@@ -31,7 +33,7 @@
  function hero(title,subtitle){const box=el('div',undefined,'report-hero');const left=el('div');left.append(el('small','CAHAN İNŞAAT MMC · RAHAT İDARƏ'),el('h2',title),el('p',subtitle));box.append(left,el('span','● Yerli idarəetmə','settings-badge'));return box}
  function heading(title,note){const h=el('div',undefined,'report-subheading');h.append(el('h3',title));if(note)h.append(el('p',note));return h}
  function metrics(entries){const box=el('div',undefined,'cards report-metrics');for(const [key,value] of entries){const item=el('article',undefined,financeUi.cardClass(key,value));item.append(el('span',key),el('strong',value));box.append(item)}return box}
- function table(headers,rows,empty){const block=el('div',undefined,'report-table');if(!rows.length){block.append(el('p',empty||'Məlumat yoxdur','muted'));return block};const t=el('table'),head=el('thead'),row=el('tr');headers.forEach(h=>row.append(el('th',h)));head.append(row);const body=el('tbody');for(const values of rows){const tr=el('tr');for(const v of values)tr.append(el('td',v));body.append(tr)}t.append(head,body);block.append(t);return block}
+ function table(headers,rows,empty){const block=el('div',undefined,'report-table');if(!rows.length){block.append(el('p',empty||'Məlumat yoxdur','muted table-empty-message'),el('small','Məlumat əlavə edildikdə burada görünəcək.','muted'));return block};const t=el('table'),head=el('thead'),row=el('tr');headers.forEach(h=>row.append(el('th',h)));head.append(row);const body=el('tbody');for(const values of rows){const tr=el('tr');for(const v of values)tr.append(el('td',v));body.append(tr)}t.append(head,body);block.append(t);globalThis.tableMenu?.mountCompactTable(block);return block}
  function panel(title,note,child){const p=el('article',undefined,'report-panel');p.append(heading(title,note),child);return p}
  function bars(entries){const box=el('div',undefined,'report-bars'),max=Math.max(1,...entries.map(x=>Math.abs(x[1])));if(!entries.length)box.append(el('p','Bu dövrdə əməliyyat yoxdur','muted'));for(const [name,value] of entries){const row=el('div',undefined,'report-bar'),progress=el('progress');progress.max=max;progress.value=Math.abs(value);progress.setAttribute('aria-label',String(name));row.append(el('span',name),progress,el('strong',fmt(value)));box.append(row)}return box}
  const svgNode=(tag,attrs={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value] of Object.entries(attrs))e.setAttribute(key,String(value));return e}
@@ -40,8 +42,8 @@
   for(const [rows,amount,date,kind] of [[bills,6,4,'billed'],[payments.filter(active),3,4,'paid']])for(const row of rows){const key=String(row[date]||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(key))continue;const v=months.get(key)||{billed:0,paid:0};v[kind]+=Number(row[amount])||0;months.set(key,v)}
   const entries=[...months].sort(([a],[b])=>a.localeCompare(b)).slice(-6),box=el('div',undefined,'portfolio-trend')
   if(!entries.length){box.append(el('div','Yerli uçotda qrafik üçün əməliyyat yoxdur.','portfolio-empty'));return box}
-  const chart=svgNode('svg',{viewBox:'0 0 540 210',role:'img','aria-label':'Yerli aylıq faktura və aktiv ödənişlərin müqayisəsi'}),max=Math.max(1,...entries.flatMap(([,v])=>[v.billed,v.paid])),x=i=>42+(entries.length===1?225:i*450/(entries.length-1)),y=v=>170-145*Math.max(0,v)/max
-  for(const n of [0,.25,.5,.75,1]){chart.append(svgNode('line',{x1:40,x2:510,y1:y(max*n),y2:y(max*n),class:'chart-grid'}));const tick=svgNode('text',{x:37,y:y(max*n)-4,'text-anchor':'end',class:'chart-label'});tick.textContent=financeUi.amount(max*n/100);chart.append(tick)}
+  const chart=svgNode('svg',{viewBox:'0 0 540 210',role:'img','aria-label':'Yerli aylıq faktura və aktiv ödənişlərin müqayisəsi'}),max=Math.max(1,...entries.flatMap(([,v])=>[v.billed,v.paid])),x=i=>76+(entries.length===1?216:i*432/(entries.length-1)),y=v=>170-145*Math.max(0,v)/max
+  for(const n of [0,.25,.5,.75,1]){chart.append(svgNode('line',{x1:74,x2:518,y1:y(max*n),y2:y(max*n),class:'chart-grid'}));const tick=svgNode('text',{x:70,y:y(max*n)-4,'text-anchor':'end',class:'chart-label'});tick.textContent=new Intl.NumberFormat('az-AZ',{notation:'compact',maximumFractionDigits:1}).format(max*n/100);chart.append(tick)}
   for(const kind of ['billed','paid']){const pts=entries.map(([,v],i)=>[x(i),y(v[kind])]);if(pts.length>1){let path='M'+pts[0].join(' ');for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i],mid=(x0+x1)/2;path+=' C'+mid+' '+y0+' '+mid+' '+y1+' '+x1+' '+y1}chart.append(svgNode('path',{d:path,class:'chart-series '+kind,fill:'none'}))};pts.forEach(([cx,cy],i)=>{const point=svgNode('circle',{cx,cy,r:4,class:'chart-point '+kind});const title=svgNode('title');title.textContent=entries[i][0]+': '+fmt(entries[i][1][kind]);point.append(title);chart.append(point)})}
   entries.forEach(([m],i)=>{const t=svgNode('text',{x:x(i),y:193,'text-anchor':'middle',class:'chart-label'});t.textContent=azDate.display(m);chart.append(t)})
   box.append(chart);const legend=el('div',undefined,'chart-legend');legend.append(el('span','● Fakturalar','legend-billed'),el('span','● Ödənişlər','legend-paid'));box.append(legend);return box
@@ -55,21 +57,25 @@
   rows.forEach(([label,count],i)=>{const length=circumference*count/units.length,cls=shades[Math.min(i,shades.length-1)],seg=svgNode('circle',{cx:60,cy:60,r:42,fill:'none','stroke-width':13,'stroke-dasharray':length+' '+(circumference-length),'stroke-dashoffset':-offset,transform:'rotate(-90 60 60)',class:cls});offset+=length;const title=svgNode('title');title.textContent=label+': '+count;seg.append(title);chart.append(seg);const item=el('div',undefined,cls);item.append(el('span',label),el('strong',count+' · '+Math.round(100*count/units.length)+'%'));legend.append(item)})
   const total=svgNode('text',{x:60,y:57,'text-anchor':'middle',class:'chart-total'});total.textContent=String(units.length);const caption=svgNode('text',{x:60,y:73,'text-anchor':'middle',class:'chart-label'});caption.textContent='Əmlak';chart.append(total,caption);wrap.append(chart,legend);return wrap
  }
- function overview(box,{data,snap,can,visible}){
+ function overview(box,{data,snap,can,visible,scopeState={complex:"",building:"",block:""},onScopeChange}){
   const allUnits=data.u||[],allBills=data.b||[],allPayments=data.p||[]
   const names=can('units')?[...new Set(allUnits.map(r=>String(r[2]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'az')):[]
-  let scope=''
   function draw(){
-   const units=scope?allUnits.filter(r=>String(r[2]||'').trim()===scope):allUnits
-   const ids=new Set(units.map(r=>String(r[0])))
-   const bills=scope?allBills.filter(r=>ids.has(String(r[1]))):allBills,payments=scope?allPayments.filter(r=>ids.has(String(r[2]))):allPayments
+   const scope=can('units')?scopeState:{complex:'',building:'',block:''}
+   const activeScope=Boolean(scope.complex||scope.building||scope.block)
+   const units=scopeUnits(allUnits,scope),ids=new Set(units.map(r=>String(r[0])))
+   const bills=activeScope?allBills.filter(r=>ids.has(String(r[1]))):allBills,payments=activeScope?allPayments.filter(r=>ids.has(String(r[2]))):allPayments
    const local=period(bills,payments,'0000-01-01','9999-12-31'),groups=buildings(units,bills,payments)
    box.classList.add('company-dashboard')
-   const masthead=hero(scope||'Şirkət icmalı',scope?'Seçilmiş kompleksin yerli uçot göstəriciləri.':'İcazəli komplekslərin ümumi göstəriciləri.')
-   const tools=el('div',undefined,'dashboard-scope');const label=el('label','Baxış sahəsi');const select=el('select');select.setAttribute('aria-label','Kompleks seçimi')
-   const all=el('option','Bütün komplekslər');all.value='';select.append(all)
-   names.forEach(n=>{const o=el('option',n);o.value=n;select.append(o)})
-   select.value=scope;select.onchange=()=>{scope=names.includes(select.value)?select.value:'';draw()};label.append(select);tools.append(label);masthead.append(tools)
+   const masthead=hero(activeScope?[scope.complex,scope.building,scope.block].filter(Boolean).join(' / '):'Şirkət icmalı',activeScope?'Seçilmiş sahənin yerli uçot göstəriciləri.':'İcazəli komplekslərin ümumi göstəriciləri.')
+   if(can('units')){
+    const tools=el('div',undefined,'dashboard-scope scope-control-grid'),inComplex=scopeUnits(allUnits,{complex:scope.complex}),inBuilding=scopeUnits(inComplex,{building:scope.building})
+    function add(key,labelText,allText,values){const label=el('label',labelText),select=el('select');select.setAttribute('aria-label',labelText+' seçimi');const all=el('option',allText);all.value='';select.append(all);values.forEach(n=>{const o=el('option',n);o.value=n;select.append(o)});select.value=scope[key]||'';select.onchange=()=>{scope[key]=values.includes(select.value)?select.value:'';if(key==='complex'){scope.building='';scope.block=''}else if(key==='building')scope.block='';draw();onScopeChange?.()};label.append(select);tools.append(label)}
+    add('complex','Kompleks','Bütün komplekslər',names)
+    add('building','Bina','Bütün binalar',scopeValues(inComplex,3))
+    add('block','Blok','Bütün bloklar',scopeValues(inBuilding,4))
+    masthead.append(tools)
+   }
    box.replaceChildren(masthead)
    const kpis=[]
    if(can('units'))kpis.push(['Mənzil / əmlak',units.length],['Kompleks / MTK',new Set(units.map(r=>r[2]).filter(Boolean)).size],['Bloklar',new Set(units.map(r=>JSON.stringify([r[2],r[3],r[4]]))).size])
@@ -80,16 +86,16 @@
    if(can('units')&&units.length){
     const recorded=units.some(r=>String(r[9]||'').trim())
     if(recorded)analytics.append(panel('Əmlak vəziyyəti','Yerli reyestrdə qeyd edilmiş vəziyyətlər',propertyStatus(units)))
-    else{const rows=el('div',undefined,'dashboard-breakdown'),max=Math.max(1,...groups.map(g=>g.units));for(const g of groups){const row=el('div',undefined,'dashboard-breakdown-row'),bar=el('progress');bar.max=max;bar.value=g.units;bar.setAttribute('aria-label',g.complex+' / '+g.building+' / '+g.block);row.append(el('span',g.block==='—'?g.building:g.block),bar,el('strong',g.units));rows.append(row)}analytics.append(panel('Bloklar üzrə əmlak','Yerli reyestrdə faktiki əmlak sayı',rows))}
+    else{const rows=el('div',undefined,'dashboard-breakdown'),max=Math.max(1,...groups.map(g=>g.units));for(const g of groups){const row=el('div',undefined,'dashboard-breakdown-row'),bar=el('progress');bar.max=max;bar.value=g.units;bar.setAttribute('aria-label',g.complex+' / '+g.building+' / '+g.block);row.append(el('span',[g.complex,g.building,g.block].filter(v=>v!=='—').join(' / ')),bar,el('strong',g.units));rows.append(row)}analytics.append(panel('Bloklar üzrə əmlak','Yerli reyestrdə faktiki əmlak sayı',rows))}
    }
    if(analytics.children.length)box.append(analytics)
    if(can('units'))box.append(panel('Kompleks, bina və blok üzrə','Yerli mənzil reyestri',table(can('report')?['Kompleks / MTK','Bina','Blok','Mənzil','Hesablanıb','Ödənib','Borc']:['Kompleks / MTK','Bina','Blok','Mənzil'],groups.map(g=>can('report')?[g.complex,g.building,g.block,g.units,fmt(g.billed),fmt(g.allocated),fmt(g.due)]:[g.complex,g.building,g.block,g.units]),'Yerli mənzil reyestri boşdur.')))
-   if(!scope&&snap?.counts){const c=snap.counts,counts=['Sakin hesabları','RFID kartları','Admin kartları','Əlavə RFID kartları','Cihazlar','Giriş qrupları'].filter(k=>Object.hasOwn(c,k)).map(k=>[k,c[k]]);if(counts.length)box.append(heading('Reyestr və infrastruktur · arxiv','Portal/Excel arxivində icazəli mənbə qeydlərinin sayı.'),metrics(counts))}
-   if(!scope&&snap?.stats){const s=snap.stats,m=snap.match||{},received=Number(s['Ödənib']||0),billed=Number(s['Hesablanıb']||0)
+   if(!activeScope&&snap?.counts){const c=snap.counts,counts=['Sakin hesabları','RFID kartları','Admin kartları','Əlavə RFID kartları','Cihazlar','Giriş qrupları'].filter(k=>Object.hasOwn(c,k)).map(k=>[k,c[k]]);if(counts.length)box.append(heading('Reyestr və infrastruktur · arxiv','Portal/Excel arxivində icazəli mənbə qeydlərinin sayı.'),metrics(counts))}
+   if(!activeScope&&snap?.stats){const s=snap.stats,m=snap.match||{},received=Number(s['Ödənib']||0),billed=Number(s['Hesablanıb']||0)
     box.append(heading('Portal tarixçəsi','Mənbə tarixi: '+azDate.timestamp(snap.time)+' · Arxiv göstəriciləri yerli uçotla birləşdirilmir.'),metrics([['Arxiv fakturaları',snap.counts.Fakturalar??'—'],['Hesablanıb',fmt(billed)],['Ödənib',fmt(received)],['Borc',fmt(s['Qalıq'])],['Açıq fakturalar',s['Açıq faktura']??'—'],['Borclu əmlak',snap.counts.Borclar??'—'],['Yığım',billed?(100*received/billed).toFixed(2)+'%':'—']]))
     if(m.exact!==undefined)box.append(panel('Tutuşdurma','Əlaqəsiz qeydlər ümumi arxiv məbləğlərinə daxildir.',el('p',m.exact+' / '+(snap.counts.Borclar??'—')+' borc sətri uyğundur. Əlaqəsiz faktura: '+(m.invoices?.[3]??'—')+' · '+fmt(m.invoices?.[2])+' qalıq; əməliyyat: '+(m.payments??'—')+' · '+fmt(m.gross))))
    }
-   const actions=el('div',undefined,'actions report-actions');for(const [key,label] of [['u','Mənzillər'],['r','Ay sonu'],['rf','RFID kartları'],['infra','İnfrastruktur'],['quality','Məlumat keyfiyyəti']])if(visible(key)){const b=el('button',label,'soft');b.type='button';b.dataset.a='nav';b.dataset.v=key;actions.append(b)}if(actions.children.length)box.append(heading('Sürətli keçidlər'),actions)
+
   }
   draw()
  }
@@ -134,6 +140,6 @@
    if(!b?.total&&!p?.total)box.append(el('p','Seçilmiş tarix aralığında arxiv əməliyyatı yoxdur.','muted'))
   }catch(e){if(box.isConnected)loading.textContent=String(e)}
  }
- const api={monthBounds,period,buildings,overview,month,archiveMonth,archiveMonthTotals}
+ const api={monthBounds,period,buildings,scopeUnits,scopeValues,overview,month,archiveMonth,archiveMonthTotals}
  if(typeof module==='object'&&module.exports)module.exports=api;else root.reporting=api
 })(globalThis)

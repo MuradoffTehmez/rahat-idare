@@ -6,6 +6,8 @@ assert(register.includes('data-op="registrationRequest"')&&register.includes('na
 assert(!register.includes('name="role"')&&!register.includes('name="rights"'))
 assert(activate.includes('data-op="registerInvite"')&&(activate.match(/data-otp=/g)||[]).length===8&&!activate.includes('name="name"')&&!activate.includes('name="pw"'))
 assert(help.includes('data-op="recoveryRequest"'))
+assert(auth.render(false,'login',false,true).includes('data-a="authReturn"'))
+assert(!login.includes('data-a="authReturn"'))
 const mock={querySelectorAll:()=>Array.from('01234567',value=>({value}))};assert.equal(auth.code(mock),'01234567')
 const app=fs.readFileSync(__dirname+'/app.js','utf8'),css=fs.readFileSync(__dirname+'/style.css','utf8')
 assert(app.includes('authUi.bindCode(form)')&&app.includes('authUi.code(el)')&&app.includes("call('recoveryList')"))

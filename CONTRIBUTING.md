@@ -40,3 +40,7 @@ Bütün ekranlarda eyni korporativ vizual dil tətbiq edilir. İstifadəçi bir 
 - **Müştəri brendi:** administrator şirkət adı, proqramın görünən adı, kompleks adı və loqonu konfiqurasiya etməli; giriş, əsas menyu və Setup üçün eyni kimlik önizlənməlidir. Qalıcı dəyişikliklər təşkilat üzrə səlahiyyətli PostgreSQL konfiqurasiyasında saxlanmalıdır; müştərilər arasında qarışmamalıdır. Məhsulun hüquqi adı və müəlliflik məlumatı ayrıca qorunmalıdır.
 
 - **Kontekst menyusu:** sağ klik yalnız cədvəllərlə məhdud deyil. Digər bölmələrdə kontekstə uyğun yenilə, mətn kopyala, menyunu yığ/genişləndir, şrift ölçüsü və tam ekran seçimləri təqdim olunur. Redaktə sahələrinin standart mətn əməliyyatları və məxfi sahələrin qorunması saxlanmalıdır.
+
+- **Yuxarı panel və profil:** bildiriş və profil menyusu bütün bölmələrdə sabit komponentdir. Hesab dəyişərkən cari sessiya bitir, növbəti giriş şifrə tələb edir; yalnız könüllü yadda saxlanmış istifadəçi adları seçilə bilər. İş yeri, departament, kompleks və bina sahələri könüllü önizləmədir, backend qoşulana qədər profil məlumatına yazılmır. Görünüş seçimləri və sıfırlama məlumat bazasını dəyişməməlidir.
+
+- **Sadə naviqasiya:** əsas bölmələr üçün yan menyu əsas keçid yeridir. Ayarlar kartları yalnız aidiyyəti iş axınını açır; alt ekranlarda bir qayıtma keçidi kifayətdir. Audit, RFID, İcmal və dəstək ekranlarında təkrar ümumi keçidlər deyil, kontekstə uyğun funksional əməliyyatlar saxlanılır.

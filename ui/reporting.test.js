@@ -77,3 +77,7 @@ async function rfidCaptureControls(){
 }
 rfidCaptureControls().catch(e=>{console.error(e);process.exitCode=1})
 assert(app.includes("snap?.archiveLatestDay"))
+const scopeRows=[unit('1','C1','Bina 1','A'),unit('2','C2','Bina 1','A'),unit('3','C1','Bina 2','A')]
+assert.deepEqual(report.scopeUnits(scopeRows,{complex:'C1',building:'Bina 1',block:'A'}).map(r=>r[0]),['1'])
+assert.deepEqual(report.scopeValues(report.scopeUnits(scopeRows,{complex:'C1'}),3),['Bina 1','Bina 2'])
+console.log('Compound complex/building/block filter disambiguates duplicate block labels')

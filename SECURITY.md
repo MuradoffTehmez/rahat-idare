@@ -2,7 +2,7 @@
 
 ## Dəstəklənən versiyalar
 
-1.6.0 cari inkişaf versiyasıdır; 1.4.0 sınaq buraxılışı yayımlanıb. Yeni hesabatlar yalnız mövcud icazəli məlumatlardan istifadə edir və dinamik mətnlər HTML kimi şərh edilmir. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
+1.7.0 cari inkişaf versiyasıdır; 1.4.0 sınaq buraxılışı yayımlanıb. Yeni hesabatlar yalnız mövcud icazəli məlumatlardan istifadə edir və dinamik mətnlər HTML kimi şərh edilmir. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
 
 ## Təhlükəsizlik boşluğunun bildirilməsi
 
