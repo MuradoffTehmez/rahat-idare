@@ -53,7 +53,7 @@ pub fn recovery(d:&mut Db,a:&V)->Result<V>{
  if n==1{tx.execute("insert into audit(actor,action,detail) values('Giriş ekranı','recoveryRequest','Şifrə bərpası müraciəti')",[])?;}
  tx.commit()?;Ok(json!(true))
 }
-pub fn recoveries(d:&Db)->Result<V>{rows(d,"select name,created from staff_recovery order by created desc limit 200")}
+pub fn recoveries(d:&Db)->Result<V>{rows(d,"select r.name,r.created,coalesce(p.first_name,''),coalesce(p.last_name,''),u.role,coalesce(s.active,0),coalesce(s.last_login,''),coalesce(p.job_title,'') from staff_recovery r join users u on u.name=r.name left join staff_info s on s.name=u.name left join staff_profile p on p.name=u.name order by r.created desc limit 200")}
 pub fn reject(d:&mut Db,a:&V,actor:&str)->Result<V>{
  ensure!(d.query_row("select count(*) from users u join staff_info s on u.name=s.name where u.name=? and u.role='admin' and s.active=1",[actor],|r|r.get::<_,i64>(0))?==1,"İcazə yoxdur");
  let name=bounded(a,"name",100,true)?;let tx=d.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;

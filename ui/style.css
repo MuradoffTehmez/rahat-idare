@@ -526,3 +526,12 @@ main[data-page="auth"]>.corporate-auth.login{position:relative!important;display
 .corporate-auth .otp-grid input:focus{outline:2px solid #579dda;outline-offset:2px}
 @media(max-width:760px){main[data-page="auth"]>.corporate-auth.login{grid-template-columns:1fr;min-height:0}.corporate-auth .auth-art{display:none}}
 @media(max-width:520px){.corporate-auth .otp-grid{gap:3px}.corporate-auth .otp-grid input{min-height:42px}.corporate-auth .auth-two{grid-template-columns:1fr}}
+/* Password entry and visibility toggle are one continuous accessible control. */
+.corporate-auth .auth-secret{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+.corporate-auth .auth-secret label{display:block;margin:0;min-width:0}
+.corporate-auth .auth-secret-control{display:flex;align-items:stretch;min-width:0;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:8px;min-height:44px}
+.corporate-auth .auth-secret-control:focus-within{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}
+.corporate-auth .auth-secret-control input{background:transparent;border:0!important;border-radius:0!important;flex:1;min-width:0;width:100%;outline:0!important;box-shadow:none!important}
+.corporate-auth .auth-secret-control button{flex:0 0 44px;align-self:stretch;height:auto!important;min-height:0!important;border:0!important;border-radius:0!important;background:transparent;outline:0!important;box-shadow:none!important;color:var(--muted)}
+.corporate-auth .auth-secret-control button:hover,.corporate-auth .auth-secret-control button:focus-visible{background:var(--hover);color:var(--ink)}
+.corporate-auth[data-auth-mode="register"] .auth-secret-control{min-height:39px}

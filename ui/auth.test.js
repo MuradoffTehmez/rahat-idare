@@ -27,3 +27,7 @@ ctx.document.onchange({target});assert.equal(renders,0)
 ctx.role='admin';ctx.document.onchange({target});assert.equal(renders,0)
 ctx.main.dataset.page='u';ctx.document.onchange({target:{id:'filter',value:'A',closest:()=>false}});assert.equal(renders,1);assert.equal(ctx.filter,'A')
 console.log('Actual change listener retains auth position and normal table filtering')
+assert(login.includes('auth-secret-control')&&css.includes('.auth-secret-control:focus-within')&&css.includes('.auth-secret-control input'))
+
+assert(help.includes('name="name"')&&!help.includes('name="pw"')&&!help.includes('name="first"'))
+assert(app.includes('Təsdiq gözləyir · ')&&app.includes('Son giriş: '))

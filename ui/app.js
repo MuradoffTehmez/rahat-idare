@@ -350,7 +350,14 @@ async function inviteList(){
  if(!list.length){const empty=document.createElement('p');empty.textContent='Hələ dəvət yaradılmayıb.';grid.append(empty)}
  const recoveryHeading=document.createElement('h3');recoveryHeading.textContent='Şifrə bərpası müraciətləri'
  const recoveryGrid=document.createElement('div');recoveryGrid.className='invite-list'
- for(const [username,created] of recoveries){const card=document.createElement('article'),label=document.createElement('h3'),date=document.createElement('p'),reset=document.createElement('button');label.textContent=String(username);date.textContent=azDate.epoch(created);reset.type='button';reset.textContent='Şifrəni sıfırla';reset.dataset.a='recoverAccount';reset.dataset.v=String(username);card.append(label,date,reset);recoveryGrid.append(card)}
+ for(const [username,created,first,last,accountRole,active,lastLogin,jobTitle] of recoveries){
+  const card=document.createElement('article'),label=document.createElement('h3'),desc=document.createElement('p'),date=document.createElement('p'),badge=document.createElement('span'),reset=document.createElement('button')
+  label.textContent=[first,last].filter(Boolean).join(' ')||String(username)
+  desc.textContent='İstifadəçi: '+String(username)+' · '+settingsCenter.roleLabel(accountRole)+(jobTitle?' · '+String(jobTitle):'')
+  date.textContent='Müraciət: '+azDate.epoch(created)+' · Son giriş: '+(lastLogin?azDate.timestamp(lastLogin):'Məlumat yoxdur')
+  badge.textContent='Təsdiq gözləyir · '+settingsCenter.statusLabel(Number(active))
+  reset.type='button';reset.textContent='Şifrəni sıfırla';reset.dataset.a='recoverAccount';reset.dataset.v=String(username);card.append(label,badge,desc,date,reset);recoveryGrid.append(card)
+ }
  if(!recoveries.length){const p=document.createElement('p');p.textContent='Gözləyən bərpa müraciəti yoxdur.';recoveryGrid.append(p)}
  dlg.append(h,note,requestGrid,recoveryHeading,recoveryGrid,actions,grid);if(!dlg.open)dlg.showModal()
 }
