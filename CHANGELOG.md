@@ -7,6 +7,7 @@ Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın v�
 - Bölməli profil ekranı; əlavə iş yeri, kompleks və bina sahələri məcburi deyil və önizləmədir.
 - Kompleks, bina və blok üzrə əlaqəli filtrlər, çap/PDF-də seçilmiş kontekst və başlıq qorunur; yığcam cədvəl axtarışı, seçilən sütunlar, sabit başlıqlar.
 - Ayarlarda sadələşdirilmiş keçidlər, vahid görünüş, bildiriş kateqoriyaları, oxunaqlı qrafik şkalaları və Setup/silmə mərhələ göstəriciləri.
+- Şüşə effekti üçün 0–35% saydamlıq sürgüsü, dəyərin yadda saxlanması və oxunaqlı sabit başlıq.
 - Yeni modul backend-ləri hələ qoşulmayıb. Bu, yerli PostgreSQL sınaq versiyasıdır; rəsmi buraxılış deyil.
 
 ## 1.6.0 — inkişaf və sınaq

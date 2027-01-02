@@ -164,3 +164,7 @@ for(const config of [mock,{...mock,appearance:'<button>Test</button>'},{...mock,
 assert(!css.includes('backdrop-filter:blur(22px)'))
 assert(css.includes('.glass main>section>header{background:var(--bg);backdrop-filter:none;flex-shrink:0;overflow:visible}'))
 console.log('Glass appearance keeps header opaque and disables nested compositor blur')
+
+assert(css.includes('--glass-opacity,88%')&&css.includes('.glass-opacity input:disabled'))
+const glassSource=require('node:fs').readFileSync(__dirname+'/app.js','utf8');const g=glassSource.slice(0,glassSource.indexOf('function applyGlassAmount'));const gv=require('node:vm');for(const [raw,expected] of [[null,12],['',12],['29',29],['-5',0],['99',35],['not-a-number',12]]){assert.equal(gv.runInNewContext(g+';glassAmount(raw)',{raw,localStorage:{getItem:()=>null}}),expected)}
+console.log('Glass opacity validation and safe limits passed')

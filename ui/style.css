@@ -14,10 +14,10 @@ body.matrix{--bg:#050e0a;--paper:#0b1c15;--ink:#e1faeb;--muted:#a3cbb5;--line:#2
 @media screen and (forced-colors:none) and (prefers-reduced-transparency:no-preference){
  /* Glass is a restrained theme surface, not a filter on interactive layers.
     Opaque sticky chrome avoids WebView2 compositing and text clipping. */
- body.glass{background:linear-gradient(135deg,var(--bg),color-mix(in srgb,var(--hover) 35%,var(--bg)))}
+ body.glass{background:linear-gradient(135deg,var(--bg),color-mix(in srgb,var(--hover) var(--glass-tint,12%),var(--bg)))}
  .glass main>section>header{background:var(--bg);backdrop-filter:none;flex-shrink:0;overflow:visible}
  .glass main>aside{backdrop-filter:none}
- .glass main>section .cards article,.glass main>section .report-panel{background:color-mix(in srgb,var(--paper) 96%,var(--hover));backdrop-filter:none}
+ .glass main>section .cards article,.glass main>section .report-panel{background:color-mix(in srgb,var(--paper) var(--glass-opacity,88%),transparent);backdrop-filter:none}
  .glass :is(.header-controls,.header-popover,button,input,select,dialog,.scroll){backdrop-filter:none}
  .glass main>section>header>.workspace-heading{min-width:0;flex:1 1 180px}
  .glass main>section>header>button[data-a="print"]{flex:0 0 auto;white-space:nowrap}
@@ -902,3 +902,5 @@ main[data-page="auth"]>.corporate-auth.login{position:relative!important;display
  @media(max-width:420px){.local-scope-controls,.scope-control-grid{grid-template-columns:1fr}.workspace-footer-session{margin-left:0}}
 }
 @media print{.workspace-footer,.workspace-mode,.scope-control-grid,.local-scope-controls{display:none!important}}
+
+@media screen{.settings-appearance .glass-opacity{display:grid;gap:6px;align-content:start;min-width:0}.glass-opacity>span{display:flex;justify-content:space-between;gap:8px;align-items:center}.glass-opacity output{font-weight:750;color:var(--accent);font-variant-numeric:tabular-nums}.settings-appearance .glass-opacity input[type=range]{display:block;width:100%;min-height:36px;max-width:100%;accent-color:var(--accent);padding:0;background:transparent;border:0;cursor:pointer}.glass-opacity input:disabled{opacity:.5;cursor:default}.glass-opacity small{margin:0;color:var(--muted);font-size:.73rem;font-weight:400}}
