@@ -77,6 +77,10 @@ async function rfidCaptureControls(){
 }
 rfidCaptureControls().catch(e=>{console.error(e);process.exitCode=1})
 assert(app.includes("snap?.archiveLatestDay"))
+const scopeRows=[unit('1','C1','Bina 1','A'),unit('2','C2','Bina 1','A'),unit('3','C1','Bina 2','A')]
+assert.deepEqual(report.scopeUnits(scopeRows,{complex:'C1',building:'Bina 1',block:'A'}).map(r=>r[0]),['1'])
+assert.deepEqual(report.scopeValues(report.scopeUnits(scopeRows,{complex:'C1'}),3),['Bina 1','Bina 2'])
+console.log('Compound complex/building/block filter disambiguates duplicate block labels')
 // A scope choice survives an overview remount (including print re-render), and only its own rows are shown.
 const originalDocument=global.document,originalDate=global.azDate,originalFinance=global.financeUi
 class FixtureNode {
@@ -93,19 +97,19 @@ try{
  global.document={createElement:tag=>new FixtureNode(tag),createElementNS:(_,tag)=>new FixtureNode(tag)}
  global.azDate={display:x=>x,timestamp:x=>String(x)}
  global.financeUi={amount:v=>String(v),cardClass:()=>''}
- let scope='',caption='',box=new FixtureNode('div')
- const fixture={data:{u,b,p},snap:null,can:()=>true,visible:()=>true,onScopeChange:selected=>{scope=selected;caption=selected||'Bütün komplekslər'}}
- report.overview(box,{...fixture,selectedComplex:scope})
+ let scopeState={complex:'',building:'',block:''},caption='',box=new FixtureNode('div')
+ const fixture={data:{u,b,p},snap:null,can:()=>true,visible:()=>true,scopeState,onScopeChange:()=>{caption=scopeState.complex||'Bütün komplekslər'}}
+ report.overview(box,fixture)
  const select=descendants(box).find(n=>n.tag==='select')
  select.value='B';select.onchange()
- assert.equal(scope,'B');assert.equal(caption,'B')
+ assert.equal(scopeState.complex,'B');assert.equal(caption,'B')
  assert.deepEqual(complexCells(box),['B'],'scope must hide A records')
- box=new FixtureNode('div');report.overview(box,{...fixture,selectedComplex:scope})
+ box=new FixtureNode('div');report.overview(box,fixture)
  assert.equal(descendants(box).find(n=>n.tag==='select').value,'B','print remount preserves selected scope')
  assert.equal(caption,'B','print caption uses selected complex')
  assert.deepEqual(complexCells(box),['B'],'remount must hide A records')
- box=new FixtureNode('div');report.overview(box,{...fixture,selectedComplex:'B',can:()=>false})
- assert.equal(scope,'','revoked scope is cleared')
- assert(app.includes('selectedComplex:overviewScope')&&app.includes("caption.textContent=scope||'Bütün komplekslər'"))
+ box=new FixtureNode('div');report.overview(box,{...fixture,can:()=>false})
+ assert(!descendants(box).find(n=>n.tag==='select'),'unauthorized scope selection is hidden')
+ assert(app.includes('scopeState:localScope')&&app.includes("scopeLabel():block)||'Bütün komplekslər'"))
 }finally{global.document=originalDocument;global.azDate=originalDate;global.financeUi=originalFinance}
 console.log('Complex selection persists through remount; selected print caption and access reset passed')

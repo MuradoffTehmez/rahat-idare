@@ -2,6 +2,16 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
+## 1.7.0 — vizual inkişaf və sınaq
+- Vahid başlıq və altlıq, sessiya bildirişləri, profil menyusu, könüllü istifadəçi adı yaddaşı və hesab seçimi; geri qayıtma cari sessiyanı qoruyur, hesab keçidi yenidən giriş tələb edir.
+- Bölməli profil ekranı; əlavə iş yeri, kompleks və bina sahələri məcburi deyil və önizləmədir.
+- Kompleks, bina və blok üzrə əlaqəli filtrlər, çap/PDF-də seçilmiş kontekst və başlıq qorunur; yığcam cədvəl axtarışı, seçilən sütunlar, sabit başlıqlar.
+- Ayarlarda sadələşdirilmiş keçidlər, vahid görünüş, bildiriş kateqoriyaları, oxunaqlı qrafik şkalaları və Setup/silmə mərhələ göstəriciləri.
+- Daimi semantik sol xətlər, sarı bildiriş paneli və ikonlu PDF/Çap; Ay sonu alətlərinin səliqəli qruplaşdırılması, boş əməliyyat vəziyyəti və ekran ölçüsünə uyğunlaşma.
+- Bütün bölmələrdə semantik düymə hover və seçilmiş kateqoriya rəngləri, vahid yüngül fon vurğusu.
+- Şüşə effekti üçün 0–35% saydamlıq sürgüsü, dəyərin yadda saxlanması və oxunaqlı sabit başlıq.
+- Yeni modul backend-ləri hələ qoşulmayıb. Bu, yerli PostgreSQL sınaq versiyasıdır; rəsmi buraxılış deyil.
+
 ## 1.6.0 — inkişaf və sınaq
 - PostgreSQL keçidi, təşkilatlararası məlumat ayrılığı, məhdud tətbiq hesabı və sınaq quraşdırıcısının vahid sistem/bağlantı yoxlaması (PR #35).
 - Yeni korporativ interfeys istiqaməti: qruplaşdırılmış ikonlu naviqasiya, kontekst başlığı, balanslı göstəricilər və real məlumatlardan trend qrafiki.

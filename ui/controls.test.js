@@ -89,7 +89,9 @@ const ownProfile=Settings.profileFields({username:'demo',first:'<script>',title:
 assert(ownProfile.includes('&lt;script&gt;')&&ownProfile.includes('readonly')&&!ownProfile.includes('name="role"'))
 const mock={name:'demo',role:'reviewer',admin:false,btn:(a,t)=>'<button>'+t+'</button>',appearance:'',backup:'',transfer:'',rfid:'',audit:false}
 assert(!Settings.render(mock).includes('Administrator əlavə et'))
-assert(Settings.render({...mock,admin:true,role:'admin'}).includes('Administrator əlavə et'))
+const adminSettings=Settings.render({...mock,admin:true,role:'admin',audit:true})
+assert(adminSettings.includes('Hesablar və rollar')&&!adminSettings.includes('Administrator əlavə et'))
+assert(!adminSettings.includes('Ümumi audit'))
 const unsafeProfile={name:'<img src=x onerror=alert(1)>',profile:{first:'<img src=x onerror=alert(1)>',title:'<svg onload=alert(1)>',avatar:'data:image/svg+xml;base64,AAAA'}}
 const settingsHtml=Settings.render({...mock,...unsafeProfile});assert(!settingsHtml.includes('onerror')&&!settingsHtml.includes('onload')&&!settingsHtml.includes('data:image/svg'));assert(settingsHtml.includes('data-settings-name'))
 assert.match(Settings.staffCards([['demo','reviewer','','Demo',2,'','','A','B','Auditor']],'admin',mock.btn,{}),/Bloklanmış/)
@@ -119,8 +121,9 @@ assert.match(css,/\.settings-dashboard>\.settings-appearance\{flex:1 0 100%/)
 console.log('Compact account forms and full-width appearance controls passed')
 
 const appSource=require('node:fs').readFileSync(require('node:path').join(__dirname,'app.js'),'utf8')
+assert(appSource.includes("btn('addAdmin','Administrator əlavə et'")&&appSource.includes("securityPanel==='accounts'&&role==='admin'"))
 assert(!appSource.includes('esc(block)')&&!appSource.includes("esc(block||'Bütün bloklar')"))
-assert.match(appSource,/printBlock\.textContent=block/)
+assert.match(appSource,/printBlock\.textContent=\(localScopePage\(\)\|\|tab===\x27o\x27\?scopeLabel\(\):block\)/)
 assert.match(appSource,/reportBlock\.textContent=block\|\|/)
 console.log('Block filter labels assigned through textContent')
 assert.match(appSource,/!event\.isTrusted/)
@@ -157,3 +160,20 @@ for(const config of [mock,{...mock,appearance:'<button>Test</button>'},{...mock,
  const html=Settings.render(config),numbers=[...html.matchAll(/class="settings-symbol" aria-hidden="true">(\d+)<\/span>/g)].map(m=>m[1]);assert.deepEqual(numbers,numbers.map((_,i)=>String(i+1).padStart(2,'0')));assert(numbers.length>=2);
  if(config.appearance)assert(html.indexOf('settings-tile settings-appearance')<html.indexOf('class="settings-tile"'));
 }
+
+assert(!css.includes('backdrop-filter:blur(22px)'))
+assert(css.includes('.glass main>section>header{background:var(--bg);backdrop-filter:none;flex-shrink:0;overflow:visible}'))
+console.log('Glass appearance keeps header opaque and disables nested compositor blur')
+
+assert(css.includes('--glass-opacity,88%')&&css.includes('.glass-opacity input:disabled'))
+const glassSource=require('node:fs').readFileSync(__dirname+'/app.js','utf8');const g=glassSource.slice(0,glassSource.indexOf('function applyGlassAmount'));const gv=require('node:vm');for(const [raw,expected] of [[null,12],['',12],['29',29],['-5',0],['99',35],['not-a-number',12]]){assert.equal(gv.runInNewContext(g+';glassAmount(raw)',{raw,localStorage:{getItem:()=>null}}),expected)}
+console.log('Glass opacity validation and safe limits passed')
+
+assert(css.includes('--button-tone:var(--action-tone,var(--card-tone,var(--category-tone,var(--section-tone,var(--tone-info)))))'))
+assert(css.includes('var(--button-tone) 15%,var(--paper)')&&css.includes('var(--button-tone) 24%,var(--nav-bg)'))
+assert(css.includes('.platform-menu button:nth-child(4),.platform-content[data-category="4"]{--category-tone:var(--ok)}'))
+console.log('Semantic button hover tones and category inheritance rules passed')
+
+assert(css.includes('button[data-a="kindTab"][data-v="Admin kartları"]')&&css.includes('button[data-a="kindTab"][data-v="Əlavə RFID kartları"]'))
+assert(css.includes('main>section>header button[data-a="print"]{--action-tone:var(--tone-info);border-inline-start:4px solid var(--button-tone)}'))
+console.log('Registry tabs and print button permanent semantic rails passed')

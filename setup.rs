@@ -65,7 +65,7 @@ fn install(smoke:bool)->io::Result<()>{
  $comments+=' Cahan İnşaat: *8575; İnşaat ofisi: +994 10 398 00 00.'
  $fields=@{
      DisplayName='Rahat İdarə – Gənclər Şəhəri'
-     DisplayVersion='1.6.0'
+     DisplayVersion='1.7.0'
      Publisher='Cahan İnşaat MMC'
      Comments=$comments
      Contact='İKT Departamenti'

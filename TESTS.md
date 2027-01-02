@@ -1,6 +1,13 @@
 # Sınaq və qəbul qaydaları
 
-## Cari inkişaf — 1.6.0
+## Cari inkişaf — 1.7.0
+- Bütün JavaScript sınaqları, o cümlədən header/auth, hesaba keçid, profilin könüllü sahələri, lokal kontekst, cədvəl görünüşü və təhlükəsiz bildirişlər yoxlanır.
+- Sintetik brauzer sınağı: Hesab dəyiş və Hesab əlavə et ekranlarında Geri qayıt cari sessiyanı qoruyur; təsdiqlənmiş keçid login ekranına aparır, əvvəlki hesabın seçilməsi şifrəni tələb edir.
+- 11 bölmə üzrə dörd tema və 130% miqyasda toolbar xətləri, bildiriş/PDF idarələri, reyestr rəngləri, Ay sonu seçimlərinin daşmaması və Ayarlar yoxlanıb.
+- Şüşə saydamlığının 0–35% sərhədləri, aktiv/söndürülmüş vəziyyət, dəyərin yadda saxlanması və dörd temada 130% miqyasda başlıq/PDF idarələri yoxlanıb.
+- Çapda seçilmiş kompleks/bina/blok və hesabat başlığı qorunur. Yeni modul backend-ləri önizləmə mərhələsindədir.
+
+## Əvvəlki 1.6.0 qəbul qaydaları
 - Rust: `cargo test --locked --offline --release` (17 avtomatik sınaq). Əsas ssenari: hesab yaratma, bloklama, parol sıfırlama, profil qorunması, sürüşən sessiya müddəti, fon sorğusunun müddəti uzatmaması və ləğv, təhlükəsizlik auditi, icazəsiz əməliyyatın rəddi, uçot, Excel/PDF, bərpa.
 - JavaScript: `node ui/controls.test.js`, `node ui/table-menu.test.js`, `node ui/about.test.js`. Yeni: node ui/reporting.test.js — kompleks/blok qruplaşdırması, tarix sərhədləri, ləğv edilmiş ödənişlər, təhlükəsiz mətn, Ayarlar kateqoriyaları və RFID sürüşmə qaydaları. Sintetik 4 801 faktura üçün borc hesablamasının uyğunluğu, cədvəl davranışı, profil, rol şablonları və görünüş ayarları yoxlanır.
 - Sınaq üçün real sakin, kart, Excel/PDF, şifrə və maliyyə məlumatlarını repozitoriyaya daxil etməyin.
