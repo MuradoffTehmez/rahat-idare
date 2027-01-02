@@ -2,10 +2,10 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.4.0-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.5.0-blue)
 
 **Müəllif:** Muradov Təhməz
-**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.4.0 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.5.0 sınaq versiyası üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
 
 ## Məqsəd
 
@@ -123,6 +123,10 @@ cargo build --locked --offline --release
 
 Ayarlar menyusunda ayrıca Proqram haqqında səhifəsi: faktiki versiya, proqram fayllarının ölçüsü, quraşdırma məlumatları, müəllif, texniki dəstək və rəsmi GitHub keçidləri.
 
+## Əməkdaş qeydiyyatı (1.5.0)
+
+Giriş ekranında Daxil ol, Qeydiyyat və Aktivləşdir ayrıdır. Qeydiyyat yalnız yerli müraciət yaradır; administrator Ayarlar → İstifadəçilər → Qeydiyyat müraciətləri bölməsində müraciəti yoxlayır, rol və icazələri seçir və birdəfəlik 15 dəqiqəlik səkkizrəqəmli kod yaradır. Əməkdaş qeydiyyat zamanı şifrəsini seçir; ayrıca aktivləşdirmədə yalnız kodu daxil edir. Şəbəkə serveri və vahid mərkəzi baza ayrıca mərhələdir; bu sınaq versiyasında şəbəkə sorğusu göndərilmir.
+
 ## İstifadə qaydası
 
 1. İlk açılışda ilk administrator hesabını özünüz yaradın. Sınaq üçün ayrıca `--isolated-test` profilindən istifadə edin. Ayarlar → İstifadəçilər vasitəsilə əməkdaş yaradın, rol şablonunu və icazələri nəzərdən keçirib təsdiqləyin. Profilim bölməsində öz ad, soyad və şəklinizi idarə edin.
@@ -155,3 +159,9 @@ Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyr�
 - Sənədləşdirmə: [GitHub Wiki](https://github.com/MuradoffTehmez/rahat-idare/wiki).
 
 © 2026 Muradov Təhməz.
+
+
+## Korporativ giriş və qeydiyyat (1.5.0)
+
+- Tünd göy brend sahəsi, aydın giriş və qeydiyyat seçimləri, vahid menyu və panel üslubu. Əvvəlki açıq, tünd, Matrix və mavi mövzular qorunur.
+- Administrator Ayarlar → İstifadəçilər və rollar → Qeydiyyat müraciətləri bölməsində müraciəti təsdiqləyir, rol və icazələri seçir. Əməkdaş qeydiyyatda şifrəsini seçir və ayrıca Aktivləşdir panelində yalnız kodu daxil edir. Özbaşına administrator hesabı yaradılmır.

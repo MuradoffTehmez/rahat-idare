@@ -1,6 +1,6 @@
 # Sınaq və qəbul qaydaları
 
-## Cari inkişaf — 1.4.0
+## Cari inkişaf — 1.5.0
 - Rust: `cargo test --locked --offline --release` (17 avtomatik sınaq). Əsas ssenari: hesab yaratma, bloklama, parol sıfırlama, profil qorunması, sürüşən sessiya müddəti, fon sorğusunun müddəti uzatmaması və ləğv, təhlükəsizlik auditi, icazəsiz əməliyyatın rəddi, uçot, Excel/PDF, bərpa.
 - JavaScript: `node ui/controls.test.js`, `node ui/table-menu.test.js`, `node ui/about.test.js`. Yeni: node ui/reporting.test.js — kompleks/blok qruplaşdırması, tarix sərhədləri, ləğv edilmiş ödənişlər, təhlükəsiz mətn, Ayarlar kateqoriyaları və RFID sürüşmə qaydaları. Sintetik 4 801 faktura üçün borc hesablamasının uyğunluğu, cədvəl davranışı, profil, rol şablonları və görünüş ayarları yoxlanır.
 - Sınaq üçün real sakin, kart, Excel/PDF, şifrə və maliyyə məlumatlarını repozitoriyaya daxil etməyin.
@@ -17,3 +17,11 @@
 
 ## Tarix
 0.1.0 (30.12.2026) ilkin sintetik inteqrasiya sınaqları və Setup smoke yoxlamaları aparılmışdı. Sonrakı mənbə dəyişikliyi və yoxlamalar PR-larda, versiya tarixçəsi [CHANGELOG.md](CHANGELOG.md)-də saxlanılır.
+
+
+- Dəvət: düzgün kod, təkrar istifadə, müddəti bitmiş və ləğv edilmiş kod, yanlış istifadəçi adı, administrator rolunun qadağan edilməsi, icazə və köhnə baza uyğunluğu.
+- Giriş: ilk administrator, standart giriş, dəvətlə qeydiyyat, şifrəni göstər/gizlət, istifadəçi adının könüllü yadda saxlanması, mövzu və pəncərə ölçüsü.
+
+- Qeydiyyat müraciəti olmadan kod yaradılması, təkrar müraciət, təsdiqsiz giriş və təkrar aktivləşdirmə rədd edilir; qeydiyyat və aktivləşdirmə formaları ayrıdır.
+
+- Tam IPC zərfində qeydiyyat, təsdiqsiz girişin rəddi, kodla aktivləşdirmə, təkrar və ləğv edilmiş kod, beş uğursuz cəhdin bloklanması, bərpa müraciəti; səkkiz xana və yadda saxla sınaqları.
