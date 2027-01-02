@@ -19,7 +19,7 @@ const rfidRegistration=(()=>{
   const a=items.find(x=>!isMainComplete(x))
   return a?{...a,slot:a.slots.includes(1)?2:1}:null
  }
- const addMetric=(grid,label,value,note='')=>{const card=element('article','','rfid-metric');card.append(element('small',label),element('strong',String(value)),element('span',note,'muted'));grid.append(card)}
+ const addMetric=(grid,label,value,note='',tone='device')=>{const card=element('article','','rfid-metric');card.dataset.tone=tone;card.append(element('small',label),element('strong',String(value)),element('span',note,'muted'));grid.append(card)}
  function errorText(){return [operationError,statusError].filter(Boolean).join(' · ')}
  function errorElement(){const el=element('p',errorText(),'error');el.dataset.rfidError='';el.setAttribute('role','alert');return el}
  function reportError(err,status=false){if(status)statusError=String(err);else operationError=String(err);if(root?.isConnected){const el=root.querySelector('[data-rfid-error]');if(el)el.textContent=errorText()}}
@@ -57,10 +57,10 @@ const rfidRegistration=(()=>{
   title.append(titleText,actions);root.append(title)
   if(!model.sourceConfigured)root.append(element('p','V5 mənbəyi seçilməyib. Aşağıdakı göstəricilər yalnız cari yerli bazaya aiddir.','rfid-notice'))
   const metrics=element('div','','rfid-metrics')
-  addMetric(metrics,'Tamamlanan mənzil',t.complete+' / '+t.apartments,'2 əsas kart tamamlanıb')
-  addMetric(metrics,'Əsas sakin kartları',t.main+' / '+t.apartments*2,'Qalan: '+t.remaining)
-  addMetric(metrics,'Əlavə kartlar',t.extra,'3-cü və 4-cü kartlar')
-  addMetric(metrics,'Admin kartları',model.adminCards??'—',model.sourceConfigured?'V5 mənbə göstəricisi':'Yerli arxivdəki admin kartları')
+  addMetric(metrics,'Tamamlanan mənzil',t.complete+' / '+t.apartments,'2 əsas kart tamamlanıb','success')
+  addMetric(metrics,'Əsas sakin kartları',t.main+' / '+t.apartments*2,'Qalan: '+t.remaining,'device')
+  addMetric(metrics,'Əlavə kartlar',t.extra,'3-cü və 4-cü kartlar','info')
+  addMetric(metrics,'Admin kartları',model.adminCards??'—',model.sourceConfigured?'V5 mənbə göstəricisi':'Yerli arxivdəki admin kartları','people')
   root.append(metrics,element('h3','Bloklar üzrə icra'))
   const blocks=element('div','','rfid-blocks')
   for(const b of 'ABCDEF'){

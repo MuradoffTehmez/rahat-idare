@@ -21,3 +21,22 @@ Rahat İdarə üçün təkliflər, səhv bildirişləri və pull request-lər q�
 Parol, API açarı, real Excel və PDF, məlumat bazası, kart identifikatoru, şəxsi məlumat, quraşdırıcı və yığım nəticələrini commit etməyin. Sınaq üçün sintetik məlumatdan istifadə edin. Asılılıq və lisenziya dəyişikliklərini ayrıca qeyd edin. Töhfə göndərməklə [LICENSE](LICENSE) sənədindəki töhfə şərtlərini qəbul edirsiniz.
 
 Fork yalnız öyrənmə, sınaq və rəsmi layihəyə təklif məqsədi daşıyır; ayrıca məhsul və ya icazəsiz buraxılış üçün deyil. Müəllif pull request-i qəbul edə, düzəliş istəyə və ya rədd edə bilər.
+
+
+## Vahid vizual dizayn standartı
+
+Bütün ekranlarda eyni korporativ vizual dil tətbiq edilir. İstifadəçi bir bölmədən digərinə keçəndə fərqli məhsul görməməli, göz yorğunluğu yaranmamalıdır.
+
+- **Əhatə:** giriş, qeydiyyat, aktivləşdirmə, şifrə bərpası, İcmal, komplekslər, əmlak və sakinlər, RFID kart qeydiyyatı və reyestri, infrastruktur, maliyyə, hesabat, audit, ayarlar, dəstək, Setup və silmə pəncərəsi.
+- **Kartlar və düymələr:** eyni sərhəd, radius, boşluq, şrift, ölçü və fokus qaydası; kartların sol kənarında nazik semantik rəng xətti. Təkrarlanan UI elementləri ortaq komponent və stil qaydalarından istifadə etməlidir.
+- **Rənglər:** mavi — məlumat və faktura; yaşıl — ödəniş və uğurlu əməliyyat; qırmızı — borc, ləğv və bloklanma; narıncı — xəbərdarlıq; firuzəyi — cihaz və RFID; bənövşəyi — hesab və istifadəçi. Rəng yeganə məlumat göstəricisi deyil; aydın mətn və ikon da olmalıdır.
+- **İkonlar:** konkret bölməni və əməliyyatı ifadə etməlidir; təsadüfi və təkrar işarələrdən uzaq dur. Eyni xətt çəkisi və vizual ölçü istifadə et.
+- **İcmal:** şirkət üzrə ümumi və ayrı kompleks üzrə baxışlar, mənbəyə uyğun real göstəricilər, balanslı qrafiklər. Boş və ya uydurma qrafiklə ekranı doldurma.
+- **Komplekslər:** real təşkilat/kompleks/bina/blok iyerarxiyası, aydın reyestr və forma axını; backend qoşulmayıbsa önizləmə kimi dürüst göstər. Başqa təşkilatın məlumatı görünməməlidir.
+- **Miqyas və tema:** açıq, tünd, mavi və Matrix mövzularında eyni yerləşmə; pəncərə ölçüsünə və 90–130% şriftə uyğunlaşma. Sahələr üst-üstə düşməməli, mətn daşmamalı, lazımsız böyük boşluq və sıxlıq olmamalıdır.
+- **Qəbul sınağı:** real proqramın ekranlarını admin və adi istifadəçi rollarında yoxla; təhlükəsiz sintetik məlumatla ölçü, tema, rəng, kart, forma, cədvəl, menyu və Setup sınaqları apar. Backend, icazə və məlumatlara vizual düzəliş adı ilə toxunma.
+- **Buraxılış:** görüntünü faktiki yoxlamadan və yekun paketi təsdiqləmədən hazır elan etmə.
+
+- **Müştəri brendi:** administrator şirkət adı, proqramın görünən adı, kompleks adı və loqonu konfiqurasiya etməli; giriş, əsas menyu və Setup üçün eyni kimlik önizlənməlidir. Qalıcı dəyişikliklər təşkilat üzrə səlahiyyətli PostgreSQL konfiqurasiyasında saxlanmalıdır; müştərilər arasında qarışmamalıdır. Məhsulun hüquqi adı və müəlliflik məlumatı ayrıca qorunmalıdır.
+
+- **Kontekst menyusu:** sağ klik yalnız cədvəllərlə məhdud deyil. Digər bölmələrdə kontekstə uyğun yenilə, mətn kopyala, menyunu yığ/genişləndir, şrift ölçüsü və tam ekran seçimləri təqdim olunur. Redaktə sahələrinin standart mətn əməliyyatları və məxfi sahələrin qorunması saxlanmalıdır.

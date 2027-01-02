@@ -1,9 +1,13 @@
 # Sınaq və qəbul qaydaları
 
-## Cari inkişaf — 1.5.0
+## Cari inkişaf — 1.6.0
 - Rust: `cargo test --locked --offline --release` (17 avtomatik sınaq). Əsas ssenari: hesab yaratma, bloklama, parol sıfırlama, profil qorunması, sürüşən sessiya müddəti, fon sorğusunun müddəti uzatmaması və ləğv, təhlükəsizlik auditi, icazəsiz əməliyyatın rəddi, uçot, Excel/PDF, bərpa.
 - JavaScript: `node ui/controls.test.js`, `node ui/table-menu.test.js`, `node ui/about.test.js`. Yeni: node ui/reporting.test.js — kompleks/blok qruplaşdırması, tarix sərhədləri, ləğv edilmiş ödənişlər, təhlükəsiz mətn, Ayarlar kateqoriyaları və RFID sürüşmə qaydaları. Sintetik 4 801 faktura üçün borc hesablamasının uyğunluğu, cədvəl davranışı, profil, rol şablonları və görünüş ayarları yoxlanır.
 - Sınaq üçün real sakin, kart, Excel/PDF, şifrə və maliyyə məlumatlarını repozitoriyaya daxil etməyin.
+
+- 1.6.0 vizual qəbul: beş JavaScript test skripti keçdi (about, auth, controls, reporting, table-menu). Sintetik brauzer sınaqlarında dörd tema, 130% miqyas, adi istifadəçi menyusu, giriş/qeydiyyat/aktivləşdirmə/bərpa, kompleks seçimi, 16 önizləmə modulu, canlı brend adı və sağ klik davranışı yoxlandı.
+- PostgreSQL rejimli release EXE və sınaq Setup yığımı, paketdən bağlantı yoxlaması, quraşdırılmış EXE-nin SHA-256 eyniliyi və canlı İcmal/Komplekslər/sağ klik menyusu təsdiqləndi. Yeni modulların qalıcı konfiqurasiya backend-i, təmiz maşında PostgreSQL təminatı və geniş şəbəkə qəbulu növbəti mərhələdir.
+- Vizual qəbul meyarları: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Quraşdırıcı
 `build-local.ps1` Rust testlərini, release EXE-ni və quraşdırıcı paketini hazırlayır. Setup smoke sınağı, SHA-256 uyğunluğu və məhsul versiyası yoxlanmalıdır. Quraşdırıcı imzasız ola bilər; Microsoft runtime və loader imzaları ayrıca yoxlanır.
