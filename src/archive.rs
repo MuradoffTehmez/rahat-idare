@@ -63,11 +63,21 @@ fn search_field(value: &V, term: &str) -> bool {
         _ => false,
     }
 }
+ // Use the same operation date for filtering and choosing the archive month.
+fn archive_day(row:&V)->Option<NaiveDate>{
+    let value=str_at(row,15).trim().get(..10)?;
+    NaiveDate::parse_from_str(value,"%d.%m.%Y").or_else(|_|NaiveDate::parse_from_str(value,"%Y-%m-%d")).ok()
+}
+fn latest_archive_day(v:&V,can:&impl Fn(&str)->bool)->Option<NaiveDate>{
+    ["Fakturalar","Mədaxil"].into_iter().filter(|k|allowed(k,can))
+        .flat_map(|k|v["tables"][k].as_array().into_iter().flatten())
+        .filter_map(archive_day).max()
+}
 pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  if v.is_null(){return Ok(V::Null)}
  let f=|k:&str|a[k].as_str().unwrap_or_default();
  if f("op")=="snapshot"{
- let mut m=json!({"time":v["time"],"counts":{}});
+ let mut m=json!({"time":v["time"],"counts":{},"archiveLatestDay":latest_archive_day(v,can).map(|d|d.format("%Y-%m-%d").to_string())});
  for (k,r) in v["tables"].as_object().unwrap(){if allowed(k,can){m["counts"][k]=json!(r.as_array().unwrap().len())}}
  if can("cards"){m["sync"]=v["sync"].clone();if !admin&&m["sync"].is_object(){m["sync"]["path"]=V::Null;}}
  if admin{m["sync"]=v["sync"].clone();m["hashes"]=v["hashes"].clone()}
@@ -108,12 +118,7 @@ pub fn query(v:&V,a:&V,can:&impl Fn(&str)->bool,admin:bool)->Result<V>{
  if !search.is_empty() && !search_key(code).contains(&search) && !x.as_array().unwrap().iter().any(|value|search_field(value,&search)){continue}
  if matches!(kind,"Mədaxil"|"Fakturalar"){
  if let Some((from, to)) = period {
-     let date = str_at(x, 15).trim().get(..10).unwrap_or("");
-     let Ok(date) = NaiveDate::parse_from_str(date, "%d.%m.%Y")
-         .or_else(|_| NaiveDate::parse_from_str(date, "%Y-%m-%d"))
-     else {
-         continue;
-     };
+     let Some(date) = archive_day(x) else { continue; };
      if from.is_some_and(|start| date < start) || to.is_some_and(|end| date > end) {
          continue;
      }
@@ -160,6 +165,22 @@ mod report_tests {
         assert_eq!(found["rows"][0][2][0],"C");
         let numeric=query(&snapshot,&json!({"kind":"M\u{0259}rt\u{0259}b\u{0259}l\u{0259}r","query":"2"}),&|_|true,true)?;
         assert_eq!(numeric["total"],1);
+        Ok(())
+    }
+
+    #[test]
+    fn archive_latest_day_uses_authorized_operation_dates() -> Result<()> {
+        let row=|day:&str|{let mut r=vec![json!("");16];r[15]=json!(day);json!(r)};
+        let snapshot=json!({"time":"2027-01-02T12:00:00+04:00","tables":{
+            "Fakturalar":[row("2026-11-30"),row("01.12.2026 10:00"),row("invalid")],
+            "Mədaxil":[row("2026-12-29 09:00"),row(""),row("30.02.2026")]
+        }});
+        let a=query(&snapshot,&json!({"op":"snapshot"}),&|_|true,true)?;
+        assert_eq!(a["archiveLatestDay"],"2026-12-29");
+        let b=query(&snapshot,&json!({"op":"snapshot"}),&|k|k=="bills.view",false)?;
+        assert_eq!(b["archiveLatestDay"],"2026-12-01");
+        let c=query(&snapshot,&json!({"op":"snapshot"}),&|_|false,false)?;
+        assert!(c["archiveLatestDay"].is_null());
         Ok(())
     }
 

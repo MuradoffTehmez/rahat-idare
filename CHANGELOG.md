@@ -4,6 +4,8 @@ Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın v�
 
 ## 1.4.0 — hazırlanır
 
+- Ay sonu: 200 sətirlik səhifələmə, dövr xülasəsinin təkrar hesablanmaması, gecikdirilmiş axtarış və yalnız cədvəlin yenilənməsi; bütün dövr hesablamaları və ixrac qorunur.
+
 - Setup pəncərəsində quraşdırıcının faktiki məhsul versiyası sol marka panelində proqram adının altında bir dəfə göstərilir; korporativ brend kompozisiyası və üç mərhələli quraşdırma statusu.
 
 - Şirkət icmalı: yerli reyestr və maliyyə göstəriciləri, kompleks / bina / blok üzrə qruplaşdırma, ayrıca portal tarixçəsi.

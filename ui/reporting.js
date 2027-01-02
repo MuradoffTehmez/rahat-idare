@@ -57,16 +57,39 @@
   const panels=el('div',undefined,'report-panels');panels.append(panel('Ödəniş üsulları','Yalnız aktiv ödənişlər.',bars(x.methods)),panel('Fakturaların cari vəziyyəti','Qalıq cari bölgü vəziyyətidir, tarixi bağlanış qalığı deyil.',metrics([['Cari ödənilmiş',fmt(x.currentAllocated)],['Cari qalıq',fmt(x.currentDue)],['Bağlı / açıq',x.closedCount+' / '+x.openCount],['Cari yığım',x.billed?(100*x.currentAllocated/x.billed).toFixed(1)+'%':'—']])));box.append(panels);const byMonth=new Map();for(const row of payments){if(!active(row)||typeof row[4]!=='string')continue;const key=row[4].slice(0,7);byMonth.set(key,(byMonth.get(key)||0)+Number(row[3]||0))}box.append(panel('Aylıq mədaxil','Son 6 aktiv ay, bütün seçilmiş əmlak üzrə.',bars(Array.from(byMonth).sort(([a],[b])=>a.localeCompare(b)).slice(-6).map(([m,v])=>[azDate.display(m),v]))))
   if(!x.invoiceCount&&!x.paymentCount)box.append(el('p','Seçilmiş dövrdə yerli əməliyyat yoxdur. Arxiv məlumatı ayrıca baxış rejimindədir.','report-notice'))
  }
- async function archiveMonth(box,{call,from,to,block,snap}){
+ // Cache only totals for a snapshot and period, never the returned rows.
+ // A new snapshot object (refresh or new login) starts with an empty cache.
+ const archiveTotals=new WeakMap()
+ async function archiveMonthTotals({call,from,to,block,snap,pageResult}){
+  const page=await pageResult
+  if(!snap||typeof snap!=='object')return [null,null]
+  const key=JSON.stringify([from,to,block])
+  let cache=archiveTotals.get(snap)
+  if(!cache){cache=new Map();archiveTotals.set(snap,cache)}
+  if(cache.has(key))return cache.get(key)
+  const args={from,to,block,size:1}
+  const read=async kind=>{
+   if(!Object.hasOwn(snap.counts||{},kind))return null
+   const req=page?.req
+   const result=req?.kind===kind&&req.from===from&&req.to===to&&req.block===block&&!req.query&&!req.missing
+    ?page.res:await call('query',{...args,kind})
+   return {total:result.total,sums:result.sums}
+  }
+  const pending=Promise.all([read('Fakturalar'),read('Mədaxil')])
+  cache.set(key,pending)
+  if(cache.size>8)cache.delete(cache.keys().next().value)
+  try{return await pending}catch(e){if(cache.get(key)===pending)cache.delete(key);throw e}
+ }
+ async function archiveMonth(box,{call,from,to,block,snap,pageResult}){
   box.replaceChildren(hero('Ay sonu hesabatı · arxiv','Dövr: '+azDate.display(from)+' – '+azDate.display(to)+' · '+(block||'Bütün bloklar')+' · Mənbə: '+azDate.timestamp(snap?.time)))
   if(!from||!to||from>to){box.append(el('p','Tarix aralığını yoxlayın.','error'));return}
   const loading=el('p','Hesabat hesablanır…','muted');box.append(loading)
-  try{const args={from,to,block,size:1},[b,p]=await Promise.all([Object.hasOwn(snap?.counts||{},'Fakturalar')?call('query',{...args,kind:'Fakturalar'}):null,Object.hasOwn(snap?.counts||{},'Mədaxil')?call('query',{...args,kind:'Mədaxil'}):null]);if(!box.isConnected)return;loading.remove()
+  try{await pageResult;if(!box.isConnected)return;const [b,p]=await archiveMonthTotals({call,from,to,block,snap,pageResult});if(!box.isConnected)return;loading.remove()
    const entries=[];if(b)entries.push(['Faktura sayı',b.total],['Hesablanıb',fmt(b.sums['Hesablanıb'])],['Ödənib (cari)',fmt(b.sums['Ödənib'])],['Qalıq (cari)',fmt(b.sums['Qalıq'])]);if(p)entries.push(['Əməliyyat sayı',p.total]);box.append(metrics(entries))
    if(p){const panels=el('div',undefined,'report-panels month-panels');panels.append(panel('Ödəniş üsulları','Tamamlanmış alış əməliyyatları.',bars(Object.entries(p.sums).filter(([k])=>k.startsWith('Metod • ')).map(([k,v])=>[k.slice(8),v]))),panel('Əməliyyatların bölgüsü','Mənbədəki növ və status üzrə məbləğlər.',bars(Object.entries(p.sums).filter(([k])=>!k.startsWith('Metod • ')))));box.append(panels)}
    if(!b?.total&&!p?.total)box.append(el('p','Seçilmiş tarix aralığında arxiv əməliyyatı yoxdur.','muted'))
   }catch(e){if(box.isConnected)loading.textContent=String(e)}
  }
- const api={monthBounds,period,buildings,overview,month,archiveMonth}
+ const api={monthBounds,period,buildings,overview,month,archiveMonth,archiveMonthTotals}
  if(typeof module==='object'&&module.exports)module.exports=api;else root.reporting=api
 })(globalThis)

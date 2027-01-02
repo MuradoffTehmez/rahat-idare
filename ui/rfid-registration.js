@@ -23,12 +23,12 @@ const rfidRegistration=(()=>{
  function errorText(){return [operationError,statusError].filter(Boolean).join(' · ')}
  function errorElement(){const el=element('p',errorText(),'error');el.dataset.rfidError='';el.setAttribute('role','alert');return el}
  function reportError(err,status=false){if(status)statusError=String(err);else operationError=String(err);if(root?.isConnected){const el=root.querySelector('[data-rfid-error]');if(el)el.textContent=errorText()}}
- async function reload(){
+ async function reload(force=false){
   if(!root?.isConnected||busy)return
   const current=root
-  try{const data=await api.call('rfidRegistrationStatus');if(current!==root||!current.isConnected)return;const changed=JSON.stringify(model)!==JSON.stringify(data)||!!statusError;model=data;statusError='';if(changed||!root.querySelector('.rfid-title'))paint()}catch(err){if(current===root&&current.isConnected)reportError(err,true)}
+  try{const data=await api.call('rfidRegistrationStatus');if(current!==root||!current.isConnected)return;const changed=JSON.stringify(model)!==JSON.stringify(data)||!!statusError;model=data;statusError='';if(force||changed||!root.querySelector('.rfid-title'))paint()}catch(err){if(current===root&&current.isConnected)reportError(err,true)}
  }
- async function execute(fn){if(busy)return;busy=true;try{await fn();operationError=''}catch(err){reportError(err)}finally{busy=false;await reload()}}
+ async function execute(fn){if(busy)return;busy=true;try{await fn();operationError=''}catch(err){reportError(err)}finally{busy=false;await reload(true)}}
  function stopPolling(){clearTimeout(pollTimer);pollTimer=null}
  async function poll(){
   if(!root?.isConnected){stopPolling();try{await api?.call('rfidCaptureStop')}catch(_){};return}
@@ -36,7 +36,9 @@ const rfidRegistration=(()=>{
   try{
    const capture=await api.call('rfidCapturePoll')
    if(!root?.isConnected){stopPolling();return}
+   const changedRunning=!!model.capture?.running!==!!capture.running
    model.capture=capture
+   if(changedRunning)paint()
    const el=root.querySelector('[data-rfid-live]')
    if(el)el.textContent=capture.last?'Son UID: '+capture.last+(capture.recorded?' · qəbul reyestrinə yazılıb':''):'Yeni kart gözlənilir'
    if(capture.running)pollTimer=setTimeout(poll,1000)

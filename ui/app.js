@@ -18,7 +18,7 @@ async function tick(){
  syncing=true
  try{
  let changed=await call('refresh')
- if(changed||lastConflict){snap=await call('snapshot');lastConflict='';if(['z','rf','a','o'].includes(tab)&&!dlg.open)render();if(tab==='rc')rfidRegistration.reload()}
+ if(changed||lastConflict){snap=await call('snapshot');lastConflict='';if(['z','rf','a','o','r'].includes(tab)&&!dlg.open)render();if(tab==='rc')rfidRegistration.reload()}
  }catch(e){if(!lastConflict){lastConflict='Yenilənmə gözləyir • '+String(e);if(['z','rf','a','o'].includes(tab))render()}}
  finally{syncing=false}
 }
@@ -133,7 +133,7 @@ async function detailsPanel(a,v){
  content.innerHTML=Array.from(groups,([g,items])=>'<h3>'+g+'</h3><dl class="facts">'+items.join('')+'</dl>').join('')
 }
 function pager(n){
- const pages=Math.max(1,Math.ceil(n/size)),financePage=financeUi.isFinancial(tab)
+ const pages=Math.max(1,Math.ceil(n/size)),financePage=financeUi.isFinancial(tab)||tab==="r"
  const move=(a,label,off)=>'<button type="button" data-a="'+a+'" data-v="'+n+'" '+(off?'disabled':'')+'>'+label+'</button>'
  return '<footer>'+n+' sətir '+move('prev','‹ Əvvəlki',!page)+(page+1)+' / '+pages+move('next','Növbəti ›',page+1>=pages)+'<select id="size" aria-label="Səhifədə sətir sayı">'+opts(financePage?[40,45,80,200]:[40,45,80,200,'Hamısı'],financePage?size:size>200?'Hamısı':size)+'</select></footer>'
 }
@@ -176,15 +176,18 @@ async function auditPage(){
  box.innerHTML=(summary?cards({'Aktiv hesablar':Number(summary.active),'Deaktiv hesablar':Number(summary.deactivated),'Bloklanmış hesablar':Number(summary.blocked),'24 saatda girişlər':Number(summary.login24h),'24 saatda uğursuz girişlər':Number(summary.failed24h),'Sessiya bitir':azDate.epoch(summary.expiresAt)}):'')+table('h',q.rows)+pager(q.total);if(!printing)window.tableMenu?.restoreColumns(box,name)}catch(err){box.textContent=String(err)}
 }
 let af='',at='',auditCategory='',securityPanel='accounts',securityEvent=''
+let fillGeneration=0;
+function queueArchiveFill(){clearTimeout(timer);fillGeneration++;const box=main.querySelector("#results");if(box){box.setAttribute("aria-busy","true");for(const button of box.querySelectorAll("footer button"))button.disabled=true}timer=setTimeout(fill,150)}
 async function fill(){
  if(tab==='sec')return securityPage()
  if(tab==='h')return auditPage()
  let box=document.querySelector('#results');if(!box)return
- let k=kind
+ const k=kind,req=request(),generation=++fillGeneration
  try{
- let res=await call('query',request());if(!box.isConnected)return
+ const res=await call('query',req);if(!box.isConnected||generation!==fillGeneration)return
  box.innerHTML=(tab==='r'?'':cards(Object.fromEntries(Object.entries(res.sums).map(([key,x])=>[key,money(x)]))))+(res.total?matrix(k,res):'<article class="report-empty">'+(k==='Admin kartları'&&!search?'Bu mənbədə admin kartı yoxdur. Sakin kartları ayrıca göstərilir.':'Nəticə tapılmadı.')+'</article>')+pager(res.total);if(!printing)window.tableMenu?.restoreColumns(box,name)
- }catch(e){box.textContent=String(e)}
+ return {req,res}
+ }catch(e){if(box.isConnected&&generation===fillGeneration)box.textContent=String(e)}finally{if(box.isConnected&&generation===fillGeneration)box.removeAttribute("aria-busy")}
 }
 function openRfidCapture(){
  const panel=document.createElement('dialog')
@@ -240,7 +243,7 @@ function openRfidCapture(){
  panel.showModal()
 }
 function selectMonthRange(choice){
- const now=azDate.today(),source=azDate.parse(String(snap?.time||'').slice(0,10))
+ const now=azDate.today(),source=azDate.parse(String(snap?.archiveLatestDay||''))
  const chosen=choice==='archive'&&source?source:now
  const range=reporting.monthBounds(chosen,choice==='previous'?-1:0,choice==='current')
  from=range.from;to=range.to;page=0
@@ -255,7 +258,7 @@ function snapshotUI(){
  if(!snap)return '</nav><article>Açılış balansı məlum deyil. '+(role==='admin'?btn('openpack','Məlumat paketini aç'):'')+'</article>'
  let names=available(tab);if(!names.length)return '</nav><p>Baxış icazəsi yoxdur</p>'
  if(!names.includes(kind))kind=names[0]
- clearTimeout(timer);timer=setTimeout(fill,100)
+ clearTimeout(timer);if(tab!=='r')timer=setTimeout(fill,100)
  if(tab==='r')return monthFilters(true)+'</nav><div id="monthArchiveSummary" class="report-center" aria-live="polite"></div>'+(kind==='Hesabat'?'<p>Arxiv hesabatı mənbə sənədini bütöv göstərir; yuxarıdakı dövr xülasəsi ayrıca hesablanır.</p>':'')+'<div id="results">Yüklənir…</div>'
  return names.map(x=>btn('kindTab',x==='Mədaxil'?'Əməliyyatlar':x==='Mənzillər'?'Mənzillər · arxiv':x,x,x===kind?'':'soft')).join('')+'<input id="search" placeholder="'+(tab==='infra'?'Ad, IP, model, blok…':tab==='rf'?'Kart UID, mənzil, blok…':linked(kind)?'Mənzil ID, ev kodu və ya ad…':'Axtar…')+'" value="">'+(tab==='r'?'<div class="dates">'+azDateField('from','Başlanğıc',from,'date',false,true)+azDateField('to','Son tarix',to,'date',false,true)+'</div>':'')+(linked(kind)?btn('missing',onlyMissing?'Hamısını göstər':'Əlaqəsiz'):'')+btn('clearFilters','Sıfırla')+(can('export')||grants.some(k=>k.endsWith('.export'))?btn('xlsx','Excel'):'')+'</nav><p>Portal və Excel • yalnız baxış • '+esc(azDate.timestamp(snap.time))+' • Yerli uçota daxil edilməyib</p>'+(tab==='rf'?mirrorUI():'')+(tab==='r'?'<div id="monthArchiveSummary" class="report-center"></div>':'')+'<div id="results">Yüklənir…</div>'
 }
@@ -347,7 +350,7 @@ async function loadAbout(){
 }
 function render(){
  main.dataset.page=tab;main.toggleAttribute('data-printing',printing);main.toggleAttribute('data-table-workspace',financeUi.isTableWorkspace(tab))
- if(!printing&&financeUi.isFinancial(tab)&&size>200){size=200;page=0}
+ if(!printing&&(financeUi.isFinancial(tab)||tab==="r")&&size>200){size=200;page=0}
  let admin=role==='admin',units=data.u.filter(r=>!block||r[4]===block),ids=new Set(units.map(r=>r[0])),bs=data.b.filter(r=>!block||ids.has(r[1])),ps=data.p.filter(r=>!block||ids.has(r[2])),ts=data.t.filter(r=>!block||ids.has(r[1])),inRange=d=>d>=from&&d<=to,p=ps.filter(r=>inRange(r[4])&&r[5]==='Aktiv'),b=bs.filter(r=>inRange(r[4]))
  let html='<aside>'+brand+'<small>GƏNCLƏR ŞƏHƏRİ</small>'+sideMenu()+'<small>●  Oflayn · yerli baza</small></aside><section><header><b>'+(isolated?'SINAQ • ':available(tab).length&&!local?'':'Yerli • ')+labels[tab]+'</b>'+btn('profile','','','soft')+(tab!=='about'&&can('export')?btn('print','PDF / Çap'):'')+'</header><h2 class="print">Gənclər şəhəri • '+labels[tab]+' '+'<span data-print-block></span>'+'</h2><nav>'
  if(!['a','about','h','sec','db','quality','integrations','support','z','infra','rf','r'].includes(tab)&&tab!=='o'&&!(tab==='t'&&available('t').length&&!local))html+='<select id="block"><option value="">Bütün bloklar</option>'+opts([...new Set(data.u.map(x=>x[4]))],block)+'</select>'
@@ -383,7 +386,7 @@ function render(){
  html+='<input id="search" placeholder="'+(tab==='u'?'Mənzil ID, kod, sakin…':'Axtar · '+labels[tab])+'" value="">'+('bp'.includes(tab)?'<select id="filter"><option value="">Hamısı</option>'+opts(tab==='b'?['Açıq','Qismən','Ödənilib']:['Aktiv','Ləğv','Bank','Nağd','Terminal'],filter)+'</select>':'')+btn('clearFilters','Sıfırla')+((tab==='u'?can('units.create')&&can('accounts'):can('invoice')||can(tab==='b'?'bills.create':'rates.create'))?({u:btn('unit','+ Mənzil'),b:btn('bill','Aylıq fakturalar'),t:btn('service','+ Tarif')}[tab]||''):'')+(tab==='p'&&can('pay')?btn('pay','+ Ödəniş'):'')+'</nav>'+(tab==='d'?cards({'Mənzil':r.length,'Açıq faktura':sum(r,5),'Borc':money(sum(r,8))}):'')+table(tab,r,true)
  }
  if(snap&&!archive&&'btprd'.includes(tab))html=html.replace('</header>','</header><p>Yerli uçot • Portal tarixçəsi və ilkin borc buraya daxil deyil.</p>');main.innerHTML=html+'</section>';const unitOptions=document.createElement('datalist');unitOptions.id='units';for(const r of data.u||[]){const option=document.createElement('option');option.value=String(r[0]??'');option.textContent=String(r[1]??'')+' '+String(r[11]??'');unitOptions.append(option)}main.append(unitOptions);hydrateDateFields(main);if(!printing)window.tableMenu?.restoreColumns(main,name)
-const reportCenter=main.querySelector('#reportCenter');if(reportCenter){if(tab==='o')reporting.overview(reportCenter,{data,snap,can,visible});else if(tab==='r')reporting.month(reportCenter,{bills:bs,payments:ps,from,to,block})};const archiveSummary=main.querySelector('#monthArchiveSummary');archiveSummaryPending=archiveSummary?reporting.archiveMonth(archiveSummary,{call,from,to,block,snap}):null;const reportFrom=main.querySelector('[data-report-from]'),reportTo=main.querySelector('[data-report-to]');if(reportFrom)reportFrom.textContent=azDate.display(from);if(reportTo)reportTo.textContent=azDate.display(to);const printBlock=main.querySelector('[data-print-block]');if(printBlock)printBlock.textContent=block;const reportBlock=main.querySelector('[data-report-block]');if(reportBlock)reportBlock.textContent=block||'Bütün bloklar';if(tab==='a')settingsCenter.hydrateIdentity(main,myProfile,name,role);if(tab==='about'&&!aboutMeta&&!aboutError)void loadAbout();const searchInput=main.querySelector('#search');if(searchInput)searchInput.value=search;const profileButton=main.querySelector('button[data-a="profile"]');if(profileButton){profileButton.textContent=settingsCenter.fullName(myProfile)||name;if(settingsCenter.validAvatar(myProfile?.avatar)){const pic=document.createElement('img');pic.className='header-avatar';pic.alt='';pic.src=myProfile.avatar;profileButton.prepend(pic)}}if(tab==='rc'&&admin)rfidRegistration.mount(main.querySelector('#rfidRegistration'),{call,notify,onSource:async()=>{await call('source');snap=null;await refresh()}})
+const reportCenter=main.querySelector('#reportCenter');if(reportCenter){if(tab==='o')reporting.overview(reportCenter,{data,snap,can,visible});else if(tab==='r')reporting.month(reportCenter,{bills:bs,payments:ps,from,to,block})};const archiveSummary=main.querySelector('#monthArchiveSummary');archiveSummaryPending=archiveSummary?reporting.archiveMonth(archiveSummary,{call,from,to,block,snap,pageResult:fill()}):null;const reportFrom=main.querySelector('[data-report-from]'),reportTo=main.querySelector('[data-report-to]');if(reportFrom)reportFrom.textContent=azDate.display(from);if(reportTo)reportTo.textContent=azDate.display(to);const printBlock=main.querySelector('[data-print-block]');if(printBlock)printBlock.textContent=block;const reportBlock=main.querySelector('[data-report-block]');if(reportBlock)reportBlock.textContent=block||'Bütün bloklar';if(tab==='a')settingsCenter.hydrateIdentity(main,myProfile,name,role);if(tab==='about'&&!aboutMeta&&!aboutError)void loadAbout();const searchInput=main.querySelector('#search');if(searchInput)searchInput.value=search;const profileButton=main.querySelector('button[data-a="profile"]');if(profileButton){profileButton.textContent=settingsCenter.fullName(myProfile)||name;if(settingsCenter.validAvatar(myProfile?.avatar)){const pic=document.createElement('img');pic.className='header-avatar';pic.alt='';pic.src=myProfile.avatar;profileButton.prepend(pic)}}if(tab==='rc'&&admin)rfidRegistration.mount(main.querySelector('#rfidRegistration'),{call,notify,onSource:async()=>{await call('source');snap=null;await refresh()}})
 }
 
 const keys=cols.u.split('|')
@@ -434,8 +437,8 @@ document.onclick=async e=>{
  if(a==='logout'){myProfile=null;back='';dlg.close();document.querySelectorAll('dialog.inspector').forEach(p=>{p.close();p.remove()});await call('logout');snap=null;grants=[];staff=[];lastConflict='';data={};pending=[];sheet=null;role=name=search=block=filter='';tab='o';page=0;await login()}
  if(a==='qualityNav'&&role==='admin'){if(!['u','rf','p','b'].includes(v))return;tab=v==='rf'?'rc':v;kind='';local=true;block='';onlyMissing=false;page=0;filter=search='';render();return}
  if(a==='nav'){if(!Object.hasOwn(labels,v)||!visible(v))return;kind=v==='z'?'Mənzillər':v==='r'?'Mədaxil':'Fakturalar';tab=v;local=false;if(v==='r')selectMonthRange(available('r').length?'archive':'current');block="";onlyMissing=false;page=0;filter=search='';render();window.scrollTo(0,0)}
- if(a==='prev'||a==='next'){if(a==='prev'&&page>0)page--;if(a==='next'&&(page+1)*size<+v)page++;render()}
- if(a==='print'&&can('export')){let old=size,n=page;printing=true;size=1e9;page=0;render();clearTimeout(timer);await fill();if(archiveSummaryPending)await archiveSummaryPending;window.addEventListener('afterprint',()=>{printing=false;size=old;page=n;render()},{once:true});window.print()}
+ if(a==='prev'||a==='next'){if(a==='prev'&&page>0)page--;if(a==='next'&&(page+1)*size<+v)page++;if(tab==='r'&&!local&&main.querySelector('#results')){queueArchiveFill();return}render()}
+ if(a==='print'&&can('export')){let old=size,n=page;printing=true;size=1e9;page=0;render();clearTimeout(timer);if(archiveSummaryPending)await archiveSummaryPending;else await fill();window.addEventListener('afterprint',()=>{printing=false;size=old;page=n;render()},{once:true});window.print()}
  if(a==='backup'||a==='export'){if(a==='export'&&(!from||!to||from>to))throw 'Tarix aralığını yoxlayın';el.textContent='Hazırlanır…';el.disabled=true;try{saved(await call(a,{from,to,block}))}finally{render()}}
  if(a==='restore')form(a,'Məlumatları arxivlə əvəz et','<p>Əvvəlcə cari baza arxivlənəcək. Hesablar və audit qalacaq.</p>'+field('path'),'Bərpa et')
  if(a==='change')form(a,'Yeni şifrə',field('old','password')+field('pw','password'))
@@ -511,10 +514,10 @@ document.onsubmit=async e=>{
   }catch(err){if(status){status.textContent=String(err).includes('Giriş alınmadı')?'Giriş alınmadı. İstifadəçi adını və şifrəni yoxlayın.':'Əməliyyat tamamlanmadı. Daxil etdiyiniz məlumatları yoxlayın.'}
  else if(dlg.open){dlg.querySelector('.error')?.remove();let p=document.createElement('p');p.className='error';p.textContent=err;dlg.append(p)}else notify(err)}finally{button.disabled=false;el.removeAttribute('aria-busy');button.textContent=caption}
 }
-document.onchange=e=>{let {id,value:v}=e.target;if(!id)return;if(id==='af')af=azDate.parse(v);if(id==='at')at=azDate.parse(v);if(id==='auditCategory')auditCategory=['security','work'].includes(v)?v:'';if(id==='securityEvent')securityEvent=Object.hasOwn(securityEvents,v)?v:'';if(['tableDensity','tableZebra','defaultRows'].includes(id)&&can('settings')){saveTablePreferences({...tablePreferences,...(id==='tableDensity'?{density:v}:id==='tableZebra'?{zebra:v==='1'}:{rows:Number(v)})});return}if(id==='fontScale'){localStorage.fontScale=v.slice(0,-1);document.documentElement.dataset.scale=localStorage.fontScale;return}if(id==='theme'){applyAppearance({'Açıq':'','Tünd':'dark','Matrix':'matrix','Mavi':'blue'}[v]);return}if(id==='kind'){kind=available(tab).find(x=>x===v)||available(tab)[0]||'';onlyMissing=false;search=''}if(id==='block')block=[...new Set((data.u||[]).map(r=>r[4]))].find(x=>x===v)||'';if(id==='size')size=+v||1e9;if(id==='filter')filter=v;if(id==='from')from=azDate.parse(v);if(id==='to')to=azDate.parse(v);if(id==='search')return;page=0;render()}
+document.onchange=e=>{let {id,value:v}=e.target;if(!id)return;if(id==='af')af=azDate.parse(v);if(id==='at')at=azDate.parse(v);if(id==='auditCategory')auditCategory=['security','work'].includes(v)?v:'';if(id==='securityEvent')securityEvent=Object.hasOwn(securityEvents,v)?v:'';if(['tableDensity','tableZebra','defaultRows'].includes(id)&&can('settings')){saveTablePreferences({...tablePreferences,...(id==='tableDensity'?{density:v}:id==='tableZebra'?{zebra:v==='1'}:{rows:Number(v)})});return}if(id==='fontScale'){localStorage.fontScale=v.slice(0,-1);document.documentElement.dataset.scale=localStorage.fontScale;return}if(id==='theme'){applyAppearance({'Açıq':'','Tünd':'dark','Matrix':'matrix','Mavi':'blue'}[v]);return}if(id==='kind'){kind=available(tab).find(x=>x===v)||available(tab)[0]||'';onlyMissing=false;search=''}if(id==='block')block=[...new Set((data.u||[]).map(r=>r[4]))].find(x=>x===v)||'';if(id==='size'){size=+v||1e9;if(tab==='r'&&!local&&main.querySelector('#results')){size=Math.min(size,200);page=0;queueArchiveFill();return}}if(id==='filter')filter=v;if(id==='from')from=azDate.parse(v);if(id==='to')to=azDate.parse(v);if(id==='search')return;page=0;render()}
 function updateSearch(input){
  const {value,selectionStart,selectionEnd,selectionDirection}=input
- search=value;page=0;render()
+ search=value;page=0;if(tab==='r'&&!local&&main.querySelector('#results')){queueArchiveFill();return}render()
  const next=document.querySelector('#search')
  if(next){next.focus();next.setSelectionRange(selectionStart,selectionEnd,selectionDirection)}
 }
