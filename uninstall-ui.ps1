@@ -21,23 +21,33 @@ function Remove-AppData($root) {
     Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Stop
     if(Test-Path -LiteralPath $data){throw 'Yerli məlumatların silinməsi tamamlanmadı'}
 }
-function Add-Text($parent,$caption,$x,$y,$w,$h,$size,$color,$bold) { $l=[System.Windows.Forms.Label]::new(); $l.Text=$caption; $l.SetBounds($x,$y,$w,$h); $style=if($bold){[System.Drawing.FontStyle]::Bold}else{[System.Drawing.FontStyle]::Regular}; $l.Font=[System.Drawing.Font]::new('Segoe UI',$size,$style); $l.ForeColor=[System.Drawing.ColorTranslator]::FromHtml($color); $parent.Controls.Add($l); return $l }
-$form=[System.Windows.Forms.Form]::new(); $form.Text='Gənclər şəhəri - Silinmə'; $form.ClientSize=[System.Drawing.Size]::new(720,430); $form.StartPosition='CenterScreen'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false; $form.MinimizeBox=$false; $form.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#F2F5F8')
-$left=[System.Windows.Forms.Panel]::new(); $left.SetBounds(24,24,226,382); $left.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#DCEBF7'); $form.Controls.Add($left)
-$right=[System.Windows.Forms.Panel]::new(); $right.SetBounds(250,24,446,382); $right.BackColor=[System.Drawing.Color]::White; $form.Controls.Add($right)
-try { $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_UNINSTALL_EXE); if($null -ne $icon){$form.Icon=$icon; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(28,22,170,100); $logo.SizeMode='Zoom'; $logo.Image=if($env:GS_UNINSTALL_LOGO -and (Test-Path -LiteralPath $env:GS_UNINSTALL_LOGO)){[System.Drawing.Image]::FromFile($env:GS_UNINSTALL_LOGO)}else{$icon.ToBitmap()}; $left.Controls.Add($logo)} } catch {}
-$complex=Add-Text $left 'Gənclər şəhəri' 18 132 190 34 17 '#20354A' $true; $complex.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
-$project=Add-Text $left 'Rahat İdarə' 18 174 190 28 13 '#52677D' $true; $project.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
-[void](Add-Text $left 'Yaşayış kompleksinin idarəetmə sistemi' 28 208 170 62 10 '#52677D' $false)
-[void](Add-Text $left 'İKT Departamenti' 28 331 170 24 9 '#52677D' $false)
-$heading=Add-Text $right 'Proqramı silmək' 34 34 375 42 17 '#20354A' $true
-$description=Add-Text $right 'Gənclər şəhəri tətbiqi bu kompüterdən silinəcək.' 34 88 366 60 10 '#52677D' $false
-$details=Add-Text $right 'Silmə növünü seçin. Tam silmə proqramın yaratdığı bütün yerli məlumatları geri qaytarılmayacaq şəkildə silir.' 34 145 370 57 10 '#52677D' $false
-$keep=[System.Windows.Forms.RadioButton]::new(); $keep.Text='Yalnız proqramı sil (məlumatlar qalır)'; $keep.SetBounds(34,207,375,28); $keep.Font=[System.Drawing.Font]::new('Segoe UI',10); $keep.Checked=$true; $right.Controls.Add($keep)
-$full=[System.Windows.Forms.RadioButton]::new(); $full.Text='Tam silmə (baza, hesablar, sənədlər, arxivlər)'; $full.SetBounds(34,238,380,28); $full.Font=[System.Drawing.Font]::new('Segoe UI',10); $full.ForeColor=[System.Drawing.ColorTranslator]::FromHtml('#B42318'); $right.Controls.Add($full)
-$status=Add-Text $right 'Silməyə hazırsınız?' 34 268 365 25 9 '#52677D' $false
-$primary=[System.Windows.Forms.Button]::new(); $primary.SetBounds(260,325,142,40); $primary.Text='Sil'; $primary.Font=[System.Drawing.Font]::new('Segoe UI',10,[System.Drawing.FontStyle]::Bold); $primary.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#2176C7'); $primary.ForeColor=[System.Drawing.Color]::White; $primary.FlatStyle='Flat'; $primary.FlatAppearance.BorderSize=0; $right.Controls.Add($primary)
-$cancel=[System.Windows.Forms.Button]::new(); $cancel.SetBounds(112,325,132,40); $cancel.Text='Ləğv et'; $cancel.Font=[System.Drawing.Font]::new('Segoe UI',10); $cancel.FlatStyle='Flat'; $cancel.FlatAppearance.BorderColor=[System.Drawing.ColorTranslator]::FromHtml('#CCD8E3'); $right.Controls.Add($cancel); $form.CancelButton=$cancel; $cancel.Add_Click({$form.Close()})
+function Add-Text($parent,$caption,$x,$y,$w,$h,$size,$color,$bold) { $l=[System.Windows.Forms.Label]::new(); $l.Text=$caption; $l.SetBounds($x,$y,$w,$h); $style=if($bold){[System.Drawing.FontStyle]::Bold}else{[System.Drawing.FontStyle]::Regular}; $l.Font=[System.Drawing.Font]::new('Segoe UI',[single]$size,$style); $l.ForeColor=[System.Drawing.ColorTranslator]::FromHtml($color); $l.BackColor=[System.Drawing.Color]::Transparent; $parent.Controls.Add($l); return $l }
+$uninstallVersion='Müəyyən edilmədi'; try { if($env:GS_UNINSTALL_EXE -and (Test-Path -LiteralPath $env:GS_UNINSTALL_EXE)){ $v=(Get-Item -LiteralPath $env:GS_UNINSTALL_EXE).VersionInfo.ProductVersion; if($v -match '^\d+\.\d+\.\d+(?:\.\d+)?$'){ $uninstallVersion=$v } } } catch {}
+$form=[System.Windows.Forms.Form]::new(); $form.Text='Gənclər şəhəri · Silinmə'; $form.ClientSize=[System.Drawing.Size]::new(790,486); $form.StartPosition='CenterScreen'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false; $form.MinimizeBox=$false; $form.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#EEF2F7')
+$left=[System.Windows.Forms.Panel]::new(); $left.SetBounds(24,24,240,438); $left.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#DCE8F7'); $form.Controls.Add($left)
+$right=[System.Windows.Forms.Panel]::new(); $right.SetBounds(264,24,502,438); $right.BackColor=[System.Drawing.Color]::White; $form.Controls.Add($right)
+$icon=$null; try{$icon=[System.Drawing.Icon]::ExtractAssociatedIcon($env:GS_UNINSTALL_EXE)}catch{}; $form.ShowIcon=$true; if($null -ne $icon){$form.Icon=$icon}; $logo=[System.Windows.Forms.PictureBox]::new(); $logo.SetBounds(35,26,170,105); $logo.SizeMode='Zoom'; try { if($env:GS_UNINSTALL_LOGO -and (Test-Path -LiteralPath $env:GS_UNINSTALL_LOGO)){ $logo.Image=[System.Drawing.Image]::FromFile($env:GS_UNINSTALL_LOGO) } elseif($icon){ $logo.Image=$icon.ToBitmap() } } catch { if($icon){$logo.Image=$icon.ToBitmap()} }; $left.Controls.Add($logo)
+$complex=Add-Text $left 'Gənclər şəhəri' 16 145 208 34 17 '#20354A' $true; $complex.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$project=Add-Text $left 'Rahat İdarə' 16 182 208 28 13 '#52677D' $true; $project.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$divider=[System.Windows.Forms.Panel]::new(); $divider.SetBounds(64,254,112,1); $divider.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#AFC5DE'); $left.Controls.Add($divider)
+$tagline=Add-Text $left 'Yaşayış kompleksinin idarəetmə sistemi' 20 266 200 48 10 '#52677D' $false; $tagline.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$versionLabel=Add-Text $left ('Versiya '+$uninstallVersion) 16 213 208 25 10 '#2766B2' $true; $versionLabel.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$dept=Add-Text $left 'İKT Departamenti' 20 318 200 28 11 '#20354A' $true; $dept.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$platform=Add-Text $left 'WINDOWS x64  ·  YERLİ TƏTBİQ' 18 384 204 22 8 '#52677D' $false; $platform.TextAlign=[System.Drawing.ContentAlignment]::MiddleCenter
+$stage=Add-Text $right 'SİLMƏ MƏRKƏZİ     01 / 03 · HAZIRLIQ' 34 24 434 24 9 '#2766B2' $true
+$heading=Add-Text $right 'Proqramı silmək' 34 53 434 42 18 '#20354A' $true
+$description=Add-Text $right 'Rahat İdarəni bu kompüterdən silmək üçün uyğun rejimi seçin.' 34 105 434 46 11 '#52677D' $false
+$details=Add-Text $right 'Silinməzdən əvvəl proqramı bağlayın.' 34 153 434 25 10 '#52677D' $false
+$keep=[System.Windows.Forms.RadioButton]::new(); $keep.Text='Yalnız proqramı sil'; $keep.SetBounds(34,190,434,28); $keep.Font=[System.Drawing.Font]::new('Segoe UI',11,[System.Drawing.FontStyle]::Bold); $keep.ForeColor=[System.Drawing.ColorTranslator]::FromHtml('#20354A'); $keep.Checked=$true; $right.Controls.Add($keep)
+$keepNote=Add-Text $right 'Yerli baza, hesablar, sənədlər və arxivlər saxlanılır.' 54 221 414 38 10 '#52677D' $false
+$full=[System.Windows.Forms.RadioButton]::new(); $full.Text='Tam silmə'; $full.SetBounds(34,264,434,28); $full.Font=[System.Drawing.Font]::new('Segoe UI',11,[System.Drawing.FontStyle]::Bold); $full.ForeColor=[System.Drawing.ColorTranslator]::FromHtml('#B42318'); $right.Controls.Add($full)
+$fullNote=Add-Text $right 'Baza, hesablar, sənədlər və arxivlər birdəfəlik silinir. Əlavə təsdiq tələb olunur.' 54 295 414 43 10 '#B42318' $false
+$status=Add-Text $right 'Hazırdır · Məlumatlar qorunacaq' 34 341 434 24 10 '#52677D' $false
+$primary=[System.Windows.Forms.Button]::new(); $primary.SetBounds(310,370,158,42); $primary.Text='Sil'; $primary.Font=[System.Drawing.Font]::new('Segoe UI',10,[System.Drawing.FontStyle]::Bold); $primary.FlatStyle='Flat'; $primary.FlatAppearance.BorderSize=0; $primary.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#2766B2'); $primary.ForeColor=[System.Drawing.Color]::White; $primary.Cursor=[System.Windows.Forms.Cursors]::Hand; $right.Controls.Add($primary)
+$cancel=[System.Windows.Forms.Button]::new(); $cancel.SetBounds(160,370,134,42); $cancel.Text='Ləğv et'; $cancel.Font=[System.Drawing.Font]::new('Segoe UI',10); $cancel.FlatStyle='Flat'; $cancel.FlatAppearance.BorderColor=[System.Drawing.ColorTranslator]::FromHtml('#CBD5E1'); $cancel.BackColor=[System.Drawing.Color]::White; $cancel.ForeColor=[System.Drawing.ColorTranslator]::FromHtml('#20354A'); $right.Controls.Add($cancel)
+$full.Add_CheckedChanged({ if($script:done){return}; $primary.Text=if($full.Checked){'Tam sil'}else{'Sil'}; $primary.BackColor=[System.Drawing.ColorTranslator]::FromHtml($(if($full.Checked){'#B42318'}else{'#2766B2'})); $status.Text=if($full.Checked){'Diqqət · Məlumatlar birdəfəlik silinəcək'}else{'Hazırdır · Məlumatlar qorunacaq'}; $status.ForeColor=[System.Drawing.ColorTranslator]::FromHtml($(if($full.Checked){'#B42318'}else{'#52677D'})) })
+$form.CancelButton=$cancel; $cancel.Add_Click({$form.Close()})
+$errorBox=[System.Windows.Forms.TextBox]::new(); $errorBox.SetBounds(34,105,434,74); $errorBox.Multiline=$true; $errorBox.ReadOnly=$true; $errorBox.ScrollBars='Vertical'; $errorBox.Font=[System.Drawing.Font]::new('Segoe UI',10); $errorBox.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#FFF4F2'); $errorBox.ForeColor=[System.Drawing.ColorTranslator]::FromHtml('#842C26'); $errorBox.Visible=$false; $right.Controls.Add($errorBox)
 $script:done=$false
 $primary.Add_Click({
     if($script:done){$form.Close(); return}
@@ -46,7 +56,7 @@ $primary.Add_Click({
         $answer=[System.Windows.Forms.MessageBox]::Show($form,'Bütün yerli baza, hesablar, sənədlər və arxivlər birdəfəlik silinəcək. Davam edilsin?','Tam silməni təsdiqləyin',[System.Windows.Forms.MessageBoxButtons]::YesNo,[System.Windows.Forms.MessageBoxIcon]::Warning,[System.Windows.Forms.MessageBoxDefaultButton]::Button2)
         if($answer -ne [System.Windows.Forms.DialogResult]::Yes){return}
     }
-    $keep.Enabled=$false; $full.Enabled=$false; $primary.Enabled=$false; $cancel.Enabled=$false; $status.Text='Silinir...'; $form.Refresh()
+    $keep.Enabled=$false; $full.Enabled=$false; $primary.Enabled=$false; $cancel.Enabled=$false; $stage.Text='SİLMƏ MƏRKƏZİ     02 / 03 · SİLİNİR'; $heading.Text='Silinir'; $status.Text='Davam edir...'; $errorBox.Visible=$false; $description.Visible=$true; $details.Visible=$true; $form.Refresh()
     try {
         if($env:GS_UNINSTALL_PREVIEW -ne '1'){
             $dir=Join-Path $env:LOCALAPPDATA 'Programs\GenclerSeheri'; $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\az.gencler.local';
@@ -62,9 +72,9 @@ $primary.Add_Click({
             foreach($name in 'Gencler.exe','WebView2Loader.dll'){ $file=Join-Path $dir $name; if(Test-Path -LiteralPath $file -PathType Leaf){Remove-Item -LiteralPath $file} }
             Remove-Item -LiteralPath $key;
         }
-        $script:done=$true; $heading.Text='Silinmə tamamlandı'; $description.Text='Gənclər şəhəri tətbiqi silindi.'; $details.Text=if($purge){'Proqram və bütün yerli məlumatlar silindi.'}else{'Yerli baza, hesablar, sənədlər və arxivlər saxlanıldı.'}; $keep.Visible=$false; $full.Visible=$false; $status.Text='Tamamlandı'; $primary.Text='Bağla'; $cancel.Visible=$false; if($env:GS_UNINSTALL_PREVIEW -eq '1'){$heading.Text='Önizləmə tamamlandı'; $description.Text='Heç bir fayl silinmədi.'; $details.Text='Bu yalnız görünüş sınağıdır.'}; $form.Refresh(); $msg=if($env:GS_UNINSTALL_PREVIEW -eq '1'){'Önizləmə: silinmə sınağı tamamlandı.'}else{if($purge){'Proqram və bütün yerli məlumatlar silindi.'}else{'Proqram silindi. Yerli məlumatlar saxlanıldı.'}}; [void][System.Windows.Forms.MessageBox]::Show($form,$msg,'Gənclər şəhəri',[System.Windows.Forms.MessageBoxButtons]::OK,[System.Windows.Forms.MessageBoxIcon]::Information)
+        $script:done=$true; $stage.Text='SİLMƏ MƏRKƏZİ     03 / 03 · TAMAMLANDI'; $heading.Text='Silinmə tamamlandı'; $description.Text='Gənclər şəhəri tətbiqi silindi.'; $details.Text=if($purge){'Proqram və bütün yerli məlumatlar silindi.'}else{'Yerli baza, hesablar, sənədlər və arxivlər saxlanıldı.'}; $keep.Visible=$false; $full.Visible=$false; $keepNote.Visible=$false; $fullNote.Visible=$false; $status.Text='Tamamlandı'; $status.ForeColor=[System.Drawing.ColorTranslator]::FromHtml('#2766B2'); $primary.BackColor=[System.Drawing.ColorTranslator]::FromHtml('#2766B2'); $primary.Text='Bağla'; $cancel.Visible=$false; if($env:GS_UNINSTALL_PREVIEW -eq '1'){$heading.Text='Önizləmə tamamlandı'; $description.Text='Heç bir fayl silinmədi.'; $details.Text='Bu yalnız görünüş sınağıdır.'}; $form.Refresh()
     } catch {
-        $heading.Text='Silmək mümkün olmadı'; $description.Text='Əməliyyat tamamlanmadı. Səbəb:'; $details.Text=$_.Exception.Message; $status.Text='Yenidən cəhd edə bilərsiniz'; $primary.Text='Yenidən cəhd et'; $cancel.Enabled=$true; $keep.Enabled=$true; $full.Enabled=$true;
+        $stage.Text='SİLMƏ MƏRKƏZİ     03 / 03 · XƏTA'; $heading.Text='Silmək mümkün olmadı'; $description.Visible=$false; $details.Visible=$false; $errorBox.Text=$_.Exception.Message; $errorBox.Visible=$true; $status.Text='Yenidən cəhd edə bilərsiniz'; $primary.Text='Yenidən cəhd et'; $cancel.Enabled=$true; $keep.Enabled=$true; $full.Enabled=$true;
     }
     $primary.Enabled=$true;
 })
