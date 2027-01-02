@@ -36,6 +36,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node ui/table-menu.test.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node ui/reporting.test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (Test-Path ui/controls.js) { node --check ui/controls.js; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
       - name: Rust formatting (advisory until refactor)
         continue-on-error: true

@@ -26,7 +26,7 @@ const rfidRegistration=(()=>{
  async function reload(){
   if(!root?.isConnected||busy)return
   const current=root
-  try{const data=await api.call('rfidRegistrationStatus');if(current!==root||!current.isConnected)return;model=data;statusError='';paint()}catch(err){if(current===root&&current.isConnected)reportError(err,true)}
+  try{const data=await api.call('rfidRegistrationStatus');if(current!==root||!current.isConnected)return;const changed=JSON.stringify(model)!==JSON.stringify(data)||!!statusError;model=data;statusError='';if(changed||!root.querySelector('.rfid-title'))paint()}catch(err){if(current===root&&current.isConnected)reportError(err,true)}
  }
  async function execute(fn){if(busy)return;busy=true;try{await fn();operationError=''}catch(err){reportError(err)}finally{busy=false;await reload()}}
  function stopPolling(){clearTimeout(pollTimer);pollTimer=null}
@@ -46,7 +46,8 @@ const rfidRegistration=(()=>{
   if(!root?.isConnected||!model)return
   const items=(model.apartments||[]).slice().sort((a,b)=>a.code.localeCompare(b.code))
   const t=totals(items),next=target(items,mode,selection)
-  root.replaceChildren()
+  const oldContent=root.querySelector(".rfid-content"),scrollTop=oldContent?.scrollTop||0,scrollLeft=oldContent?.scrollLeft||0,oldJournal=root.querySelector(".rfid-journal"),journalTop=oldJournal?.scrollTop||0;
+  const focused=document.activeElement?.closest("#rfidRegistration input[type=search]"),caret=focused?.selectionStart;root.replaceChildren()
   const title=element('div','','rfid-title')
   const titleText=element('div');titleText.append(element('h2','RFID kart qeydiyyatı'),element('p','Gənclər şəhəri · Administrator paneli','muted'))
   const actions=element('div','','actions')
@@ -67,7 +68,7 @@ const rfidRegistration=(()=>{
    const pr=element('progress');pr.max=Math.max(1,data.apartments*2);pr.value=data.main;pr.setAttribute('aria-label','Blok '+b+' əsas kart icrası');box.append(pr);blocks.append(box)
   }
   root.append(blocks)
-  const body=element('div','','rfid-registration-body')
+  const content=element('div','','rfid-content');root.append(content);const body=element('div','','rfid-registration-body')
   const task=element('article','','rfid-task')
   task.append(element('h3','Qeydiyyat rejimi'))
   const modes=element('div','','actions')
@@ -103,15 +104,16 @@ const rfidRegistration=(()=>{
   start.disabled=!!model.capture?.running;stop.disabled=!model.capture?.running
   controls.append(start,stop,button('Qəbul reyestri Excel',()=>execute(async()=>{const path=await api.call('rfidCaptureExport');api.notify('Fayl saxlandı: '+path)})))
   const error=errorElement()
-  systems.append(live,controls,error);body.append(task,systems);root.append(body)
-  root.append(element('h3','Son təsdiqlənmiş əməliyyatlar'))
-  if(!model.log?.length)root.append(element('p','Təsdiqlənmiş jurnal qeydi yoxdur.','muted'))
+  systems.append(live,controls,error);body.append(task,systems);content.append(body)
+  content.append(element('h3','Son təsdiqlənmiş əməliyyatlar'))
+  if(!model.log?.length)content.append(element('p','Təsdiqlənmiş jurnal qeydi yoxdur.','muted'))
   else {
-   const wrap=element('div','','scroll'),table=element('table'),head=element('thead'),h=element('tr'),tbody=element('tbody')
+   const wrap=element('div','','scroll rfid-journal'),table=element('table'),head=element('thead'),h=element('tr'),tbody=element('tbody')
    for(const txt of ['Tarix','Mənzil','Kart sırası','UID'])h.append(element('th',txt));head.append(h)
    for(const row of model.log){const tr=element('tr');for(const value of [azDate.display(row.time),row.code,row.slot,row.uid])tr.append(element('td',String(value??'—')));tbody.append(tr)}
-   table.dataset.tableKey='local:rfidLog';table.append(head,tbody);wrap.append(table);root.append(wrap)
+   table.dataset.tableKey='local:rfidLog';table.append(head,tbody);wrap.append(table);content.append(wrap);wrap.scrollTop=journalTop
   }
+  content.scrollTop=scrollTop;content.scrollLeft=scrollLeft;if(focused){const input=root.querySelector("input[type=search]");if(input){input.focus({preventScroll:true});if(caret!==null&&caret!==undefined)input.setSelectionRange(caret,caret)}}
  }
  function mount(el,bridge){if(!el)return;root=el;api=bridge;root.append(element('p','Reyestr yüklənir…','muted'),errorElement());reload()}
  return {mount,reload,totals,target}
