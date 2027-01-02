@@ -1,18 +1,23 @@
 (function(root){
  'use strict'
- const esc=value=>String(value??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
- const date=value=>typeof value==='string'&&/^\d{8}$/.test(value)?value.slice(6,8)+'.'+value.slice(4,6)+'.'+value.slice(0,4):'—'
- const size=value=>Number.isFinite(value)&&value>0?(value/1048576).toLocaleString('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' MB':'—'
- const rows=values=>'<dl class="about-fields">'+values.map(([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'
- const button=(key,title)=>'<button type="button" class="soft" data-a="productLink" data-v="'+key+'">'+title+' ↗</button>'
- function render(m,error=''){
-  if(!m)return '<article class="about-loading" role="status"><h2>Proqram haqqında</h2><p>'+esc(error||'Məhsul məlumatları yüklənir…')+'</p>'+(error?'<button type="button" data-a="aboutReload">Yenidən yoxla</button>':'')+'</article>'
-  return '<div class="about-page"><article class="about-hero"><img class="brand" src="brand.png" alt="Cahan İnşaat"><div><div class="about-eyebrow">RƏQƏMSAL İDARƏETMƏ SİSTEMİ</div><h1>'+esc(m.name)+'</h1><p>'+esc(m.description)+'</p><div class="about-badges"><span>v'+esc(m.version)+'</span><span>'+esc(m.platform)+' · '+esc(m.architecture)+'</span><span>Oflayn · lokal baza</span></div></div></article>'+
-  '<div class="about-grid"><article><h3>Məhsul məlumatları</h3>'+rows([['Proqramın adı',m.name],['Cari versiya',m.version],['Məhsul identifikatoru',m.identifier],['Naşir',m.publisher],['Müəllif',m.author],['Departament',m.department],['Lisenziya',m.license],['Platforma',m.platform+' · '+m.architecture],['Texnologiyalar',m.stack]])+'<p class="about-note">Lokal idarəetmə sistemi · internet bağlantısı tələb etmir.</p></article>'+
-  '<article><h3>Quraşdırma və sistem</h3>'+rows([['Vəziyyət',m.installed?'Quraşdırılıb':'Yerli inkişaf yığımı'],['İcra faylı',m.exe_name],['Proqramın real ölçüsü',size(m.size_bytes)],['Quraşdırılma tarixi',date(m.install_date)],['Qeydiyyat versiyası',m.registered_version],['Qeydiyyatlı istifadəçi',m.registered_owner],['Qeyd şirkəti',m.registered_company],['Quraşdırma qovluğu',m.location],['Quraşdırma mənbəyi',m.install_source]])+'<p class="about-note">Ölçü yalnız proqram fayllarını əhatə edir. Yerli baza, PDF sənədlər və Setup arxivi daxil deyil.</p></article>'+
-  '<article><h3>Texniki dəstək</h3>'+rows([['Əlaqələndirici',m.author],['Əsas telefon',m.primary_phone],['Alternativ telefon',m.secondary_phone],['Departament',m.department]])+'<div class="about-links about-support-links">'+button('issues','Texniki müraciət')+button('wiki','İstifadə təlimatı')+'</div></article>'+
-  '<article><h3>Resurslar və yenilənmələr</h3><p>Rəsmi mənbə, sənədlər və versiya tarixçəsi.</p><div class="about-links">'+button('repository','GitHub layihəsi')+button('releases','Versiya tarixçəsi')+button('wiki','Sənədləşdirmə')+button('license','Lisenziya')+'</div><p class="about-note">Keçidlər yalnız istifadəçi seçdikdə standart brauzerdə açılır.</p></article></div></div>'
+ const date=value=>typeof value==='string'&&/^\d{8}$/.test(value)?value.slice(6,8)+'.'+value.slice(4,6)+'.'+value.slice(0,4):'-'
+ const size=value=>Number.isFinite(value)&&value>0?(value/1048576).toLocaleString('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' MB':'-'
+ function mount(container,m,error=''){
+  const doc=container.ownerDocument
+  const el=(tag,cls='',value=null)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(value!==null)n.textContent=String(value??'-');return n}
+  const button=(key,title)=>{const b=el('button','soft',title+' ↗');b.type='button';b.dataset.a='productLink';b.dataset.v=key;return b}
+  const rows=values=>{const dl=el('dl','about-fields');for(const [key,value] of values){const row=el('div');row.append(el('dt','',key),el('dd','',value??'-'));dl.append(row)}return dl}
+  const links=(buttons,cls='about-links')=>{const div=el('div',cls);for(const [key,title] of buttons)div.append(button(key,title));return div}
+  const card=(heading,children)=>{const a=el('article');a.append(el('h3','',heading),...children);return a}
+  if(!m){const a=el('article','about-loading');a.setAttribute('role','status');a.append(el('h2','','Proqram haqqında'),el('p','',error||'Məhsul məlumatları yüklənir…'));if(error){const b=el('button','','Yenidən yoxla');b.type='button';b.dataset.a='aboutReload';a.append(b)}container.replaceChildren(a);return}
+  const page=el('div','about-page'),hero=el('article','about-hero'),img=el('img','brand'),header=el('div'),badges=el('div','about-badges');img.src='brand.png';img.alt='Cahan İnşaat';badges.append(el('span','','v'+String(m.version??'-')),el('span','',String(m.platform??'-')+' · '+String(m.architecture??'-')),el('span','',m.database||'Lokal baza'));header.append(el('div','about-eyebrow','RƏQƏMSAL İDARƏETMƏ SİSTEMİ'),el('h1','',m.name??'-'),el('p','',m.description??'-'),badges);hero.append(img,header)
+  const grid=el('div','about-grid')
+  grid.append(card('Məhsul məlumatları',[rows([['Proqramın adı',m.name],['Cari versiya',m.version],['Məhsul identifikatoru',m.identifier],['Naşir',m.publisher],['Müəllif',m.author],['Departament',m.department],['Lisenziya',m.license],['Platforma',String(m.platform??'-')+' · '+String(m.architecture??'-')],['Texnologiyalar',m.stack]]),el('p','about-note','Məlumat bazası: '+String(m.database||'Lokal baza')+'.')]),
+   card('Quraşdırma və sistem',[rows([['Vəziyyət',m.installed?'Quraşdırılıb':'Yerli inkişaf yığımı'],['İcra faylı',m.exe_name],['Proqramın real ölçüsü',size(m.size_bytes)],['Quraşdırılma tarixi',m.installed?date(m.install_date):'Quraşdırılmayıb'],['Qeydiyyat versiyası',m.installed?m.registered_version:'Sınaq yığımı'],['Qeydiyyatlı istifadəçi',m.installed?m.registered_owner:'Quraşdırma qeydi yoxdur'],['Qeyd şirkəti',m.installed?m.registered_company:'Quraşdırma qeydi yoxdur'],['İcra qovluğu',m.location],['Quraşdırma mənbəyi',m.installed?m.install_source:'Birbaşa EXE']]),el('p','about-note','Ölçü yalnız proqram fayllarını əhatə edir. Yerli baza, PDF sənədlər və Setup arxivi daxil deyil.')]),
+   card('Şirkət əlaqələri və texniki dəstək',[rows([['Müəllif və proqramçı',m.author],['Texniki dəstək',m.department],['Şirkətin çağrı nömrəsi',m.primary_phone],['İnşaat ofisi / WhatsApp',m.secondary_phone],['Rəsmi sayt',m.company_website]])]),
+   card('Resurslar və yenilənmələr',[rows([['Cari giriş',m.session_user],['Son giriş',m.session_login]]),links([['company','Rəsmi sayt'],['issues','Texniki müraciət'],['wiki','İstifadə təlimatı'],['repository','GitHub layihəsi'],['releases','Versiya tarixçəsi'],['license','Lisenziya']],'about-links about-resources-links'),el('p','about-note','Keçidlər yalnız istifadəçi seçdikdə standart brauzerdə açılır.')]))
+  page.append(hero,grid);container.replaceChildren(page)
  }
- const api={render,date,size}
+ const api={mount,date,size}
  if(typeof module==='object'&&module.exports)module.exports=api;else root.productAbout=api
 })(globalThis);

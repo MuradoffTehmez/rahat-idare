@@ -84,6 +84,9 @@ impl Capture {
                "autoRecord":self.auto_record,"recorded":self.recorded})
     }
 
+    #[cfg(feature="postgres")]
+    pub fn set_recorded(&mut self,value:bool){self.recorded=value;}
+
     pub fn enable_recording(&mut self) {
         self.auto_record = true;
     }

@@ -2,7 +2,9 @@ use serde_json::{json, Value};
 use std::{path::{Path, PathBuf}, process::Command, os::windows::process::CommandExt};
 
 const REPO: &str = "https://github.com/MuradoffTehmez/rahat-idare";
+const COMPANY_SITE: &str = "https://cahaninsaat.az/";
 fn product_url(key: &str) -> Option<String> {
+    if key == "company" { return Some(COMPANY_SITE.to_owned()); }
     let suffix = match key {
         "repository" => "",
         "issues" => "/issues",
@@ -57,11 +59,13 @@ pub async fn product_metadata() -> Result<Value, String> {
             "department": "İKT Departamenti",
             "author": "Muradov Təhməz",
             "description": "Bina, mənzil, sakin, RFID kartları, ödəniş və hesabatların vahid lokal idarəetmə proqramı.",
-            "primary_phone": "+994 60 553 69 90",
-            "secondary_phone": "+994 51 871 74 83",
+            "primary_phone": "*8575",
+            "secondary_phone": "+994 10 398 00 00",
+            "company_website": COMPANY_SITE,
             "platform": "Windows",
             "architecture": std::env::consts::ARCH,
-            "stack": "Rust · Tauri · SQLite · WebView2",
+            "stack": if cfg!(feature="postgres") { "Rust · Tauri · PostgreSQL · WebView2" } else { "Rust · Tauri · SQLite · WebView2" },
+            "database": if cfg!(feature="postgres") { "PostgreSQL" } else { "SQLite" },
             "license": "Mənbə kodu görünən xüsusi lisenziya",
             "exe_name": exe.file_name().map(|s| s.to_string_lossy().into_owned()),
             "location": exe.parent().map(|s| s.to_string_lossy().into_owned()),
@@ -91,6 +95,7 @@ mod tests {
     #[test]
     fn product_links_are_fixed() {
         assert_eq!(product_url("repository").as_deref(), Some(REPO));
+        assert_eq!(product_url("company").as_deref(), Some(COMPANY_SITE));
         assert_eq!(product_url("issues").unwrap(), format!("{REPO}/issues"));
         assert!(product_url("https://example.com").is_none());
         assert!(product_url("../").is_none());

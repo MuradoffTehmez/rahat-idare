@@ -2,6 +2,7 @@
 name="gencler"
 version="1.5.0"
 edition="2021"
+default-run="gencler"
 [build-dependencies]
 tauri-build="2"
 [dependencies]
@@ -15,6 +16,7 @@ rust_xlsxwriter="0.107"
 chrono="0.4"
 rfd="0.15"
 anyhow="1"
+postgres = { version = "0.19", optional = true }
 [profile.release]
 opt-level=1
 strip=true
@@ -23,6 +25,8 @@ codegen-units=32
 [features]
 default=['custom-protocol']
 custom-protocol=['tauri/custom-protocol']
+postgres = ["dep:postgres"]
+legacy-source-tools = []
 
 [dependencies.windows-sys]
 version="0.101"
@@ -42,3 +46,8 @@ version='0.38'
 [dependencies.percent-encoding]
 version='2'
 
+
+[[bin]]
+name = "rahat-postgres-check"
+path = "src/postgres/check.rs"
+required-features = ["postgres"]

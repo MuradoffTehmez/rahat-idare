@@ -1,6 +1,8 @@
 use super::*;
 use calamine::{Reader,open_workbook_auto};
-use std::collections::{BTreeMap as Map,BTreeSet as Set};
+use std::collections::BTreeMap as Map;
+#[cfg(feature = "legacy-source-tools")]
+use std::collections::BTreeSet as Set;
 use sha2::{Sha256,Digest};
 type Row=Vec<String>;
 pub fn sheet(p:&Path,name:&str,start:u32,letters:&str)->Result<Vec<Row>>{
@@ -57,14 +59,19 @@ fn excel_precision()->Result<()>{
  std::fs::remove_file(p)?;Ok(())
 }
 pub fn fingerprint(p:&Path)->Result<String>{Ok(crate::hex_lower(&Sha256::digest(std::fs::read(p)?)))}
+#[cfg(feature = "legacy-source-tools")]
 fn stats(rows:&[Row],i:usize)->Result<i64>{rows.iter().try_fold(0,|a,r|Ok(a+cents(&r[i])?))}
+#[cfg(feature = "legacy-source-tools")]
 fn unique(rows:&[Row])->Result<()>{
  let mut seen=Set::new();for r in rows{ensure!(!r[0].is_empty() && seen.insert(&r[0]),"Təkrar və ya boş ID")}Ok(())
 }
+#[cfg(feature = "legacy-source-tools")]
 fn key(r:&Row,idx:&[usize])->String{idx.iter().map(|&i|r[i].as_str()).collect::<Vec<_>>().join("|")}
+#[cfg(feature = "legacy-source-tools")]
 fn lookup(r:&Vec<Row>,idx:&[usize])->Map<String,String>{
  let mut m=Map::new();for row in r{m.entry(key(row,idx)).and_modify(|v:&mut String|v.clear()).or_insert(row[0].clone());}m
 }
+#[cfg(feature = "legacy-source-tools")]
 pub fn parse(path:&Path)->Result<V>{
  let hashes=vec![fingerprint(path)?];
  let mut tables=Map::<String,Vec<Row>>::new();
@@ -147,12 +154,14 @@ pub fn cipher(pw:&str,salt:&[u8])->Result<aes_gcm::Aes256Gcm>{
  Argon2::default().hash_password_into(pw.as_bytes(),salt,&mut key).map_err(|_|anyhow::anyhow!("Açar"))?;
  Ok(aes_gcm::Aes256Gcm::new((&key).into()))
 }
+#[cfg(feature = "legacy-source-tools")]
 pub fn seal(v:&V,pw:&str)->Result<Vec<u8>>{
  use aes_gcm::aead::Aead;use rand_core::RngCore;
  let mut head=[0u8;28];rand_core::OsRng.fill_bytes(&mut head);
  let mut buf=head.to_vec();buf.extend(cipher(pw,&head[..16])?.encrypt(aes_gcm::Nonce::from_slice(&head[16..]),v.to_string().as_bytes()).map_err(|_|anyhow::anyhow!("Paket"))?);
  Ok(buf)
 }
+#[cfg(feature = "legacy-source-tools")]
 pub fn unseal(b:&[u8],pw:&str)->Result<V>{
  use aes_gcm::aead::Aead;
  ensure!(b.len()>44);
@@ -166,6 +175,7 @@ pub fn get(d:&Db)->Result<V>{
  Ok(serde_json::from_str(&raw)?)
 }
 
+#[cfg(feature = "legacy-source-tools")]
 fn xml_tags(x:&str,tag:&[u8])->Result<Vec<Map<String,String>>>{
  use quick_xml::{Reader,events::Event};
  let mut r=Reader::from_str(x);let mut out=vec![];
@@ -184,6 +194,7 @@ pub fn pdf_path(root:&Path,rel:&str)->Result<PathBuf>{
  ensure!(path.starts_with(root.canonicalize()?) && path.is_file());
  Ok(path)
 }
+#[cfg(feature = "legacy-source-tools")]
 fn pdf_index(book:&Path,accounts:&[Row])->Result<Vec<Row>>{
  use std::io::Read;
  let mut zip=zip::ZipArchive::new(std::fs::File::open(book)?)?;
@@ -207,6 +218,7 @@ fn pdf_index(book:&Path,accounts:&[Row])->Result<Vec<Row>>{
  }
  Ok(result)
 }
+#[cfg(feature = "legacy-source-tools")]
 pub fn document(d:&Db,root:&Path,actor:&str,index:usize)->Result<PathBuf>{
  let v=get(d)?;let doc=&v["docs"][index];let p=pdf_path(root,doc[0].as_str().unwrap_or(""))?;
  ensure!(doc[1]==fingerprint(&p)?,"PDF uyğun deyil");
