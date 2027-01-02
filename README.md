@@ -2,10 +2,10 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.6-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.4.0-blue)
 
 **Müəllif:** Muradov Təhməz
-**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.3.6 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.4.0 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
 
 ## Məqsəd
 
@@ -26,6 +26,8 @@ Mənzil və sakin məlumatlarını, xidmət haqlarını, fakturaları, ödəniş
 - Açıq, tünd, Matrix və mavi mövzular; şrift ölçüsü və şüşə effekti. Cədvəl sıxlığı, zebra, standart sətir sayı və istifadəçiyə məxsus sütun seçimi.
 - Cədvəllərdə kontekst menyusu: aç/redaktə et (icazəyə uyğun), xana/sətir kopyalama, bütün qeydlərdə axtarış, cari səhifədə filtr, sıralama, görünən sütunlar, yenilə və icazəli Excel ixracı. Ümumi proqram səthində Ctrl+A və sistemin standart sağ klik menyusu məhdudlaşdırılıb; mətn xanalarında normal davranış qorunur.
 - Böyük maliyyə cədvəllərinin səhifələnməsi, optimallaşdırılmış borc hesablaması, rəngli maliyyə göstəriciləri və sabit başlıqla ayrıca sürüşən cədvəllər.
+- Şirkət icmalı: kompleks / MTK, bina, blok və icazəli reyestr göstəriciləri; portal tarixçəsi ilə yerli maliyyə uçotu ayrı göstərilir.
+- Ay sonu: seçilmiş dövrün fakturaları, aktiv ödənişləri, balans və ödəniş üsulları; Ayarların kateqoriya menyusu və sabit RFID qeydiyyat sahəsi.
 
 Portal arxivi, ay sonu hesabatı, fiziki RFID inteqrasiyası və istehsalat qəbul sınaqları ayrıca davam edir. Mövcud funksiyalar yekun sınaqdan əvvəl canlı məlumatlarla istehsalatda istifadə edilməməlidir.
 
