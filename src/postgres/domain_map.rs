@@ -1,12 +1,12 @@
 // Map a verified, encrypted legacy import into the operational hierarchy.
 // Keep the immutable staging rows and source backup until application cutover is verified.
 use aes_gcm::{
-    aead::{Aead, Payload},
+    aead::{Aead, AeadCore, Payload},
     Aes256Gcm, KeyInit, Nonce,
 };
 use anyhow::{ensure, Result};
 use postgres::{Client, Transaction};
-use rand_core::{OsRng, RngCore};
+use rand_core::OsRng;
 use rusqlite::{Connection, OpenFlags, Row};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path};
@@ -50,11 +50,10 @@ fn status(raw: &str) -> &'static str {
     }
 }
 fn seal(cipher: &Aes256Gcm, aad: &str, plain: &[u8]) -> Result<Vec<u8>> {
-    let mut nonce = [0u8; 12];
-    OsRng.fill_bytes(&mut nonce);
+    let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
     let encrypted = cipher
         .encrypt(
-            Nonce::from_slice(&nonce),
+            &nonce,
             Payload {
                 msg: plain,
                 aad: aad.as_bytes(),
@@ -594,6 +593,20 @@ pub fn map(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fresh_nonce_and_authenticated_payload() -> Result<()> {
+        let cipher = Aes256Gcm::new(&Aes256Gcm::generate_key(&mut OsRng));
+        let a = seal(&cipher, "synthetic-aad", b"synthetic")?;
+        let b = seal(&cipher, "synthetic-aad", b"synthetic")?;
+        assert_ne!(&a[..12], &b[..12]);
+        verify(&cipher, "synthetic-aad", b"synthetic", &a)?;
+        verify(&cipher, "synthetic-aad", b"synthetic", &b)?;
+        assert!(verify(&cipher, "other-tenant-aad", b"synthetic", &a).is_err());
+        let mut altered = a.clone();
+        *altered.last_mut().unwrap() ^= 1;
+        assert!(verify(&cipher, "synthetic-aad", b"synthetic", &altered).is_err());
+        Ok(())
+    }
     use super::*;
     #[test]
     #[ignore = "requires disposable PostgreSQL instance"]
@@ -626,7 +639,7 @@ mod tests {
         drop(src);
         let mut db = crate::runtime::connect_local("rahat_idare_test", port, &user, &password)?;
         let tenant = "40000000-0000-0000-0000-000000000001";
-        let key = [12; 32];
+        let key: [u8; 32] = Aes256Gcm::generate_key(&mut OsRng).into();
         crate::legacy_stage::stage(&mut db, path, tenant, "Synthetic Domain", &key)?;
         map(&mut db, path, tenant, "Synthetic Organization", &key)?;
         let mut tx = db.transaction()?;

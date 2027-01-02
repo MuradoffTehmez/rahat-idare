@@ -82,9 +82,11 @@ mod tests {
     use super::*;
     #[test]
     fn rejects_unsafe_config() {
-        assert!(connect_local("postgres", 5432, "app", "dummy").is_err());
-        assert!(connect_local("rahat_idare_test", 5432, "postgres", "dummy").is_err());
-        assert!(connect_local("rahat_idare_test", 0, "app", "dummy").is_err());
+        use rand_core::{OsRng, RngCore};
+        let candidate = format!("{:016x}{:016x}", OsRng.next_u64(), OsRng.next_u64());
+        assert!(connect_local("postgres", 5432, "app", &candidate).is_err());
+        assert!(connect_local("rahat_idare_test", 5432, "postgres", &candidate).is_err());
+        assert!(connect_local("rahat_idare_test", 0, "app", &candidate).is_err());
     }
     // Executed only by an explicit disposable-database test harness.
     #[test]

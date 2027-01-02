@@ -1,11 +1,11 @@
 // Exact typed row staging. Separate from operational data; never marks an app cutover completed.
 use aes_gcm::{
-    aead::{Aead, Payload},
+    aead::{Aead, AeadCore, Payload},
     Aes256Gcm, KeyInit, Nonce,
 };
 use anyhow::{ensure, Result};
 use postgres::Client;
-use rand_core::{OsRng, RngCore};
+use rand_core::OsRng;
 use rusqlite::{types::ValueRef, Connection, OpenFlags};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, io::Read, path::Path};
@@ -126,12 +126,11 @@ pub fn stage(
         while let Some(row) = rows.next()? {
             let id: i64 = row.get(0)?;
             let mut plain = payload(row, columns.len())?;
-            let mut nonce = [0u8; 12];
-            OsRng.fill_bytes(&mut nonce);
+            let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
             let aad = format!("{tenant}/{run}/{table}/{id}");
             let enc = cipher
                 .encrypt(
-                    Nonce::from_slice(&nonce),
+                    &nonce,
                     Payload {
                         msg: &plain,
                         aad: aad.as_bytes(),
@@ -197,7 +196,8 @@ mod tests {
         drop(sqlite);
         let mut db = crate::runtime::connect_local("rahat_idare_test", port, &user, &password)?;
         let tenant = "30000000-0000-0000-0000-000000000001";
-        stage(&mut db, path, tenant, "Synthetic Stage", &[8; 32])?;
+        let key: [u8; 32] = Aes256Gcm::generate_key(&mut OsRng).into();
+        stage(&mut db, path, tenant, "Synthetic Stage", &key)?;
         let mut tx = db.transaction()?;
         tx.query_one("SELECT set_config('rahat.tenant_id',$1,true)", &[&tenant])?;
         assert_eq!(
@@ -221,7 +221,7 @@ mod tests {
                 .get::<_, i64>(0),
             0
         );
-        assert!(stage(&mut db, path, tenant, "Synthetic Stage", &[8; 32]).is_err());
+        assert!(stage(&mut db, path, tenant, "Synthetic Stage", &key).is_err());
         Ok(())
     }
     #[test]

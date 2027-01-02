@@ -60,18 +60,17 @@ pub fn protect(bytes: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn local_key(path: &Path) -> Result<[u8; 32]> {
-    use rand_core::{OsRng, RngCore};
+    use aes_gcm::{Aes256Gcm, KeyInit};
+    use rand_core::OsRng;
     use std::io::Write;
     if path.is_file() {
         let mut raw = unprotect(&std::fs::read(path)?)?;
         ensure!(raw.len() == 32, "Stored migration key invalid");
-        let mut key = [0u8; 32];
-        key.copy_from_slice(&raw);
+        let key: [u8; 32] = raw.as_slice().try_into()?;
         raw.fill(0);
         return Ok(key);
     }
-    let mut key = [0u8; 32];
-    OsRng.fill_bytes(&mut key);
+    let key: [u8; 32] = Aes256Gcm::generate_key(&mut OsRng).into();
     let wrapped = protect(&key)?;
     let mut f = std::fs::OpenOptions::new()
         .create_new(true)
@@ -114,4 +113,29 @@ pub fn verify(path: &Path) -> Result<()> {
     // Only counts are printed, never document names, content, hashes, or account records.
     println!("Decrypted and verified {verified} legacy PDF documents.");
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand_core::{OsRng, RngCore};
+    #[test]
+    fn generated_keys_are_distinct_and_dpapi_roundtrip() -> Result<()> {
+        let path = std::env::temp_dir().join(format!(
+            "rahat-test-key-{}-{}.key",
+            std::process::id(),
+            OsRng.next_u64()
+        ));
+        let other = path.with_extension("second.key");
+        let mut first = local_key(&path)?;
+        let mut second = local_key(&other)?;
+        let mut restored = local_key(&path)?;
+        assert_ne!(first, second);
+        assert_eq!(first, restored);
+        first.fill(0);
+        second.fill(0);
+        restored.fill(0);
+        std::fs::remove_file(path)?;
+        std::fs::remove_file(other)?;
+        Ok(())
+    }
 }
