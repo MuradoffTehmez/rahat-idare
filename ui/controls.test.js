@@ -173,3 +173,7 @@ assert(css.includes('--button-tone:var(--action-tone,var(--card-tone,var(--categ
 assert(css.includes('var(--button-tone) 15%,var(--paper)')&&css.includes('var(--button-tone) 24%,var(--nav-bg)'))
 assert(css.includes('.platform-menu button:nth-child(4),.platform-content[data-category="4"]{--category-tone:var(--ok)}'))
 console.log('Semantic button hover tones and category inheritance rules passed')
+
+assert(css.includes('button[data-a="kindTab"][data-v="Admin kartları"]')&&css.includes('button[data-a="kindTab"][data-v="Əlavə RFID kartları"]'))
+assert(css.includes('main>section>header button[data-a="print"]{--action-tone:var(--tone-info);border-inline-start:4px solid var(--button-tone)}'))
+console.log('Registry tabs and print button permanent semantic rails passed')
