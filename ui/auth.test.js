@@ -13,3 +13,17 @@ assert(app.includes("role==='admin'")&&app.includes("call('inviteRevoke'"))
 assert(app.includes("localStorage.setItem('rahat.rememberName',name)")&&app.includes("localStorage.removeItem('rahat.rememberName')"))
 assert(css.includes('background:#102b3f')&&css.includes('margin:auto!important')&&css.includes('input.filled')&&css.includes('::-ms-reveal'))
 console.log('Corporate authentication, separate registration/activation/recovery, eight-digit input and username storage checks passed')
+
+assert(app.includes("document.onchange=e=>{if(!role||main.dataset.page==='auth'||e.target.closest('.corporate-auth'))return;"))
+assert(app.includes('function render(){\n if(!role)return;'))
+
+/* Exercise the actual global change listener: editing/blur must not repaint auth. */
+const vm=require('node:vm'),start=app.indexOf('document.onchange=e=>'),end=app.indexOf('function updateSearch(',start)
+let renders=0
+const ctx={document:{},role:'',main:{dataset:{page:'auth'}},filter:'',page:1,render:()=>renders++}
+vm.runInNewContext(app.slice(start,end),ctx)
+const target={id:'auth-name',value:'synthetic',closest:()=>true}
+ctx.document.onchange({target});assert.equal(renders,0)
+ctx.role='admin';ctx.document.onchange({target});assert.equal(renders,0)
+ctx.main.dataset.page='u';ctx.document.onchange({target:{id:'filter',value:'A',closest:()=>false}});assert.equal(renders,1);assert.equal(ctx.filter,'A')
+console.log('Actual change listener retains auth position and normal table filtering')
