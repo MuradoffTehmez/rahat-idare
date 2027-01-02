@@ -12,7 +12,7 @@ function mount(root,config){
  for(const [title,value] of [['Baza ölçüsü',bytes(data.bytes)],['Ehtiyat nüsxələr',data.files.length],['Mənzillər',data.units],['Fakturalar',data.bills],['Ödənişlər',data.payments],['PDF sənədlər',data.documents]]){const c=node('article',title);c.append(node('strong',value));stats.append(c)}
  root.append(stats)
  const panel=node('article','','backup-panel'),head=node('div','','backup-heading'),title=node('div')
- title.append(node('h3','Məlumat bazası və ehtiyat nüsxə'),node('p','Yerli SQLite arxivləri məxfidir. Avtomatik nüsxələr silinmir.'))
+ title.append(node('h3','Məlumat bazası və ehtiyat nüsxə'),node('p','Yerli '+(data.databaseEngine||'SQLite')+' arxivləri məxfidir. Avtomatik nüsxələr silinmir.'))
  head.append(title,act('Bazanın bütövlüyünü yoxla',async()=>{await api('backupIntegrity');message.textContent='Baza bütövlük və maliyyə yoxlamasından keçdi.'}),act('Qovluğu aç',()=>api('backupOpenFolder')),act('Yeni ehtiyat nüsxə',async()=>{await api('backup');await reload()},'primary'))
  panel.append(head)
  if(admin){

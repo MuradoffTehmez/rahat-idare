@@ -32,11 +32,73 @@ $build=0; try { $build=[int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows 
 $webPresent=$false; $id='Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; foreach($root in 'HKLM:\SOFTWARE\WOW6432Node','HKCU:\Software'){ $p=Get-ItemProperty "$root\$id" -ErrorAction SilentlyContinue; if($p.pv){$webPresent=$true} }; $webResult=if($webPresent){'Microsoft Edge WebView2 Runtime: quraşdırılıb'}else{'Microsoft Edge WebView2 Runtime: tapılmadı; quraşdırıcı onu quraşdırmağa çalışacaq'}
 $checkLink.Add_LinkClicked({ $info=[System.Windows.Forms.Form]::new(); $info.Text='Sistem yoxlaması'; $info.ClientSize=[System.Drawing.Size]::new(600,310); $info.StartPosition='CenterParent'; $info.FormBorderStyle='FixedDialog'; $info.MaximizeBox=$false; $info.MinimizeBox=$false; $info.BackColor=[System.Drawing.Color]::White; [void](Add-Text $info 'Sistem və komponentlər' 28 24 540 40 16 '#20354A' $true); [void](Add-Text $info "$osResult`nAşkar edilən Windows build: $build; arxitektura: $arch`n`n$webResult`n`nQuraşdırma yeri: $env:LOCALAPPDATA\Programs\GenclerSeheri" 30 77 530 155 10 '#52677D' $false); $close=[System.Windows.Forms.Button]::new(); $close.SetBounds(430,250,140,38); $close.Text='Bağla'; $close.Add_Click({$info.Close()}); $info.Controls.Add($close); $info.AcceptButton=$close; [void]$info.ShowDialog($form); $info.Dispose() })
 
+function Get-PostgreSQLStatus([int]$port=5432) {
+ $roots=[Collections.Generic.List[string]]::new()
+ foreach($base in @($env:ProgramFiles,${env:ProgramFiles(x86)})){
+   if($base){$dir=Join-Path $base 'PostgreSQL';if(Test-Path -LiteralPath $dir){ Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue | ForEach-Object {$roots.Add((Join-Path $_.FullName 'bin'))} }}
+ }
+ $services=@(Get-CimInstance Win32_Service -Filter "Name LIKE 'postgresql%'" -ErrorAction SilentlyContinue)
+ foreach($svc in $services){
+   if($svc.PathName -match '^(?:"([^"]+)"|([^\s]+))'){ $exe=if($Matches[1]){$Matches[1]}else{$Matches[2]};if($exe){$roots.Add((Split-Path -Parent $exe))} }
+ }
+ foreach($root in @('HKLM:\SOFTWARE\PostgreSQL\Installations','HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations')){
+   if(Test-Path $root){Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object{$p=Get-ItemProperty $_.PSPath;if($p.'Base Directory'){$roots.Add((Join-Path $p.'Base Directory' 'bin'))}}}
+ }
+ $candidate=@($roots | Select-Object -Unique | Where-Object {(Test-Path -LiteralPath (Join-Path $_ 'postgres.exe')) -and (Test-Path -LiteralPath (Join-Path $_ 'pg_isready.exe'))})
+ if(!$candidate -and !$services){return [pscustomobject]@{State='Missing';Message='PostgreSQL Server tapılmadı.';Bin='';Port=$port}}
+ foreach($bin in $candidate){
+   try{
+     $version=(& (Join-Path $bin 'postgres.exe') --version | Out-String).Trim()
+     if($version -notmatch 'PostgreSQL\)\s+(\d+)\.') {continue}
+     if([int]$Matches[1] -lt 18){continue}
+     & (Join-Path $bin 'pg_isready.exe') -h 127.0.0.1 -p $port -t 2 -q
+     if($LASTEXITCODE -eq 0){return [pscustomobject]@{State='Ready';Message="PostgreSQL ($version), 127.0.0.1:$port bağlantı qəbul edir. Tətbiq hesabı ayrıca yoxlanılır.";Bin=$bin;Port=$port}}
+     $state=if($LASTEXITCODE -eq 1){'Rejecting'}else{'NoResponse'}
+     return [pscustomobject]@{State=$state;Message="PostgreSQL quraşdırılıb, lakin $port portunda hazır bağlantı yoxdur. Xidməti və portu yoxlayın; təkrar quraşdırma edilmir.";Bin=$bin;Port=$port}
+   }catch{}
+ }
+ [pscustomobject]@{State='Unsupported';Message='PostgreSQL xidməti və ya köhnə versiya aşkarlandı. PostgreSQL 18+ serveri və düzgün portu təsdiqləyin; avtomatik ikinci instans yaradılmır.';Bin='';Port=$port}
+}
+$pgLink=[System.Windows.Forms.LinkLabel]::new();$pgLink.SetBounds(34,277,420,26);$pgLink.Text='PostgreSQL bağlantısını yoxla';$pgLink.Font=[System.Drawing.Font]::new('Segoe UI',9);$pgLink.LinkColor=[System.Drawing.ColorTranslator]::FromHtml('#2766B2');$right.Controls.Add($pgLink)
+$script:pgPort=5432
+$script:pgReady=$false
+function Show-PostgreSQLCheck {
+ $pgForm=[System.Windows.Forms.Form]::new();$pgForm.Text='PostgreSQL bağlantı yoxlaması';$pgForm.ClientSize=[Drawing.Size]::new(600,350);$pgForm.StartPosition='CenterParent';$pgForm.FormBorderStyle='FixedDialog';$pgForm.MaximizeBox=$false;$pgForm.MinimizeBox=$false;$pgForm.BackColor=[Drawing.Color]::White
+ [void](Add-Text $pgForm 'PostgreSQL — sistem və bağlantı' 25 20 550 44 16 '#20354A' $true)
+ [void](Add-Text $pgForm 'Lokal server portu' 28 78 200 30 10 '#52677D' $false)
+ $portBox=[Windows.Forms.NumericUpDown]::new();$portBox.SetBounds(240,78,110,30);$portBox.Minimum=1;$portBox.Maximum=65535;$portBox.Value=$script:pgPort;$pgForm.Controls.Add($portBox)
+ $result=Add-Text $pgForm '' 28 125 540 100 11 '#20354A' $false
+ $check=[Windows.Forms.Button]::new();$check.Text='Yenidən yoxla';$check.SetBounds(28,260,150,42);$pgForm.Controls.Add($check)
+ $install=[Windows.Forms.Button]::new();$install.Text='PostgreSQL quraşdır';$install.SetBounds(193,260,195,42);$pgForm.Controls.Add($install)
+ $done=[Windows.Forms.Button]::new();$done.Text='Bağla';$done.SetBounds(410,260,150,42);$pgForm.Controls.Add($done)
+ $refresh={
+   $script:pgPort=[int]$portBox.Value;$p=Get-PostgreSQLStatus $script:pgPort
+   $result.Text=$p.Message;$script:pgReady=$p.State -eq 'Ready'
+   $install.Enabled=$p.State -eq 'Missing' -and $env:GS_PREVIEW -ne '1'
+   $result.ForeColor=[Drawing.ColorTranslator]::FromHtml($(if($script:pgReady){'#197344'}else{'#933629'}))
+ }
+ $check.Add_Click($refresh);$done.Add_Click({$pgForm.Close()})
+ $install.Add_Click({
+   $p=Get-PostgreSQLStatus ([int]$portBox.Value)
+   if($p.State -ne 'Missing'){&$refresh;return}
+   $winget=Get-Command winget.exe -ErrorAction SilentlyContinue
+   if(!$winget){$result.Text='Windows Package Manager yoxdur. Rəsmi PostgreSQL Windows quraşdırıcısını https://www.postgresql.org/download/windows/ səhifəsindən əldə edin.';return}
+   $answer=[Windows.Forms.MessageBox]::Show($pgForm,'PostgreSQL 18 rəsmi interaktiv quraşdırıcısı açılacaq. Administrator şifrəsini və portu özünüz təyin edin. Davam edilsin?','PostgreSQL',[Windows.Forms.MessageBoxButtons]::YesNo,[Windows.Forms.MessageBoxIcon]::Question)
+   if($answer -ne [Windows.Forms.DialogResult]::Yes){return}
+   $install.Enabled=$false;$result.Text='Rəsmi PostgreSQL quraşdırıcısı başladılır...'
+   try{$proc=Start-Process -FilePath $winget.Source -ArgumentList @('install','--id','PostgreSQL.PostgreSQL.18','--exact','--source','winget','--interactive') -WindowStyle Normal -PassThru -Wait
+   if($proc.ExitCode -ne 0){$result.Text='PostgreSQL quraşdırılması təsdiqlənmədi. Yenidən yoxlayın.'}}
+   catch{$result.Text='Rəsmi PostgreSQL quraşdırıcısı açıla bilmədi.'}
+   &$refresh
+ })
+ &$refresh;[void]$pgForm.ShowDialog($form);$pgForm.Dispose()
+}
+$pgLink.Add_LinkClicked({Show-PostgreSQLCheck})
 $script:running=$false; $script:finished=$false; $script:proc=$null; $script:resultPath=$null
 $timer=[System.Windows.Forms.Timer]::new(); $timer.Interval=250
 function Complete-Setup($ok,$message) { $timer.Stop(); $script:running=$false; $script:finished=$true; $script:success=$ok; $progress.Visible=$false; $cancel.Visible=$false; $desktopCheck.Visible=$false; $checkLink.Visible=$false; $primary.Enabled=$true; $primary.Text=if($ok){'Bitir'}else{'Bağla'}; if($ok){ $stage.Text='QURAŞDIRMA MƏRKƏZİ     03 / 03 · TAMAMLANDI'; $heading.Text='Quraşdırma tamamlandı'; $description.Text='Gənclər şəhəri istifadəyə hazırdır.'; $details.Text='Proqramı Başlat menyusundan aça bilərsiniz.'; $launchCheck.Visible=$true; $status.Text='Uğurla tamamlandı' } else { $stage.Text='QURAŞDIRMA MƏRKƏZİ     03 / 03 · XƏTA'; $heading.Text='Quraşdırma tamamlanmadı'; $description.Text='Xəta baş verdi. Aşağıdakı məlumatı yoxlayın.'; $details.Visible=$false; $errorBox.Text=$message; $errorPanel.Visible=$true; $status.Text='Xəta' } }
 $timer.Add_Tick({ try { if($env:GS_PREVIEW -eq '1'){ if([DateTime]::UtcNow -ge $script:previewUntil){ Complete-Setup $true '' }; return }; $script:proc.Refresh(); if($script:proc.HasExited){ $code=$script:proc.ExitCode; $message='Quraşdırma başa çatmadı. Yenidən cəhd edin.'; if(Test-Path -LiteralPath $script:resultPath){ $message=[IO.File]::ReadAllText($script:resultPath); Remove-Item -LiteralPath $script:resultPath -Force }; Complete-Setup ($code -eq 0) $message } } catch { Complete-Setup $false $_.Exception.Message } })
-$primary.Add_Click({ if($script:finished){ if($script:success -and $launchCheck.Checked -and $env:GS_PREVIEW -ne '1'){ try { $app=Join-Path $env:LOCALAPPDATA 'Programs\GenclerSeheri\Gencler.exe'; Start-Process -FilePath $app -WorkingDirectory (Split-Path -Parent $app) } catch { $launchCheck.Visible=$false; Complete-Setup $false ("Proqram başlatılmadı: " + $_.Exception.Message); return } }; $form.Close(); return }; $env:GS_DESKTOP=if($desktopCheck.Checked){'1'}else{'0'}; $desktopCheck.Visible=$false; $checkLink.Visible=$false; $script:running=$true; $primary.Enabled=$false; $cancel.Enabled=$false; $stage.Text='QURAŞDIRMA MƏRKƏZİ     02 / 03 · QURAŞDIRILIR'; $heading.Text='Quraşdırılır'; $description.Text='Zəhmət olmasa, quraşdırma tamamlanana qədər gözləyin.'; $details.Text='Bu proses bir neçə dəqiqə çəkə bilər.'; $status.Text='Davam edir...'; $progress.Visible=$true; try { if($env:GS_PREVIEW -eq '1'){ $script:previewUntil=[DateTime]::UtcNow.AddSeconds(2) } else { $script:resultPath=Join-Path ([IO.Path]::GetTempPath()) ('gencler-setup-' + [guid]::NewGuid().ToString('N') + '.txt'); $env:GS_SETUP_RESULT=$script:resultPath; $script:proc=Start-Process -FilePath $env:GS_SETUP -ArgumentList '--install-action' -PassThru }; $timer.Start() } catch { Complete-Setup $false $_.Exception.Message } })
+$primary.Add_Click({ if($script:finished){ if($script:success -and $launchCheck.Checked -and $env:GS_PREVIEW -ne '1'){ try { $app=Join-Path $env:LOCALAPPDATA 'Programs\GenclerSeheri\Gencler.exe'; Start-Process -FilePath $app -WorkingDirectory (Split-Path -Parent $app) } catch { $launchCheck.Visible=$false; Complete-Setup $false ("Proqram başlatılmadı: " + $_.Exception.Message); return } }; $form.Close(); return }; if($env:GS_POSTGRES_SETUP -eq '1' -and $env:GS_PREVIEW -ne '1'){ $pgState=Get-PostgreSQLStatus $script:pgPort; if($pgState.State -ne 'Ready'){Show-PostgreSQLCheck; $pgState=Get-PostgreSQLStatus $script:pgPort; if($pgState.State -ne 'Ready'){return}}; $env:GS_PG_PORT=[string]$script:pgPort }; $pgLink.Visible=$false; $env:GS_DESKTOP=if($desktopCheck.Checked){'1'}else{'0'}; $desktopCheck.Visible=$false; $checkLink.Visible=$false; $script:running=$true; $primary.Enabled=$false; $cancel.Enabled=$false; $stage.Text='QURAŞDIRMA MƏRKƏZİ     02 / 03 · QURAŞDIRILIR'; $heading.Text='Quraşdırılır'; $description.Text='Zəhmət olmasa, quraşdırma tamamlanana qədər gözləyin.'; $details.Text='Bu proses bir neçə dəqiqə çəkə bilər.'; $status.Text='Davam edir...'; $progress.Visible=$true; try { if($env:GS_PREVIEW -eq '1'){ $script:previewUntil=[DateTime]::UtcNow.AddSeconds(2) } else { $script:resultPath=Join-Path ([IO.Path]::GetTempPath()) ('gencler-setup-' + [guid]::NewGuid().ToString('N') + '.txt'); $env:GS_SETUP_RESULT=$script:resultPath; $script:proc=Start-Process -FilePath $env:GS_SETUP -ArgumentList '--install-action' -PassThru }; $timer.Start() } catch { Complete-Setup $false $_.Exception.Message } })
 if($build -lt 10240 -or $arch -ne 'AMD64'){ $status.Text='Sistem yoxlamasına baxın' }
 
 $cancel.Add_Click({ $form.Close() }); $form.Add_FormClosing({ param($sender,$e) if($script:running){ $e.Cancel=$true } }); $form.AcceptButton=$primary; $form.CancelButton=$cancel

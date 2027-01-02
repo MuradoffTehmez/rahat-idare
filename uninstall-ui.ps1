@@ -52,6 +52,16 @@ $script:done=$false
 $primary.Add_Click({
     if($script:done){$form.Close(); return}
     $purge=$full.Checked
+    # Do not remove keys needed by PostgreSQL documents/archives. Database removal requires a separately verified recovery workflow.
+    $registryPath=Join-Path $env:LOCALAPPDATA 'az.gencler.local\Registry'
+    $pgKey=Get-ChildItem -LiteralPath $registryPath -Filter 'RahatPostgreSQL-Migration-*.key' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    if($purge -and ($pgKey -or (Test-Path -LiteralPath (Join-Path $registryPath 'postgres-runtime.dpapi')))){
+        $status.Text='PostgreSQL məlumatları və şifrələmə açarları qorunur.'
+        $full.Checked=$false
+        $keep.Checked=$true
+        [void][System.Windows.Forms.MessageBox]::Show($form,'PostgreSQL bazası və onun şifrələmə açarları avtomatik silinmir. Proqramı məlumatları saxlayaraq silə bilərsiniz.','Məlumatların qorunması',[System.Windows.Forms.MessageBoxButtons]::OK,[System.Windows.Forms.MessageBoxIcon]::Information)
+        return
+    }
     if($purge -and $env:GS_UNINSTALL_PREVIEW -ne '1'){
         $answer=[System.Windows.Forms.MessageBox]::Show($form,'Bütün yerli baza, hesablar, sənədlər və arxivlər birdəfəlik silinəcək. Davam edilsin?','Tam silməni təsdiqləyin',[System.Windows.Forms.MessageBoxButtons]::YesNo,[System.Windows.Forms.MessageBoxIcon]::Warning,[System.Windows.Forms.MessageBoxDefaultButton]::Button2)
         if($answer -ne [System.Windows.Forms.DialogResult]::Yes){return}

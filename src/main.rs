@@ -11,6 +11,36 @@ mod rfid_capture;
 mod product_info;
 mod storage_center;
 mod operations_center;
+#[cfg(feature="postgres")]
+#[path="postgres/runtime.rs"]
+mod runtime;
+#[cfg(feature="postgres")]
+#[path="postgres/local_config.rs"]
+mod local_config;
+#[cfg(feature="postgres")]
+#[path="postgres/desktop.rs"]
+mod desktop;
+#[cfg(feature="postgres")]
+#[path="postgres/finance.rs"]
+mod pg_finance;
+#[cfg(feature="postgres")]
+#[path="postgres/secure_data.rs"]
+mod pg_secure_data;
+#[cfg(feature="postgres")]
+#[path="postgres/staff_ops.rs"]
+mod pg_staff;
+#[cfg(feature="postgres")]
+#[path="postgres/property_ops.rs"]
+mod pg_property;
+#[cfg(feature="postgres")]
+#[path="postgres/rfid_ops.rs"]
+mod pg_rfid;
+#[cfg(feature="postgres")]
+#[path="postgres/archive_ops.rs"]
+mod pg_backup;
+#[cfg(feature="postgres")]
+#[path="postgres/integration_ops.rs"]
+mod pg_integration;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -538,10 +568,22 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
 }
 #[tauri::command]
 async fn api(app:tauri::AppHandle,state:tauri::State<'_,std::sync::Arc<Mutex<Session>>>,a:V)->Result<V,String>{
- let mut path=app.path().app_local_data_dir().map_err(|e|e.to_string())?;
- if std::env::args().nth(1).as_deref()==Some("--isolated-test"){path=qa_path(&path);}
- let cloned=state.inner().clone();
- tauri::async_runtime::spawn_blocking(move||run(&path,&mut *cloned.lock().map_err(|_|"Sessiya")?,a).map_err(|e|e.to_string())).await.map_err(|e|e.to_string())?
+ let path=app.path().app_local_data_dir().map_err(|e|e.to_string())?;
+ #[cfg(feature="postgres")]
+ {
+  // The PostgreSQL executable never dispatches an IPC command to the legacy SQLite runtime.
+  let _=state;
+  let session=app.state::<std::sync::Arc<Mutex<desktop::PgDesktop>>>().inner().clone();
+  let root=path.join("Registry");
+  return tauri::async_runtime::spawn_blocking(move||session.lock().map_err(|_|"Sessiya".to_string())?.run(&root,a).map_err(desktop::public_error)).await.map_err(|e|e.to_string())?;
+ }
+ #[cfg(not(feature="postgres"))]
+ {
+  if std::env::args().nth(1).as_deref()==Some("--postgres-local"){return Err("Bu yığım PostgreSQL üçün hazırlanmayıb".into())}
+  let mut path=path;if std::env::args().nth(1).as_deref()==Some("--isolated-test"){path=qa_path(&path);}
+  let cloned=state.inner().clone();
+  tauri::async_runtime::spawn_blocking(move||run(&path,&mut *cloned.lock().map_err(|_|"Sessiya")?,a).map_err(|e|e.to_string())).await.map_err(|e|e.to_string())?
+ }
 }
 #[tauri::command]
 fn appearance(window:tauri::WebviewWindow,glass:bool,dark:bool)->bool{
@@ -562,11 +604,23 @@ fn qa_path(base:&Path)->PathBuf{
  base.join("Isolated-QA")
 }
 fn main(){
+ if std::env::args().nth(1).as_deref()==Some("--postgres-check"){
+  #[cfg(feature="postgres")]
+  {
+    let root=PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("az.gencler.local").join("Registry");
+    std::process::exit(if local_config::verify(&root).is_ok(){0}else{2});
+  }
+  #[cfg(not(feature="postgres"))]
+  std::process::exit(3);
+ }
  let isolated=std::env::args().nth(1).as_deref()==Some("--isolated-test");
  let dir=PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("az.gencler.local");
- let dir=if isolated{qa_path(&dir)}else{dir};let _lock=match access::lock(&dir){Ok(f)=>f,Err(_)=>return};
- tauri::Builder::default().setup(move|app|{
- {let w=app.get_webview_window("main").unwrap();if isolated{w.set_title("Gənclər şəhəri • SINAQ")?;}std::fs::write(dir.join("window.info"),format!("{} {}",std::process::id(),w.hwnd()?.0 as isize))?;}
+ let pg_preview=cfg!(feature="postgres");
+ let dir=if isolated{qa_path(&dir)}else if pg_preview{dir.join("Postgres-Preview")}else{dir};let _lock=match access::lock(&dir){Ok(f)=>f,Err(_)=>return};
+ let builder=tauri::Builder::default();
+ #[cfg(feature="postgres")] let builder=builder.manage(std::sync::Arc::new(Mutex::new(desktop::PgDesktop::default())));
+ builder.setup(move|app|{
+ {let w=app.get_webview_window("main").unwrap();if isolated{w.set_title("Gənclər şəhəri • SINAQ")?;}if pg_preview{w.set_title("Rahat İdarə · PostgreSQL sınaq")?;}std::fs::write(dir.join("window.info"),format!("{} {}",std::process::id(),w.hwnd()?.0 as isize))?;}
  Ok(())}).manage(std::sync::Arc::new(Mutex::new(Session::default()))).invoke_handler(tauri::generate_handler![api,appearance,product_info::product_metadata,product_info::open_product_link]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
 
 include!("tests.rs");
