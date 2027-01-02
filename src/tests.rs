@@ -59,7 +59,7 @@ fn full_cycle()->Result<()>{
  let profile=act!("op":"profileInfo")?;assert_eq!(profile["role"],"reviewer");assert_eq!(profile["title"],"Auditor");
  assert_eq!(act!("op":"me")?,json!([]));
  assert_eq!(act!("op":"list")?["u"],json!([]));
- for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit","securitySummary"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
+ for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit","securitySummary","backupList","backupVerify","backupPolicy","backupIntegrity","backupOpenFolder"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
  assert!(act!("op":"reveal","unit":"AA").is_err());assert!(pay!(1,"x").is_err());assert!(act!("op":"backup").is_err());
  act!("op":"logout")?;act!("op":"login","name":"operator","pw":pw)?;
  pay!(1101,"x")?;assert_eq!(act!("op":"list")?["b"][1][8],1399);
@@ -78,7 +78,20 @@ fn full_cycle()->Result<()>{
  let list=act!("op":"auditPage","query":"login","size":1)?;
  assert_eq!(list["rows"].as_array().unwrap().len(),1);
  assert_eq!(act!("op":"auditPage","from":"2999-12-31")?["total"],0);
+ assert_eq!(act!("op":"backupList")?["hours"],0);
+ assert_eq!(act!("op":"backupAuto")?,false);
+ assert!(act!("op":"backupPolicy","hours":2).is_err());
+ act!("op":"backupPolicy","hours":24)?;
+ assert_eq!(act!("op":"backupAuto")?,true);
+ assert_eq!(act!("op":"backupAuto")?,false);
+ assert_eq!(act!("op":"backupList")?["hours"],24);
+ assert_eq!(act!("op":"backupIntegrity")?,true);
  let bak=act!("op":"backup")?;
+ let filename=Path::new(bak.as_str().unwrap()).file_name().unwrap().to_str().unwrap();
+ assert_eq!(act!("op":"backupVerify","name":filename)?["valid"],true);
+ assert!(act!("op":"backupVerify","name":"../main.sqlite").is_err());
+ assert!(act!("op":"backupList")?["files"].as_array().unwrap().len()>=2);
+ act!("op":"backupPolicy","hours":0)?;
  act!("op":"reverse","id":"2","reason":"test")?;
  assert_eq!(act!("op":"list")?["b"][0][8],2500);
  assert!(act!("op":"reverse","id":"2","reason":"test").is_err());
@@ -104,12 +117,13 @@ fn full_cycle()->Result<()>{
  ensure!(snapshot::get(&dst)?.get("operations").is_none());
  }
  // A pre-1.3.0 backup must restore accounting rows without replacing live profiles.
- Db::open(bak.as_str().unwrap())?.execute_batch("drop table staff_session_policy;drop table staff_profile")?;
+ Db::open(bak.as_str().unwrap())?.execute_batch("drop table staff_session_policy;drop table staff_profile;drop table backup_policy")?;
  act!("op":"restore","confirm":true,"path":bak)?;
  assert_eq!(act!("op":"profileInfo")?["first"],"Test");
  assert_eq!(act!("op":"list")?["b"],v["b"]);
  std::fs::write(bak.as_str().unwrap(),b"bad")?;
  assert!(act!("op":"restore","confirm":true,"path":bak).is_err());
+ assert!(act!("op":"backupVerify","name":filename).is_err());
  let replacement=format!("replacement-{pw}");act!("op":"change","old":pw,"pw":replacement)?;assert!(act!("op":"me").is_err());
  assert!(run(&dir,&mut Session::default(),json!({"op":"resume"}))?.is_null());
  act!("op":"login","name":"A","pw":replacement)?;assert_eq!(act!("op":"auditPage","category":"security","query":"passwordChange")?["total"],1);

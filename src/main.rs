@@ -8,6 +8,7 @@ mod transfer;
 mod session;
 mod rfid_capture;
 mod product_info;
+mod storage_center;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -264,7 +265,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "init"=>init,"list"|"folder"|"change"|"me"|"profileInfo"|"profileSave"|"sessionTouch"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
  "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
- "backup"=>can("backup"),"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
+ "backup"|"backupList"|"backupVerify"|"backupIntegrity"|"backupOpenFolder"=>can("backup"),"backupAuto"=>true,"backupPolicy"=>admin,"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
  "auditPage"=>can("audit"),"securitySummary"|"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
@@ -444,20 +445,19 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let result=local_preview(&v)?;s.pending=Some((v,path,true));return Ok(result)
  }
  if op=="commit"{ensure!(a["confirm"]==true);let (v,path,encrypted)=s.pending.take().ok_or(anyhow::anyhow!("Ön baxış"))?;local_preview(&v)?;backup(&d,&dir)?;snapshot::write(&mut d,&v,&s.name,&path,if encrypted{Some(pw)}else{None})?;if encrypted&&v.get("operations").is_some(){*s=Session::default();session::revoke(&dir)?;return Ok(json!("SWITCH"))}return Ok(json!("OK"))}
- if op=="backup"{d.execute("insert into audit(actor,action,detail) values(?,'backup','SQLite')",[&s.name])?;return Ok(json!(backup(&d,&dir)?))}
+ if op=="backupList"{return storage_center::list(&d,&dir)}
+ if op=="backupVerify"{return storage_center::verify(&d,&dir,f("name"))}
+ if op=="backupIntegrity"{validate(&d)?;return Ok(json!(true))}
+ if op=="backupOpenFolder"{std::process::Command::new(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("explorer.exe")).arg(&dir).spawn()?;return Ok(V::Null)}
+ if op=="backupPolicy"{storage_center::policy(&d,a["hours"].as_i64().unwrap_or(-1))?;d.execute("insert into audit(actor,action,detail) values(?,'backupPolicy','SQLite')",[&s.name])?;return Ok(V::Null)}
+ if op=="backupAuto"{return Ok(json!(storage_center::auto(&d,&dir)?))}
+ if op=="backup"{d.execute("insert into audit(actor,action,detail) values(?,'backup','SQLite')",[&s.name])?;let p=backup(&d,&dir)?;storage_center::mark_success(&d)?;return Ok(json!(p))}
 
  if op=="restore"{ensure!(a["confirm"]==true,"Bərpanı təsdiqləyin");
  let file=PathBuf::from(f("path"));
  ensure!(file.canonicalize()?.parent()==Some(dir.canonicalize()?.as_path()) && file.file_name().unwrap().to_string_lossy().starts_with("Arxiv-"));
  let src=Db::open_with_flags(&file,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
- validate(&src)?;
- // Account-only tables were added by later versions; accounting restore does not replace them.
- let mut schema="select name,sql from sqlite_master where 1=1".to_owned();
- for table in ["staff_profile","staff_session_policy"]{
-   if src.query_row("select count(*) from sqlite_master where type='table' and name=?",[table],|r|r.get::<_,i64>(0))?==0{schema.push_str(&format!(" and tbl_name<>'{table}'"));}
- }
- schema.push_str(" order by name");
- ensure!(rows(&src,&schema)?==rows(&d,&schema)?);
+ storage_center::compatible(&src,&d)?;
  backup(&d,&dir)?;
  d.execute("attach database ? as old",[file.to_str().unwrap()])?;
  }
