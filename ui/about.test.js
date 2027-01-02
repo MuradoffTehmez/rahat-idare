@@ -11,5 +11,5 @@ assert(text().some(x=>x==='<script>'));assert(!tree().some(n=>n.tag==='script'))
 about.mount(container,null,'Error');assert(tree().some(n=>n.dataset.a==='aboutReload'))
 about.mount(container,{installed:false,database:'PostgreSQL',session_user:'Sınaq',session_login:'02.01.2027'});for(const value of ['Yerli inkişaf yığımı','PostgreSQL','Birbaşa EXE','02.01.2027','Sınaq'])assert(text().some(x=>x===value))
 const official='https://cahaninsaat.az/'
-about.mount(container,{name:'Rahat',primary_phone:'*8575',secondary_phone:'+994 10 398 00 00',company_website:official});assert(text().some(x=>x==='*8575'));assert(text().some(x=>x===official));assert(tree().some(n=>n.dataset.v==='company'));assert(tree().some(n=>n.className==='about-links about-support-links'))
+about.mount(container,{name:'Rahat',primary_phone:'*8575',secondary_phone:'+994 10 398 00 00',company_website:official});assert(text().some(x=>x==='*8575'));assert(text().some(x=>x===official));assert(tree().some(n=>n.dataset.v==='company'));const resourceLinks=tree().find(n=>n.className==='about-links about-resources-links');assert.deepEqual(resourceLinks.children.map(n=>n.dataset.v),['company','issues','wiki','repository','releases','license']);assert.equal(tree().filter(n=>n.dataset.a==='productLink').length,6)
 console.log('About DOM tests passed')
