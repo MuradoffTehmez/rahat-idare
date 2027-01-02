@@ -33,3 +33,5 @@ assert(help.includes('name="name"')&&!help.includes('name="pw"')&&!help.includes
 assert(app.includes('Təsdiq gözləyir · ')&&app.includes('Son giriş: '))
 
 assert(app.includes('card.append(details,actions)')&&app.includes('details.append(heading,desc,date)')&&css.includes('.invite-list article.recovery-card')&&css.includes('.recovery-actions button'))
+
+for(const action of ['approve','reject','revoke'])assert(app.includes('controls.append('+action+')'))

@@ -333,9 +333,9 @@ async function inviteList(){
  const requestStatus={pending:'Təsdiq gözləyir',approved:'Aktivləşdirmə gözləyir',rejected:'Rədd edilib',activated:'Aktivləşdirilib'}
  for(const [username,first,last,father,created,state,hasPassword] of requests){
   const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),badge=document.createElement('span')
-  title.textContent=[first,last,father].filter(Boolean).join(' ');desc.textContent=String(username)+' · '+azDate.epoch(created);badge.textContent=requestStatus[state]||'Naməlum';card.append(title,desc,badge)
-  if(Number(hasPassword)===1&&(state==='pending'||state==='approved')){const approve=document.createElement('button');approve.type='button';approve.textContent=state==='pending'?'Təsdiqlə və kod yarat':'Yeni kod yarat';approve.dataset.a='inviteCreate';approve.dataset.v=String(username);card.append(approve)}
-  if(state==='pending'){const reject=document.createElement('button');reject.type='button';reject.className='soft';reject.textContent='Rədd et';reject.dataset.a='registrationReject';reject.dataset.v=String(username);card.append(reject)}
+  title.textContent=[first,last,father].filter(Boolean).join(' ');desc.textContent=String(username)+' · '+azDate.epoch(created);badge.textContent=requestStatus[state]||'Naməlum';const details=document.createElement('div'),heading=document.createElement('div'),controls=document.createElement('div');card.className='recovery-card';details.className='recovery-details';heading.className='recovery-heading';controls.className='recovery-actions';heading.append(title,badge);details.append(heading,desc);card.append(details,controls)
+  if(Number(hasPassword)===1&&(state==='pending'||state==='approved')){const approve=document.createElement('button');approve.type='button';approve.textContent=state==='pending'?'Təsdiqlə və kod yarat':'Yeni kod yarat';approve.dataset.a='inviteCreate';approve.dataset.v=String(username);controls.append(approve)}
+  if(state==='pending'){const reject=document.createElement('button');reject.type='button';reject.className='soft';reject.textContent='Rədd et';reject.dataset.a='registrationReject';reject.dataset.v=String(username);controls.append(reject)}
   requestGrid.append(card)
  }
  if(!requests.length){const empty=document.createElement('p');empty.textContent='Hələ müraciət yoxdur.';requestGrid.append(empty)}
@@ -343,8 +343,8 @@ async function inviteList(){
  const grid=document.createElement('div');grid.className='invite-list'
  for(const [username,accountRole,issuer,created,expires,status] of list){
   const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),state=document.createElement('span')
-  title.textContent=String(username);desc.textContent=settingsCenter.roleLabel(accountRole)+' · '+String(issuer)+' · '+azDate.epoch(created)+' / '+azDate.epoch(expires);state.textContent=String(status);card.append(title,desc,state)
-  if(status==='Aktiv'){const revoke=document.createElement('button');revoke.type='button';revoke.className='soft';revoke.textContent='Dəvəti ləğv et';revoke.dataset.a='inviteRevoke';revoke.dataset.v=String(username);card.append(revoke)}
+  title.textContent=String(username);desc.textContent=settingsCenter.roleLabel(accountRole)+' · '+String(issuer)+' · '+azDate.epoch(created)+' / '+azDate.epoch(expires);state.textContent=String(status);const details=document.createElement('div'),heading=document.createElement('div'),controls=document.createElement('div');card.className='recovery-card';details.className='recovery-details';heading.className='recovery-heading';controls.className='recovery-actions';heading.append(title,state);details.append(heading,desc);card.append(details,controls)
+  if(status==='Aktiv'){const revoke=document.createElement('button');revoke.type='button';revoke.className='soft';revoke.textContent='Dəvəti ləğv et';revoke.dataset.a='inviteRevoke';revoke.dataset.v=String(username);controls.append(revoke)}
   grid.append(card)
  }
  if(!list.length){const empty=document.createElement('p');empty.textContent='Hələ dəvət yaradılmayıb.';grid.append(empty)}
