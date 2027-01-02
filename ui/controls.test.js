@@ -152,3 +152,8 @@ console.log("Operations center uses DOM text and admin-only navigation")
 assert.match(opsSource,/\x27qualityNav\x27,r.section/)
 assert.match(appSource,/a===\x27qualityNav\x27&&role===\x27admin\x27.*local=true/)
 console.log("Quality findings open local accounting views")
+
+for(const config of [mock,{...mock,appearance:'<button>Test</button>'},{...mock,admin:true,appearance:'<button>Test</button>',transfer:'<button>Test</button>',backup:'<button>Test</button>',quality:true,audit:true}]){
+ const html=Settings.render(config),numbers=[...html.matchAll(/class="settings-symbol" aria-hidden="true">(\d+)<\/span>/g)].map(m=>m[1]);assert.deepEqual(numbers,numbers.map((_,i)=>String(i+1).padStart(2,'0')));assert(numbers.length>=2);
+ if(config.appearance)assert(html.indexOf('settings-tile settings-appearance')<html.indexOf('class="settings-tile"'));
+}

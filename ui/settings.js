@@ -20,12 +20,13 @@
  }
  const statuses=current=>'<label>Hesab statusu<select name="status">'+[1,0,2].map(s=>'<option value="'+s+'" '+(Number(current)===s?'selected':'')+'>'+statusLabel(s)+'</option>').join('')+'</select></label>'
  function render(c){
-  const tile=(label,icon,desc,body)=>body?'<article class="settings-tile'+(icon==='02'?' settings-appearance':'')+'"><div class="settings-tile-heading"><span class="settings-symbol" aria-hidden="true">'+icon+'</span><div><h3>'+label+'</h3><p>'+desc+'</p></div></div><div class="actions">'+body+'</div></article>':''
+  let number=0
+  const tile=(label,icon,desc,body)=>body?'<article class="settings-tile'+(icon==='02'?' settings-appearance':'')+'"><div class="settings-tile-heading"><span class="settings-symbol" aria-hidden="true">'+String(++number).padStart(2,'0')+'</span><div><h3>'+label+'</h3><p>'+desc+'</p></div></div><div class="actions">'+body+'</div></article>':''
   return '<div class="settings-center"><div class="settings-hero"><div><small>RAHAT İDARƏ · İDARƏETMƏ MƏRKƏZİ</small><h2>Ayarlar</h2><p>Hesab, görünüş və sistem idarəetməsi bir yerdə.</p></div><span class="settings-badge">● Oflayn</span></div>'+
    '<div class="settings-identity"><span class="profile-avatar profile-initials" data-settings-avatar aria-label="Profil şəkli yoxdur">?</span><div><small>CARİ İSTİFADƏÇİ</small><h3 data-settings-name></h3><p data-settings-title></p><span class="settings-badge" data-settings-role></span></div><div class="actions">'+c.btn('profile','Profilim')+c.btn('change','Şifrəni dəyiş','','soft')+'</div></div>'+
    '<label class="settings-search">Ayarları axtar<input id="settingsSearch" placeholder="Məsələn, istifadəçi, tema, RFID…" autocomplete="off"></label><div class="settings-dashboard">'+
-   tile('İstifadəçilər və rollar','01','Əməkdaş hesabları, status və idarəetmə.',c.admin?c.btn('staff','İstifadəçilər')+c.btn('user','Əməkdaş əlavə et')+c.btn('addAdmin','Administrator əlavə et','','soft')+c.btn('inviteList','Qeydiyyat müraciətləri','','soft'):c.btn('profile','Öz profilimi redaktə et'))+
    tile('Görünüş və cədvəllər','02','Mövzu, şrift, şüşə effekti və cədvəl seçimləri.',c.appearance)+
+   tile('İstifadəçilər və rollar','01','Əməkdaş hesabları, status və idarəetmə.',c.admin?c.btn('staff','İstifadəçilər')+c.btn('user','Əməkdaş əlavə et')+c.btn('addAdmin','Administrator əlavə et','','soft')+c.btn('inviteList','Qeydiyyat müraciətləri','','soft'):c.btn('profile','Öz profilimi redaktə et'))+
    tile('Ehtiyat nüsxə','03','Yerli bazanın təhlükəsiz saxlanması.',c.backup)+
    tile('Məlumat paketi','04','Şifrəli məlumat köçürməsi.',c.transfer)+
    tile('Məlumat keyfiyyəti','08','Natamam və təkrarlanan qeydlər, maliyyə tutuşdurması.',c.quality?c.btn('nav','Məlumat keyfiyyəti','quality','soft'):'')+

@@ -316,7 +316,7 @@ html[data-zebra="0"] tbody tr:nth-child(even):not(:hover):not([aria-selected=tru
 .settings-dashboard{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
 .settings-dashboard>.settings-tile{flex:1 1 calc((100% - 28px)/3);min-width:min(100%,270px);min-height:136px;padding:18px;gap:12px}
 .settings-dashboard>.settings-tile[hidden]{display:none}
-.settings-dashboard>.settings-appearance{flex:1 0 100%;order:-1;min-height:0}
+.settings-dashboard>.settings-appearance{flex:1 0 100%;min-height:0}
 .settings-dashboard>.settings-tile .actions{margin-top:0;padding:5px 0 0;gap:10px}
 .settings-dashboard>.settings-tile:not(.settings-appearance) .actions{align-items:stretch}
 .settings-dashboard>.settings-tile:not(.settings-appearance) .actions>button{flex:1 1 120px;min-height:38px}
