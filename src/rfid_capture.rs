@@ -91,6 +91,7 @@ impl Capture {
         self.auto_record = true;
     }
 
+    #[cfg(test)]
     pub fn poll_and_record(&mut self, db: &mut crate::Db, actor: &str) -> Result<Value> {
         let previous = self.last.clone();
         self.poll()?;
@@ -302,6 +303,7 @@ mod tests {
     }
 }
 
+#[cfg(test)]
 fn apartment_block(code: &str) -> Option<char> {
     let c=code.as_bytes();
     if c.len()!=4 || !c.iter().all(u8::is_ascii_digit) || !(b'1'..=b'6').contains(&c[0]) { return None; }
@@ -315,6 +317,7 @@ fn apartment_block(code: &str) -> Option<char> {
 }
 
 /// Read the actual authorized local registry, not estimated figures or test placeholders.
+#[cfg(test)]
 pub fn registration_status(db: &crate::Db, capture: &Capture) -> Result<Value> {
     use std::collections::BTreeMap;
     let mut snapshot=crate::snapshot::get(db)?;

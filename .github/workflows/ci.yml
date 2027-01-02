@@ -48,7 +48,13 @@ jobs:
       - name: Cargo tests
         run: cargo test --locked
       - name: PostgreSQL migration helper tests
-        run: cargo test --locked --features postgres --bin rahat-postgres-check
+        run: cargo test --locked --features postgres,legacy-migration --bin rahat-postgres-check
+      - name: Reject SQLite desktop dependency
+        shell: pwsh
+        run: |
+          $tree = cargo tree --locked --edges normal --prefix none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($tree -match "^rusqlite |^libsqlite3-sys ") { throw "SQLite is forbidden in the desktop runtime" }
       - name: Cargo build check
         run: cargo check --locked --all-targets
   public-data:

@@ -1,15 +1,21 @@
 #![cfg_attr(not(test),windows_subsystem="windows")]
 mod snapshot;
+#[cfg(test)]
 mod sync;
+#[cfg(test)]
 mod bundle;
 mod access;
+#[cfg(test)]
 mod invites;
 mod archive;
 mod transfer;
+#[cfg(test)]
 mod session;
 mod rfid_capture;
 mod product_info;
+#[cfg(test)]
 mod storage_center;
+#[cfg(test)]
 mod operations_center;
 #[cfg(feature="postgres")]
 #[path="postgres/runtime.rs"]
@@ -42,6 +48,7 @@ mod pg_backup;
 #[path="postgres/integration_ops.rs"]
 mod pg_integration;
 use anyhow::{Result,ensure,bail};
+#[cfg(test)]
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
 use argon2::{Argon2,PasswordHasher,PasswordVerifier,password_hash::{phc::PasswordHash}};
@@ -64,8 +71,10 @@ fn protect(bytes:&[u8],encrypt:bool)->Result<Vec<u8>>{
  let result=buf.to_vec();buf.fill(0);LocalFree(out.pbData.cast());Ok(result)
  }
 }
+#[cfg(test)]
 #[derive(Default)]
 struct Session{name:String,role:String,revision:i64,expires_at:i64,cache:Option<V>,pending:Option<(V,PathBuf,bool)>,capture:rfid_capture::Capture}
+#[cfg(test)]
 fn rows(db:&Db,q:&str)->Result<V>{
  let mut st=db.prepare(q)?;
  let n=st.column_count();
@@ -81,18 +90,22 @@ fn rows(db:&Db,q:&str)->Result<V>{
  out.push(v)}
  Ok(json!(out))
 }
+#[cfg(test)]
 fn one(d:&Db,q:&str)->Result<i64>{Ok(d.query_row(q,[],|r|r.get(0))?)}
 fn day(x:&str)->Result<&str>{ensure!(x.len()==10 && x.as_bytes()[4]==b'-' && x.as_bytes()[7]==b'-',"Tarix");NaiveDate::parse_from_str(x,"%Y-%m-%d")?;Ok(x)}
 fn month(x:&str)->Result<&str>{day(&format!("{x}-01"))?;Ok(x)}
+#[cfg(test)]
 fn unit(d:&Db,v:&V)->Result<()>{
  let r:Vec<String>=serde_json::from_value(v.clone())?;
  ensure!(r.len()==14 && [0,1,4,6].iter().all(|&i: &usize|!r[i].trim().is_empty()),"ID, kod, blok və nömrə vacibdir");
  ensure!(d.query_row("select count(*) from units where code=?",[r[1].trim()],|x|x.get::<_,i64>(0))?==0,"Təkrar kod");
  d.execute("INSERT INTO units VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rusqlite::params_from_iter(r.iter().map(|x|x.trim())))?;Ok(())
 }
+#[cfg(test)]
 fn validate(d:&Db)->Result<()>{
  ensure!(one(d,"pragma user_version")?==1 && d.query_row("pragma integrity_check",[],|r|r.get::<_,String>(0))?=="ok" && one(d,"select count(*) from pragma_foreign_key_check")?==0 && one(d,"select count(*) from ledger where paid>total")?==0 && one(d,"select count(*) from payments p where amount<>(select coalesce(sum(amount),0) from parts where payment=p.id)")?==0 && one(d,"select count(*) from parts x join payments p on p.id=x.payment join ledger l on l.id=x.bill where l.unit<>p.unit")?==0,"Baza yoxlamadan keçmədi");Ok(())
 }
+#[cfg(test)]
 fn backup(d:&Db,dir:&Path)->Result<PathBuf>{
  let p=dir.join(format!("Arxiv-{}.sqlite",Local::now().format("%Y%m%d-%H%M%S-%f")));
  ensure!(!p.exists());d.backup("main",&p,None)?;
@@ -234,6 +247,7 @@ fn table_menu_export_permission_and_data()->Result<()>{
  assert!(table_row_export_data(&json!({"headers":["Şifrə"],"row":["test"]})).is_err());
  Ok(())
 }
+#[cfg(test)]
 fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let f=|k:&str|a[k].as_str().unwrap_or("").trim();
  let op=f("op");
@@ -567,23 +581,10 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  Ok(json!(detail))
 }
 #[tauri::command]
-async fn api(app:tauri::AppHandle,state:tauri::State<'_,std::sync::Arc<Mutex<Session>>>,a:V)->Result<V,String>{
- let path=app.path().app_local_data_dir().map_err(|e|e.to_string())?;
- #[cfg(feature="postgres")]
- {
-  // The PostgreSQL executable never dispatches an IPC command to the legacy SQLite runtime.
-  let _=state;
-  let session=app.state::<std::sync::Arc<Mutex<desktop::PgDesktop>>>().inner().clone();
-  let root=path.join("Registry");
-  return tauri::async_runtime::spawn_blocking(move||session.lock().map_err(|_|"Sessiya".to_string())?.run(&root,a).map_err(desktop::public_error)).await.map_err(|e|e.to_string())?;
- }
- #[cfg(not(feature="postgres"))]
- {
-  if std::env::args().nth(1).as_deref()==Some("--postgres-local"){return Err("Bu yığım PostgreSQL üçün hazırlanmayıb".into())}
-  let mut path=path;if std::env::args().nth(1).as_deref()==Some("--isolated-test"){path=qa_path(&path);}
-  let cloned=state.inner().clone();
-  tauri::async_runtime::spawn_blocking(move||run(&path,&mut *cloned.lock().map_err(|_|"Sessiya")?,a).map_err(|e|e.to_string())).await.map_err(|e|e.to_string())?
- }
+async fn api(app:tauri::AppHandle,state:tauri::State<'_,std::sync::Arc<Mutex<desktop::PgDesktop>>>,a:V)->Result<V,String>{
+ let root=app.path().app_local_data_dir().map_err(|e|e.to_string())?.join("Registry");
+ let session=state.inner().clone();
+ tauri::async_runtime::spawn_blocking(move||session.lock().map_err(|_|"Sessiya".to_string())?.run(&root,a).map_err(desktop::public_error)).await.map_err(|e|e.to_string())?
 }
 #[tauri::command]
 fn appearance(window:tauri::WebviewWindow,glass:bool,dark:bool)->bool{
@@ -591,6 +592,7 @@ fn appearance(window:tauri::WebviewWindow,glass:bool,dark:bool)->bool{
  if glass{window.set_effects(EffectsBuilder::new().effect(Effect::Acrylic).color(if dark{Color(18,32,47,175)}else{Color(218,236,245,172)}).build()).is_ok()}
  else{window.set_effects(None).is_ok()}
 }
+#[cfg(test)]
 fn local_preview(v:&V)->Result<V>{
  ensure!(v["origin"]=="GSL1" && v["tables"].as_object().is_some_and(|t|t.keys().all(|k|archive::allowed(k,&|_|true))) && v["operations"].is_object(),"Yalnız yeni iş bazası qəbul edilir");
   let mut counts=json!({"PDF":v["docs"].as_array().map(Vec::len),"Mənzil":v["units"].as_array().ok_or(anyhow::anyhow!("Paket"))?.len()});
@@ -622,7 +624,8 @@ fn main(){
  #[cfg(feature="postgres")] let builder=builder.manage(std::sync::Arc::new(Mutex::new(desktop::PgDesktop::default())));
  builder.setup(move|app|{
  {let w=app.get_webview_window("main").unwrap();if isolated{w.set_title("Gənclər şəhəri • SINAQ")?;}if pg_preview{w.set_title("Rahat İdarə · PostgreSQL sınaq")?;}std::fs::write(dir.join("window.info"),format!("{} {}",std::process::id(),w.hwnd()?.0 as isize))?;}
- Ok(())}).manage(std::sync::Arc::new(Mutex::new(Session::default()))).invoke_handler(tauri::generate_handler![api,appearance,product_info::product_metadata,product_info::open_product_link]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
+ Ok(())}).invoke_handler(tauri::generate_handler![api,appearance,product_info::product_metadata,product_info::open_product_link]).run(tauri::generate_context!()).expect("Gənclər şəhəri");}
 
+#[cfg(test)]
 include!("tests.rs");
 #[cfg(test)] mod compat_tests;

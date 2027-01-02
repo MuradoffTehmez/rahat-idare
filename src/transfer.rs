@@ -1,5 +1,7 @@
 use super::*;
+#[cfg(test)]
 const TABLES:&[&str]=&["users","staff_info","staff_profile","staff_session_policy","rights","audit","services","bills","payments","parts","approved_access","cards"];
+#[cfg(test)]
 pub fn capture(d:&Db)->Result<V>{
  let mut obj=json!({});
  for t in TABLES{
@@ -27,6 +29,7 @@ pub fn capture(d:&Db)->Result<V>{
  obj["secrets"]=json!(codes);
  Ok(obj)
 }
+#[cfg(test)]
 pub fn restore(d:&Db,v:&V)->Result<()>{
  ensure!(one(d,"select count(*) from users")?==1 && one(d,"select count(*) from payments")?==0 && one(d,"select count(*) from services")?==0);
  // Only a newly enrolled blank destination may accept the source identities.
@@ -56,6 +59,7 @@ pub fn identity(r:&V)->String{
  use sha2::{Digest,Sha256};
  crate::hex_lower(&Sha256::digest(json!([r[0],r[10],r[2],r[8],r[9]]).to_string().as_bytes()))
 }
+#[cfg(test)]
 pub fn enroll_codes(db:&mut Db,p:&Path)->Result<usize>{
  let v=snapshot::get(db)?;
  let accounts=v["tables"]["Hesab girişləri"].as_array().ok_or(anyhow::anyhow!("Hesab yoxdur"))?;
