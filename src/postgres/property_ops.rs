@@ -79,7 +79,8 @@ pub fn platform_catalog(tx:&mut Transaction<'_>,tenant:&str)->Result<V>{
     let complexes=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',c.id::text,'organizationId',c.organization_id::text,'organization',o.name,'code',c.code,'name',c.name,'address',coalesce(c.address,''),'construction',c.construction_status,'sales',c.sales_status,'operation',c.operation_status,'buildings',(SELECT count(*) FROM rahat.buildings b WHERE (b.tenant_id,b.complex_id)=(c.tenant_id,c.id)),'blocks',(SELECT count(*) FROM rahat.entrances e WHERE (e.tenant_id,e.complex_id)=(c.tenant_id,c.id)),'units',(SELECT count(*) FROM rahat.units u WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id)))::text FROM rahat.complexes c JOIN rahat.organizations o ON (o.tenant_id,o.id)=(c.tenant_id,c.organization_id) WHERE c.tenant_id=($1::text)::uuid ORDER BY o.name,c.name,c.id")?;
     let structure=platform_rows(tx,tenant,"SELECT jsonb_build_object('complexId',b.complex_id::text,'buildingId',b.id::text,'building',b.name,'blockId',e.id::text,'block',coalesce(e.name,''),'floors',(SELECT count(*) FROM rahat.floors f WHERE (f.tenant_id,f.entrance_id)=(e.tenant_id,e.id)),'units',(SELECT count(*) FROM rahat.units u JOIN rahat.floors f ON(f.tenant_id,f.id)=(u.tenant_id,u.floor_id) WHERE (f.tenant_id,f.entrance_id)=(e.tenant_id,e.id)))::text FROM rahat.buildings b LEFT JOIN rahat.entrances e ON(e.tenant_id,e.building_id)=(b.tenant_id,b.id) WHERE b.tenant_id=($1::text)::uuid ORDER BY b.name,e.name,b.id,e.id")?;
     let floors=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',f.id::text,'complexId',f.complex_id::text,'blockId',f.entrance_id::text,'level',f.level,'label',f.label,'kind',f.kind)::text FROM rahat.floors f WHERE f.tenant_id=($1::text)::uuid ORDER BY f.level,f.id")?;
-    Ok(json!({"organizations":organizations,"complexes":complexes,"structure":structure,"floors":floors}))
+    let properties=platform_rows(tx,tenant,"SELECT jsonb_build_object('id',u.id::text,'floorId',u.floor_id::text,'complexId',u.complex_id::text,'number',u.number,'code',coalesce(u.code,''),'kind',u.kind)::text FROM rahat.units u WHERE u.tenant_id=($1::text)::uuid ORDER BY u.number,u.id")?;
+    Ok(json!({"organizations":organizations,"complexes":complexes,"structure":structure,"floors":floors,"properties":properties}))
 }
 pub fn platform_create(tx:&mut Transaction<'_>,tenant:&str,op:&str,a:&V)->Result<V>{
     let code=platform_field(a,"code",80,true)?;
@@ -150,5 +151,51 @@ pub fn platform_unit_create(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>
     let status=if status.is_empty(){"available"}else{status};
     ensure!(matches!(status,"available"|"occupied"|"sold"|"inactive"),"Əmlak statusu düzgün deyil");
     let id:String=tx.query_one("INSERT INTO rahat.units(tenant_id,complex_id,floor_id,number,code,kind,area_m2,rooms,status) VALUES(($1::text)::uuid,($2::text)::uuid,($3::text)::uuid,$4,$5,$6,NULLIF($7,'')::numeric,$8,$9) RETURNING id::text",&[&tenant,&complex,&floor,&number,&code,&kind,&area,&rooms,&status])?.get(0);
+    Ok(json!({"id":id}))
+}
+
+
+// Occupancy and ownership are temporal relationships, not a single text field.
+// Historical imports with unknown start dates remain unchanged.
+fn scoped_property(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<String>{
+    let id=platform_field(a,"unitId",36,true)?;
+    tx.query_opt("SELECT id::text FROM rahat.units WHERE tenant_id=($1::text)::uuid AND id::text=$2 FOR UPDATE",&[&tenant,&id])?
+        .map(|r|r.get::<_,String>(0)).ok_or_else(||anyhow::anyhow!("Əmlak tapılmadı"))
+}
+pub fn platform_occupancy_list(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let unit=platform_field(a,"unitId",36,true)?;
+    ensure!(tx.query_opt("SELECT id::text FROM rahat.units WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&unit])?.is_some(),"Əmlak tapılmadı");
+    let rows=tx.query("SELECT jsonb_build_object('id',o.id::text,'personId',p.id::text,'display',coalesce(nullif(p.display_name,''),trim(p.first_name||' '||p.last_name)),'relationship',o.relationship,'starts',coalesce(o.starts_on::text,''),'ends',coalesce(o.ends_on::text,''))::text FROM rahat.occupancy o JOIN rahat.people p ON(p.tenant_id,p.id)=(o.tenant_id,o.person_id) WHERE o.tenant_id=($1::text)::uuid AND o.unit_id::text=$2 ORDER BY o.ends_on NULLS FIRST,o.starts_on NULLS FIRST,o.id",&[&tenant,&unit])?;
+    Ok(json!(rows.into_iter().map(|r|serde_json::from_str::<V>(&r.get::<_,String>(0))).collect::<serde_json::Result<Vec<_>>>()?))
+}
+pub fn platform_occupancy_create(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let unit=scoped_property(tx,tenant,a)?;
+    let relation=platform_field(a,"relationship",24,true)?;
+    ensure!(matches!(relation,"owner"|"resident"|"tenant"|"family"|"other"),"Əlaqə növü düzgün deyil");
+    let starts=crate::day(platform_field(a,"starts",10,true)?)?;
+    let end=platform_field(a,"ends",10,false)?;
+    let end=if end.is_empty(){None}else{Some(crate::day(end)?)};
+    ensure!(end.is_none_or(|e|e>=starts),"Tarix aralığı düzgün deyil");
+    let existing=platform_field(a,"personId",36,false)?;
+    let person:String=if existing.is_empty(){
+        let first=platform_field(a,"firstName",100,true)?;
+        let last=platform_field(a,"lastName",100,true)?;
+        let father=platform_field(a,"fatherName",100,false)?;
+        let phone=platform_field(a,"phone",48,false)?;
+        let email=platform_field(a,"email",160,false)?;
+        tx.query_one("INSERT INTO rahat.people(tenant_id,first_name,last_name,father_name,phone,email,display_name) VALUES(($1::text)::uuid,$2,$3,NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),concat_ws(' ',$2::text,$3::text)) RETURNING id::text",&[&tenant,&first,&last,&father,&phone,&email])?.get(0)
+    }else{
+        tx.query_opt("SELECT id::text FROM rahat.people WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&existing])?.map(|r|r.get(0)).ok_or_else(||anyhow::anyhow!("Şəxs tapılmadı"))?
+    };
+    let conflict:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM rahat.occupancy WHERE tenant_id=($1::text)::uuid AND unit_id=($2::text)::uuid AND person_id=($3::text)::uuid AND relationship=$4 AND (starts_on IS NULL OR ($6::text)::date IS NULL OR starts_on<=($6::text)::date) AND (ends_on IS NULL OR ends_on>=($5::text)::date))",&[&tenant,&unit,&person,&relation,&starts,&end])?.get(0);
+    ensure!(!conflict,"Bu əlaqə tarix aralığında artıq mövcuddur");
+    let id:String=tx.query_one("INSERT INTO rahat.occupancy(tenant_id,unit_id,person_id,relationship,starts_on,ends_on) VALUES(($1::text)::uuid,($2::text)::uuid,($3::text)::uuid,$4,($5::text)::date,($6::text)::date) RETURNING id::text",&[&tenant,&unit,&person,&relation,&starts,&end])?.get(0);
+    Ok(json!({"id":id,"personId":person}))
+}
+pub fn platform_occupancy_end(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let unit=scoped_property(tx,tenant,a)?;
+    let id=platform_field(a,"id",36,true)?;
+    let ends=crate::day(platform_field(a,"ends",10,true)?)?;
+    ensure!(tx.execute("UPDATE rahat.occupancy SET ends_on=($4::text)::date WHERE tenant_id=($1::text)::uuid AND unit_id=($2::text)::uuid AND id::text=$3 AND ends_on IS NULL AND (starts_on IS NULL OR starts_on<=($4::text)::date)",&[&tenant,&unit,&id,&ends])?==1,"Əlaqə bağlana bilmədi");
     Ok(json!({"id":id}))
 }

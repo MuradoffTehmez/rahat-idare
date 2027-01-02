@@ -221,7 +221,7 @@ function mountPlatformPreview(root){
  async function loadCatalog(){
   if(catalog)return catalog
   if(!catalogRequest)catalogRequest=call('platformCatalog').then(value=>{
-   if(!Array.isArray(value?.organizations)||!Array.isArray(value?.complexes)||!Array.isArray(value?.structure)||!Array.isArray(value?.floors))throw Error('Kompleks reyestri alına bilmədi.')
+   if(!Array.isArray(value?.organizations)||!Array.isArray(value?.complexes)||!Array.isArray(value?.structure)||!Array.isArray(value?.floors)||!Array.isArray(value?.properties))throw Error('Kompleks reyestri alına bilmədi.')
    return catalog=value
   }).finally(()=>catalogRequest=null)
   return catalogRequest
@@ -325,7 +325,7 @@ function mountPlatformPreview(root){
  function structureForm(form,moduleName){
   const heading=node('div',undefined,'report-subheading'),status=node('p','PostgreSQL strukturu yüklənir…','muted'),modeBar=node('div',undefined,'preview-module-tabs'),contentBox=node('div')
   heading.append(node('h3',moduleName),node('p','Hər kompleks, bina, blok və mərtəbənin strukturu sərbəst yaradılır.'));status.setAttribute('role','status');form.replaceChildren(heading,modeBar,status,contentBox)
-  const modes=moduleName==='Binalar və bloklar'?[['building','Bina yarat'],['block','Blok / giriş yarat']]:[['floor','Mərtəbə yarat'],['unit','Əmlak yarat']]
+  const modes=moduleName==='Binalar və bloklar'?[['building','Bina yarat'],['block','Blok / giriş yarat']]:[['floor','Mərtəbə yarat'],['unit','Əmlak yarat'],['occupancy','Sakinlər və mülkiyyətçilər']]
   const epoch=sessionEpoch;let activeMode=modes[0][0],ticket=0
   async function draw(mode){
    activeMode=mode;const revision=++ticket;status.textContent='Struktur yüklənir…';contentBox.replaceChildren()
@@ -340,14 +340,16 @@ function mountPlatformPreview(root){
      input.required=required;inputs[key]=input;wrapper.append(input);controls.append(wrapper);return input
     }
     const complex=field('complexId','Kompleks',{items:current.complexes.map(c=>[c.id,c.organization+' · '+c.name+' · '+c.code])})
-    let building,block,floor
+    let building,block,floor,unit
     if(mode!=='building')building=field('buildingId','Bina',{items:[]})
-    if(mode==='floor'||mode==='unit')block=field('blockId','Blok / giriş',{items:[]})
-    if(mode==='unit')floor=field('floorId','Mərtəbə',{items:[]})
-    function fillFloors(){if(floor)choices(floor,current.floors.filter(f=>f.blockId===block.value).map(f=>[f.id,f.label+' · '+f.level]))}
+    if(mode==='floor'||mode==='unit'||mode==='occupancy')block=field('blockId','Blok / giriş',{items:[]})
+    if(mode==='unit'||mode==='occupancy')floor=field('floorId','Mərtəbə',{items:[]})
+    if(mode==='occupancy')unit=field('unitId','Əmlak',{items:[]})
+    function fillUnits(){if(unit){choices(unit,current.properties.filter(p=>p.floorId===floor.value).map(p=>[p.id,p.number+' · '+p.code]))}}
+    function fillFloors(){if(floor){choices(floor,current.floors.filter(f=>f.blockId===block.value).map(f=>[f.id,f.label+' · '+f.level]));fillUnits()}}
     function fillBlocks(){if(block){choices(block,current.structure.filter(r=>r.buildingId===building.value&&r.blockId).map(r=>[r.blockId,r.block]));fillFloors()}}
     function fillBuildings(){if(building){const map=new Map(current.structure.filter(r=>r.complexId===complex.value).map(r=>[r.buildingId,r.building]));choices(building,[...map]);fillBlocks()}}
-    complex.onchange=fillBuildings;if(building)building.onchange=fillBlocks;if(block)block.onchange=fillFloors
+    complex.onchange=fillBuildings;if(building)building.onchange=fillBlocks;if(block)block.onchange=fillFloors;if(floor)floor.onchange=fillUnits
     if(mode==='building'||mode==='block'){field('code','Unikal kod',{max:80});field('name',mode==='building'?'Bina adı':'Blok / giriş adı')}
     if(mode==='floor'){field('level','Mərtəbə nömrəsi',{type:'number',min:-20,step:1}).max='300';field('label','Mərtəbə adı',{max:80});field('kind','Mərtəbə növü',{items:[['residential','Yaşayış'],['commercial','Kommersiya'],['mixed','Qarışıq'],['parking','Avtodayanacaq'],['technical','Texniki'],['other','Digər / zirzəmi']]})}
     if(mode==='unit'){
@@ -355,13 +357,51 @@ function mountPlatformPreview(root){
      field('area','Sahə (m²)',{type:'number',required:false,min:0,step:.01});field('rooms','Otaq sayı',{type:'number',required:false,min:0,step:1}).max='200'
      field('status','Status',{items:[['available','Boş'],['occupied','Məskunlaşıb'],['sold','Satılıb'],['inactive','Deaktiv']]}).value='available'
     }
+    if(mode==='occupancy'){
+     field('relationship','Əlaqə növü',{items:[['owner','Mülkiyyətçi'],['resident','Sakin'],['family','Ailə üzvü'],['tenant','Kirayəçi'],['other','Digər']]})
+     field('firstName','Ad',{max:100});field('lastName','Soyad',{max:100});field('fatherName','Ata adı',{required:false,max:100});field('phone','Əlaqə nömrəsi',{required:false,max:48});field('email','E-poçt',{type:'email',required:false,max:160})
+     field('starts','Başlanğıc tarixi',{type:'date'});field('ends','Bitmə tarixi',{type:'date',required:false})
+    }
     const actions=node('div',undefined,'report-actions'),save=node('button','Yadda saxla','soft');save.type='button';actions.append(save);contentBox.append(controls,actions);status.textContent='Məlumat yalnız PostgreSQL bazasında saxlanılır.'
+    let occupancyPanel=null,listRevision=0
+    async function loadOccupants(){
+     if(!occupancyPanel)return
+     const selected=unit.value,seq=++listRevision;occupancyPanel.replaceChildren(node('h3','Sakin, ailə və mülkiyyət tarixçəsi'))
+     if(!selected){occupancyPanel.append(node('p','Əvvəl əmlakı seçin.','muted'));return}
+     try{
+      const records=await call('platformOccupancyList',{unitId:selected});if(!occupancyPanel.isConnected||seq!==listRevision||epoch!==sessionEpoch)return
+      if(!Array.isArray(records))throw Error('Tarixçə yüklənmədi.')
+      const wrap=node('div',undefined,'report-table'),table=node('table'),thead=node('thead'),headerRow=node('tr'),body=node('tbody')
+      for(const text of ['Şəxs','Əlaqə','Başlanğıc','Bitmə','Əməliyyat'])headerRow.append(node('th',text));thead.append(headerRow);table.append(thead,body)
+      const names={owner:'Mülkiyyətçi',resident:'Sakin',family:'Ailə üzvü',tenant:'Kirayəçi',other:'Digər'}
+      for(const row of records){
+       const tr=node('tr');for(const text of [row.display,names[row.relationship]||row.relationship,row.starts||'Məlum deyil',row.ends||'Aktiv'])tr.append(node('td',text))
+       const cell=node('td')
+       if(!row.ends){
+        const date=node('input');date.type='date';date.setAttribute('aria-label','Əlaqənin bitmə tarixi')
+        const end=node('button','Əlaqəni bitir','soft');end.type='button';end.onclick=async()=>{
+         if(!date.value||!date.reportValidity()||end.disabled)return
+         end.disabled=true
+         try{const result=await call('platformOccupancyEnd',{unitId:selected,id:row.id,ends:date.value});if(!result?.id)throw Error('Əlaqənin bitməsi təsdiqlənmədi.');if(epoch===sessionEpoch&&unit.value===selected)await loadOccupants()}catch(error){if(status.isConnected)status.textContent=String(error)}finally{if(end.isConnected)end.disabled=false}
+        };cell.append(date,end)
+       }else cell.textContent='Tarixçə'
+       tr.append(cell);body.append(tr)
+      }
+      if(records.length)wrap.append(table);else wrap.append(node('p','Bu əmlak üçün əlaqə hələ qeyd edilməyib.'))
+      occupancyPanel.append(wrap)
+     }catch(error){if(occupancyPanel.isConnected&&seq===listRevision)occupancyPanel.append(node('p',String(error),'error'))}
+    }
+    if(mode==='occupancy'){
+     occupancyPanel=node('article',undefined,'report-panel');contentBox.append(occupancyPanel)
+     for(const [input,handler] of [[complex,fillBuildings],[building,fillBlocks],[block,fillFloors],[floor,fillUnits]])input.onchange=()=>{handler();void loadOccupants()}
+     unit.onchange=()=>loadOccupants();void loadOccupants()
+    }
     save.onclick=async()=>{
      if(save.disabled)return;for(const input of Object.values(inputs))if(!input.reportValidity())return
      const values=Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]))
      if(mode==='floor')values.level=Number(values.level)
      if(mode==='unit')values.rooms=values.rooms===''?null:Number(values.rooms)
-     const operation={building:'platformBuildingCreate',block:'platformBlockCreate',floor:'platformFloorCreate',unit:'platformUnitCreate'}[mode]
+     const operation={building:'platformBuildingCreate',block:'platformBlockCreate',floor:'platformFloorCreate',unit:'platformUnitCreate',occupancy:'platformOccupancyCreate'}[mode]
      save.disabled=true;status.textContent='Saxlanılır…'
      try{
       const result=await call(operation,values);if(!result?.id)throw Error('Qeydin yaradılması təsdiqlənmədi.')
@@ -369,6 +409,7 @@ function mountPlatformPreview(root){
       if(revision!==ticket||!status.isConnected)return
       for(const input of Object.values(inputs))if(input.tagName==='INPUT')input.value=''
       status.textContent='Yeni qeyd PostgreSQL bazasında saxlanıldı.'
+      if(mode==='occupancy')await loadOccupants()
      }catch(error){if(revision===ticket&&status.isConnected)status.textContent=String(error)}
      finally{if(revision===ticket&&status.isConnected)save.disabled=false}
     }

@@ -166,6 +166,13 @@ impl PgDesktop{
         let admin=s.role=="admin";let can=|k:&str|admin||(!matches!(k,"audit"|"audit.export")&&granted.iter().any(|g|g==k));
         let result=match op.as_str(){
             "platformCatalog"=>{ensure!(admin,"İcazə yoxdur");crate::pg_property::platform_catalog(&mut tx,tenant)?}
+            "platformOccupancyList"=>{ensure!(admin,"İcazə yoxdur");crate::pg_property::platform_occupancy_list(&mut tx,tenant,&a)?}
+            "platformOccupancyCreate"|"platformOccupancyEnd"=>{
+                ensure!(admin,"İcazə yoxdur");
+                let changed=if op=="platformOccupancyCreate"{crate::pg_property::platform_occupancy_create(&mut tx,tenant,&a)?}else{crate::pg_property::platform_occupancy_end(&mut tx,tenant,&a)?};
+                audit(&mut tx,tenant,Some(&s.staff),&s.name,&op,changed["id"].as_str().unwrap_or_default())?;changed
+            }
+
             "platformOrganizationCreate"|"platformComplexCreate"|"platformBuildingCreate"|"platformBlockCreate"|"platformFloorCreate"|"platformUnitCreate"=>{
                 ensure!(admin,"İcazə yoxdur");
                 let created=match op.as_str(){"platformFloorCreate"=>crate::pg_property::platform_floor_create(&mut tx,tenant,&a)?,"platformUnitCreate"=>crate::pg_property::platform_unit_create(&mut tx,tenant,&a)?,_=>crate::pg_property::platform_create(&mut tx,tenant,&op,&a)?};
@@ -276,7 +283,7 @@ pub fn public_error(e:anyhow::Error)->String{
         "Dəvət kodu etibarsızdır"|"Çox cəhd edilib. 5 dəqiqə sonra yenidən yoxlayın."|"İcazə yoxdur"|"Məbləğ həmin tarixdə açıq borcdan çoxdur"|"Tarif tarixləri üst-üstə düşür"|"SESSION_EXPIRED"|"Giriş tələb olunur"|"Giriş alınmadı"|"Giriş alınmadı. Bir qədər sonra yenidən cəhd edin."|
         "PostgreSQL runtime konfiqurasiyası qurulmayıb"|"PostgreSQL runtime konfiqurasiyası etibarsızdır"|
         "PostgreSQL rejimində bu əməliyyat hələ yoxlanılmayıb"|"PostgreSQL avtomatik ehtiyat nüsxə hələ qurulmayıb"|
-        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı"|"Kompleks tapılmadı"|"Bina tapılmadı"|"Blok tapılmadı"|"Mərtəbə tapılmadı"|"Mərtəbə düzgün deyil"|"Əmlak növü düzgün deyil"|"Sahə düzgün deyil"|"Otaq sayı düzgün deyil"|"Əmlak statusu düzgün deyil" => message,
+        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı"|"Kompleks tapılmadı"|"Bina tapılmadı"|"Blok tapılmadı"|"Mərtəbə tapılmadı"|"Mərtəbə düzgün deyil"|"Əmlak növü düzgün deyil"|"Sahə düzgün deyil"|"Otaq sayı düzgün deyil"|"Əmlak statusu düzgün deyil"|"Əmlak tapılmadı"|"Əlaqə növü düzgün deyil"|"Tarix aralığı düzgün deyil"|"Şəxs tapılmadı"|"Bu əlaqə tarix aralığında artıq mövcuddur"|"Əlaqə bağlana bilmədi" => message,
         _ => "PostgreSQL əməliyyatı tamamlanmadı. Konfiqurasiyanı və icazələri yoxlayın.".into()
     }
 }
@@ -379,6 +386,16 @@ mod tests{
         let catalog=app.run(&root,json!({"op":"platformCatalog"}))?;
         assert!(catalog["complexes"].as_array().unwrap().iter().any(|c|c["id"]==complex["id"]&&c["units"]==1&&c["buildings"]==1&&c["blocks"]==1));
         assert!(app.run(&root,json!({"op":"platformFloorCreate","blockId":block["id"],"level":2,"label":"2","kind":"residential"})).is_err());
+        let owner=app.run(&root,json!({"op":"platformOccupancyCreate","unitId":unit["id"],"firstName":"Synthetic","lastName":"Owner","relationship":"owner","starts":"2027-01-01"}))?;
+        let resident=app.run(&root,json!({"op":"platformOccupancyCreate","unitId":unit["id"],"firstName":"Synthetic","lastName":"Resident","relationship":"resident","starts":"2027-01-01"}))?;
+        let family=app.run(&root,json!({"op":"platformOccupancyCreate","unitId":unit["id"],"firstName":"Synthetic","lastName":"Family","relationship":"family","starts":"2027-01-01"}))?;
+        assert!(app.run(&root,json!({"op":"platformOccupancyCreate","unitId":unit["id"],"personId":owner["personId"],"relationship":"owner","starts":"2027-01-02"})).is_err());
+        app.run(&root,json!({"op":"platformOccupancyEnd","unitId":unit["id"],"id":resident["id"],"ends":"2027-01-31"}))?;
+        let occupants=app.run(&root,json!({"op":"platformOccupancyList","unitId":unit["id"]}))?;
+        assert_eq!(occupants.as_array().unwrap().len(),3);
+        assert!(occupants.as_array().unwrap().iter().any(|r|r["id"]==resident["id"]&&r["ends"]=="2027-01-31"));
+        assert!(occupants.as_array().unwrap().iter().any(|r|r["id"]==family["id"]&&r["ends"]==""));
+
 
         assert!(app.run(&root,json!({"op":"platformComplexCreate","organizationId":other,"code":"INVALID","name":"Cross tenant","construction":"planned","sales":"not_started","operation":"not_started"})).is_err());
         let invite=app.run(&root,json!({"op":"inviteCreate","name":"synthetic-worker","role":"operator","jobTitle":"Test","rights":["units"]}))?;
