@@ -23,3 +23,5 @@
 - Giriş: ilk administrator, standart giriş, dəvətlə qeydiyyat, şifrəni göstər/gizlət, istifadəçi adının könüllü yadda saxlanması, mövzu və pəncərə ölçüsü.
 
 - Qeydiyyat müraciəti olmadan kod yaradılması, təkrar müraciət, təsdiqsiz giriş və təkrar aktivləşdirmə rədd edilir; qeydiyyat və aktivləşdirmə formaları ayrıdır.
+
+- Tam IPC zərfində qeydiyyat, təsdiqsiz girişin rəddi, kodla aktivləşdirmə, təkrar və ləğv edilmiş kod, beş uğursuz cəhdin bloklanması, bərpa müraciəti; səkkiz xana və yadda saxla sınaqları.

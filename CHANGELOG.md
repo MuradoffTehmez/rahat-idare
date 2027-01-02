@@ -3,10 +3,11 @@
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
 ## 1.5.0 — hazırlanır
+- Tam ekran mərkəzləşməsi, rəngli giriş sekmələri, loqo məsafəsi və tək şifrə gözü; qeydiyyat üçün ata adı və şifrə, aktivləşdirmə üçün səkkiz rəqəm xanası, yerli şifrə bərpası müraciəti.
 - Qeydiyyat müraciəti, administrator təsdiqi və hesabın aktivləşdirilməsi ayrılıb; şəbəkə serveri bu sınaq versiyasına daxil deyil.
 
 - Premium korporativ giriş və qeydiyyat; vahid tünd göy brend sahəsi, menyu, başlıq və kartlar. Digər mövzular saxlanılır.
-- Administrator tərəfindən birdəfəlik 24 saatlıq dəvət kodu, əvvəlcədən verilmiş rol və icazələr, dəvətləri idarə etmə və ləğv etmə. Şifrə və kod audit jurnalında saxlanılmır.
+- Administrator tərəfindən birdəfəlik 15 dəqiqəlik kod kodu, əvvəlcədən verilmiş rol və icazələr, dəvətləri idarə etmə və ləğv etmə. Şifrə və kod audit jurnalında saxlanılmır.
 
 ## 1.4.0 — sınaq buraxılışı yayımlandı (PR #33)
 

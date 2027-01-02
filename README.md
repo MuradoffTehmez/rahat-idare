@@ -125,7 +125,7 @@ Ayarlar menyusunda ayrıca Proqram haqqında səhifəsi: faktiki versiya, proqra
 
 ## Əməkdaş qeydiyyatı (1.5.0)
 
-Giriş ekranında Daxil ol, Qeydiyyat və Aktivləşdir ayrıdır. Qeydiyyat yalnız yerli müraciət yaradır; administrator Ayarlar → İstifadəçilər → Qeydiyyat müraciətləri bölməsində müraciəti yoxlayır, rol və icazələri seçir və birdəfəlik 24 saatlıq kod yaradır. Əməkdaş kod ilə ayrıca aktivləşdirmədə şifrəsini təyin edir. Şəbəkə serveri və vahid mərkəzi baza ayrıca mərhələdir; bu sınaq versiyasında şəbəkə sorğusu göndərilmir.
+Giriş ekranında Daxil ol, Qeydiyyat və Aktivləşdir ayrıdır. Qeydiyyat yalnız yerli müraciət yaradır; administrator Ayarlar → İstifadəçilər → Qeydiyyat müraciətləri bölməsində müraciəti yoxlayır, rol və icazələri seçir və birdəfəlik 15 dəqiqəlik səkkizrəqəmli kod yaradır. Əməkdaş qeydiyyat zamanı şifrəsini seçir; ayrıca aktivləşdirmədə yalnız kodu daxil edir. Şəbəkə serveri və vahid mərkəzi baza ayrıca mərhələdir; bu sınaq versiyasında şəbəkə sorğusu göndərilmir.
 
 ## İstifadə qaydası
 
@@ -164,4 +164,4 @@ Mənbə kodu görünəndir (source-available). Proqramı işlətmək, kodu öyr�
 ## Korporativ giriş və qeydiyyat (1.5.0)
 
 - Tünd göy brend sahəsi, aydın giriş və qeydiyyat seçimləri, vahid menyu və panel üslubu. Əvvəlki açıq, tünd, Matrix və mavi mövzular qorunur.
-- Administrator Ayarlar → İstifadəçilər və rollar → Qeydiyyat müraciətləri bölməsində müraciəti təsdiqləyir, rol və icazələri seçir. Əməkdaş ayrıca Aktivləşdir panelində kod və şifrəsi ilə hesabı aktivləşdirir. Özbaşına administrator hesabı yaradılmır.
+- Administrator Ayarlar → İstifadəçilər və rollar → Qeydiyyat müraciətləri bölməsində müraciəti təsdiqləyir, rol və icazələri seçir. Əməkdaş qeydiyyatda şifrəsini seçir və ayrıca Aktivləşdir panelində yalnız kodu daxil edir. Özbaşına administrator hesabı yaradılmır.

@@ -2,7 +2,7 @@
 
 ## Dəstəklənən versiyalar
 
-1.5.0 cari inkişaf versiyasıdır; 1.3.6 yayımlanmış buraxılışdır. Yeni hesabatlar yalnız mövcud icazəli məlumatlardan istifadə edir və dinamik mətnlər HTML kimi şərh edilmir. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
+1.5.0 cari inkişaf versiyasıdır; 1.4.0 sınaq buraxılışı yayımlanıb. Yeni hesabatlar yalnız mövcud icazəli məlumatlardan istifadə edir və dinamik mətnlər HTML kimi şərh edilmir. Yayımlanmış buraxılışları [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın. İstehsalat üzrə qəbul və dəstək statusu ayrıca təsdiqlənir. Təhlükəsizlik düzəlişləri ayrıca PR vasitəsilə nəzərdən keçirilir.
 
 ## Təhlükəsizlik boşluğunun bildirilməsi
 
@@ -32,8 +32,8 @@ Lokal bazanın özü diskdə şifrələnmir; Windows giriş hüquqları, etibarl
 
 ## Dəvətlə əməkdaş qeydiyyatı
 
-- Dəvət yalnız aktiv administrator tərəfindən yaradılır; 24 saatlıq, 128-bit təsadüfi kod yalnız bir dəfə göstərilir. Bazada yalnız SHA-256 izi saxlanılır. İstifadəçi adı, rol və icazələr dəvətə bağlanır. Administrator rolu bu axınla verilmir; qeydiyyat sessiya və icazə yaratmadan əvvəl dəvəti atomik istehlak edir. Kod audit jurnalına yazılmır.
+- Dəvət yalnız aktiv administrator tərəfindən yaradılır; 15 dəqiqəlik səkkizrəqəmli təsadüfi kod yalnız bir dəfə göstərilir. Bazada yalnız Windows DPAPI ilə qorunan açarla hesablanan iz saxlanılır. İstifadəçi adı, rol və icazələr dəvətə bağlanır. Administrator rolu bu axınla verilmir; qeydiyyat sessiya və icazə yaratmadan əvvəl dəvəti atomik istehlak edir. Kod audit jurnalına yazılmır.
 
 
 ### Qeydiyyatın təsdiqi (1.5.0)
-- Qeydiyyat müraciəti hesab və giriş hüququ yaratmır. Administrator təsdiqi və məhdud müddətli, bir dəfə istifadə olunan kod olmadan aktivləşdirmə mümkün deyil. Kodun yalnız SHA-256 izi saxlanılır; rol və icazələr yalnız administrator tərəfindən seçilir. Müraciətlər bu versiyada yerli bazadadır.
+- Qeydiyyat müraciəti hesab və giriş hüququ yaratmır. Administrator təsdiqi və məhdud müddətli, bir dəfə istifadə olunan kod olmadan aktivləşdirmə mümkün deyil. Kodun Windows DPAPI ilə qorunan açarla hesablanan izi saxlanılır; rol və icazələr yalnız administrator tərəfindən seçilir. Müraciətlər bu versiyada yerli bazadadır.

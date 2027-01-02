@@ -497,3 +497,32 @@ main[data-page="auth"]{height:100%;overflow:auto;display:grid;place-items:center
 @media(max-width:760px){main[data-page="auth"]{display:block;padding:12px}.corporate-auth.login{grid-template-columns:1fr;min-height:0}.corporate-auth .identity{padding:22px}.corporate-auth .identity .brand{width:85px;margin:0 0 8px}.corporate-auth .identity p{display:block}.corporate-auth .auth-art{display:none}.corporate-auth .auth-brand-foot{margin-top:16px}.corporate-auth .sign{padding:24px}.corporate-auth form{gap:12px}}
 @media(max-width:430px){.corporate-auth .auth-two{grid-template-columns:1fr}}
 .invite-secret{display:block;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--stripe);font-size:1.25rem;letter-spacing:.06em;white-space:normal;overflow-wrap:anywhere;user-select:text}.invite-list{display:grid;gap:8px;max-height:55vh;overflow:auto}.invite-list article{margin:0;display:grid;grid-template-columns:1fr auto;gap:7px}.invite-list article p{grid-column:1/-1}.invite-list article h3{margin:0}.invite-list article button{justify-self:end}form[data-op=inviteCreate] .permission-editor{grid-column:1/-1}
+
+/* Full-window auth workspace; no drawing/text overlap or native reveal duplication. */
+main[data-page="auth"]{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(14px,3vw,36px)!important;box-sizing:border-box;overflow:auto!important}
+main[data-page="auth"]>.corporate-auth.login{position:relative!important;display:grid!important;flex:0 0 auto;margin:auto!important;width:min(1100px,100%);min-height:min(660px,calc(100dvh - 72px));max-width:100%;isolation:isolate}
+.corporate-auth .identity{display:flex;gap:12px;padding:clamp(24px,4vw,46px)}
+.corporate-auth .identity .brand{position:relative!important;inset:auto!important;flex:0 0 auto;object-fit:contain;max-width:100%;margin:0 0 12px;z-index:2}
+.corporate-auth .identity h1{margin:8px 0 2px;position:relative}.corporate-auth .identity p{margin:0}
+.corporate-auth .auth-art{position:relative!important;flex:1 1 auto;width:100%;min-height:70px;height:auto;max-height:200px;inset:auto!important;margin:6px 0;z-index:0}
+.corporate-auth .auth-chips{margin:4px 0 0}.corporate-auth .auth-brand-foot{margin-top:auto}
+.corporate-auth .auth-tabs{background:#142b46;border-color:#36577c}
+.corporate-auth .auth-tabs button{color:#dcecff}.corporate-auth .auth-tabs button.active{background:#2865a5;color:white}
+.corporate-auth[data-auth-mode="register"] .auth-tabs button.active{background:#176d94}
+.corporate-auth[data-auth-mode="activate"] .auth-tabs button.active{background:#137c63}
+.corporate-auth .auth-submit{background:#245fa6!important;color:white!important;font-weight:700}
+.corporate-auth[data-auth-mode="activate"] .auth-submit{background:#137c63!important}
+.corporate-auth .auth-secret{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:end;gap:0;min-width:0}
+.corporate-auth .auth-secret input{padding-right:12px;min-width:0;border-radius:8px 0 0 8px}
+.corporate-auth .auth-secret input::-ms-reveal,.corporate-auth .auth-secret input::-ms-clear{display:none}
+.corporate-auth .auth-secret button{position:static!important;align-self:end;height:44px;min-height:44px;width:44px;background:var(--stripe);border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;display:grid;place-items:center;padding:0;color:var(--ink)}
+.corporate-auth .eye-slash{display:none}.corporate-auth [aria-pressed="true"] .eye-slash{display:block}
+.corporate-auth[data-auth-mode="register"] .auth-secret button{height:39px;min-height:39px}
+.corporate-auth .auth-otp{border:0;padding:0;margin:8px 0 16px;min-width:0}
+.corporate-auth .auth-otp legend{font-weight:700;margin-bottom:10px}
+.corporate-auth .otp-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.corporate-auth .otp-grid input{width:100%;min-width:0;padding:8px 0;min-height:54px;text-align:center;font-size:clamp(1.2rem,2.4vw,1.7rem);font-weight:800;border:2px solid var(--line)}
+.corporate-auth .otp-grid input.filled{border-color:#169b72;background:#daf6e9;color:#075e43}
+.corporate-auth .otp-grid input:focus{outline:2px solid #579dda;outline-offset:2px}
+@media(max-width:760px){main[data-page="auth"]>.corporate-auth.login{grid-template-columns:1fr;min-height:0}.corporate-auth .auth-art{display:none}}
+@media(max-width:520px){.corporate-auth .otp-grid{gap:3px}.corporate-auth .otp-grid input{min-height:42px}.corporate-auth .auth-two{grid-template-columns:1fr}}
