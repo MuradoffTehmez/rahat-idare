@@ -55,11 +55,12 @@
   rows.forEach(([label,count],i)=>{const length=circumference*count/units.length,cls=shades[Math.min(i,shades.length-1)],seg=svgNode('circle',{cx:60,cy:60,r:42,fill:'none','stroke-width':13,'stroke-dasharray':length+' '+(circumference-length),'stroke-dashoffset':-offset,transform:'rotate(-90 60 60)',class:cls});offset+=length;const title=svgNode('title');title.textContent=label+': '+count;seg.append(title);chart.append(seg);const item=el('div',undefined,cls);item.append(el('span',label),el('strong',count+' · '+Math.round(100*count/units.length)+'%'));legend.append(item)})
   const total=svgNode('text',{x:60,y:57,'text-anchor':'middle',class:'chart-total'});total.textContent=String(units.length);const caption=svgNode('text',{x:60,y:73,'text-anchor':'middle',class:'chart-label'});caption.textContent='Əmlak';chart.append(total,caption);wrap.append(chart,legend);return wrap
  }
- function overview(box,{data,snap,can,visible}){
+ function overview(box,{data,snap,can,visible,selectedComplex,onScopeChange}){
   const allUnits=data.u||[],allBills=data.b||[],allPayments=data.p||[]
   const names=can('units')?[...new Set(allUnits.map(r=>String(r[2]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'az')):[]
-  let scope=''
+  let scope=names.includes(selectedComplex)?selectedComplex:''
   function draw(){
+   onScopeChange?.(scope)
    const units=scope?allUnits.filter(r=>String(r[2]||'').trim()===scope):allUnits
    const ids=new Set(units.map(r=>String(r[0])))
    const bills=scope?allBills.filter(r=>ids.has(String(r[1]))):allBills,payments=scope?allPayments.filter(r=>ids.has(String(r[2]))):allPayments
