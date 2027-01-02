@@ -2,6 +2,11 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
+## 1.3.3 — hazırlanır
+
+- Yerli baza və ehtiyat nüsxə idarəetmə mərkəzi; arxivlərin tarixi, ölçüsü və bütövlük yoxlaması.
+- Administrator tərəfindən 24/72/168 saatlıq avtomatik nüsxə seçimi; standart olaraq söndürülüb. Bərpa əvvəlcə cari bazanın ehtiyat nüsxəsini yaradır, hesablar və audit qorunur.
+
 ## 1.3.2 — hazırlanır
 - Sürüşən fəaliyyətsizlik müddəti, real istifadədən sonra yenilənmə; fon sorğuları müddəti uzatmır.
 - Uğurlu və uğursuz giriş, çıxış, sessiya bərpası/bitməsi, şifrə dəyişikliyi və icazə rəddi auditdə görünür.

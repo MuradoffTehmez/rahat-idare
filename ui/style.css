@@ -376,3 +376,10 @@ main[data-page="sec"]>section>:is(header,nav,.security-filters){flex:0 0 auto}
 #securityPage[data-security-panel="history"]>footer,#securityPage .security-log-title{flex:0 0 auto}
 @media(max-width:1050px){.security-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.security-filters{grid-template-columns:1fr}.security-heading{align-items:stretch}}
+
+#backupCenter{display:flex;flex-direction:column;gap:12px;min-width:0;width:100%;min-height:0}
+.backup-stats{flex:0 0 auto}.backup-panel{padding:16px;display:flex;flex-direction:column;gap:12px}
+.backup-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.backup-heading>div{flex:1 1 220px}.backup-heading h3,.backup-heading p{margin:0 0 6px}
+.backup-policy{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.backup-policy label{min-width:210px}.backup-policy p{align-self:center;margin:0;flex:1 1 250px}
+.backup-message:empty{display:none}.backup-list{min-height:0;max-height:50vh;overflow:auto}.backup-row-actions{display:flex;gap:7px;align-items:center;white-space:nowrap}.backup-ok{color:#18884c;font-weight:600}
+@media(max-width:720px){.backup-heading,.backup-policy{align-items:stretch}.backup-heading>div,.backup-policy label{flex:1 1 100%}}
