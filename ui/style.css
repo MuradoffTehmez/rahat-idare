@@ -12,9 +12,16 @@ body.blue aside button.active{background:#fff;color:#103e72}
 body.dark{color-scheme:dark;--bg:#121213;--paper:#202022;--ink:#f5f5f6;--muted:#bcbcc1;--line:#414144;--accent:#e3e4e8;--on:#18181a;--stripe:#272729;--hover:#343438;--chosen:#45454c;--ok:#67e5b1;--bad:#ff928c;--warn:#ffcd82;--thumb:#75757c}
 body.matrix{--bg:#050e0a;--paper:#0b1c15;--ink:#e1faeb;--muted:#a3cbb5;--line:#29503f;--accent:#62ec9b;--on:#042712;--stripe:#10271c;--hover:#183e2c;--chosen:#22563e;--ok:#66ffc0;--bad:#ffab83;--warn:#ffda83;--thumb:#41795d}
 @media screen and (forced-colors:none) and (prefers-reduced-transparency:no-preference){
- body.glass{background:linear-gradient(135deg,var(--bg),var(--hover)) fixed}
- body.glass.native{background:color-mix(in srgb,var(--bg) 85%,transparent)}
- .glass :is(aside,header,article){background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(22px)}
+ /* Glass is a restrained theme surface, not a filter on interactive layers.
+    Opaque sticky chrome avoids WebView2 compositing and text clipping. */
+ body.glass{background:linear-gradient(135deg,var(--bg),color-mix(in srgb,var(--hover) 35%,var(--bg)))}
+ .glass main>section>header{background:var(--bg);backdrop-filter:none;flex-shrink:0;overflow:visible}
+ .glass main>aside{backdrop-filter:none}
+ .glass main>section .cards article,.glass main>section .report-panel{background:color-mix(in srgb,var(--paper) 96%,var(--hover));backdrop-filter:none}
+ .glass :is(.header-controls,.header-popover,button,input,select,dialog,.scroll){backdrop-filter:none}
+ .glass main>section>header>.workspace-heading{min-width:0;flex:1 1 180px}
+ .glass main>section>header>button[data-a="print"]{flex:0 0 auto;white-space:nowrap}
+ .glass main>section>header .header-controls{flex-shrink:0;max-width:100%}
 }
 h1,h2,h3,p,dl{margin:0 0 12px}h3{font-size:1.143rem}p,small,dt{color:var(--muted);overflow-wrap:anywhere}
 button,input,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 11px;min-width:0;max-width:100%;min-height:36px}

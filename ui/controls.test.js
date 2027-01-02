@@ -160,3 +160,7 @@ for(const config of [mock,{...mock,appearance:'<button>Test</button>'},{...mock,
  const html=Settings.render(config),numbers=[...html.matchAll(/class="settings-symbol" aria-hidden="true">(\d+)<\/span>/g)].map(m=>m[1]);assert.deepEqual(numbers,numbers.map((_,i)=>String(i+1).padStart(2,'0')));assert(numbers.length>=2);
  if(config.appearance)assert(html.indexOf('settings-tile settings-appearance')<html.indexOf('class="settings-tile"'));
 }
+
+assert(!css.includes('backdrop-filter:blur(22px)'))
+assert(css.includes('.glass main>section>header{background:var(--bg);backdrop-filter:none;flex-shrink:0;overflow:visible}'))
+console.log('Glass appearance keeps header opaque and disables nested compositor blur')

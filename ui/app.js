@@ -4,7 +4,7 @@ function applyAppearance(value){
  document.body.className=value==='matrix'?'dark matrix':value
  localStorage.theme=value
  let glass=localStorage.glass==='1'&&!matchMedia('(forced-colors: active), (prefers-reduced-transparency: reduce)').matches
- document.body.classList.toggle('glass',glass);window.__TAURI__.core.invoke('appearance',{glass,dark:['matrix','dark'].includes(value)}).then(ok=>document.body.classList.toggle('native',glass&&ok)).catch(()=>{})
+ document.body.classList.toggle('glass',glass);document.body.classList.remove('native');window.__TAURI__.core.invoke('appearance',{glass:false,dark:['matrix','dark'].includes(value)}).catch(()=>{})
 }
 let tablePreferences={...settingsCenter.preferenceDefaults};
 function applyTablePreferences(){tablePreferences=settingsCenter.loadPreferences(name);document.documentElement.dataset.density=tablePreferences.density;document.documentElement.dataset.zebra=tablePreferences.zebra?'1':'0';size=tablePreferences.rows;page=0}
