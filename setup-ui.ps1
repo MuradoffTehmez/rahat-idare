@@ -63,35 +63,53 @@ $pgLink=[System.Windows.Forms.LinkLabel]::new();$pgLink.SetBounds(34,277,420,26)
 $script:pgPort=5432
 $script:pgReady=$false
 function Show-PostgreSQLCheck {
- $pgForm=[System.Windows.Forms.Form]::new();$pgForm.Text='PostgreSQL bağlantı yoxlaması';$pgForm.ClientSize=[Drawing.Size]::new(600,350);$pgForm.StartPosition='CenterParent';$pgForm.FormBorderStyle='FixedDialog';$pgForm.MaximizeBox=$false;$pgForm.MinimizeBox=$false;$pgForm.BackColor=[Drawing.Color]::White
- [void](Add-Text $pgForm 'PostgreSQL — sistem və bağlantı' 25 20 550 44 16 '#20354A' $true)
- [void](Add-Text $pgForm 'Lokal server portu' 28 78 200 30 10 '#52677D' $false)
- $portBox=[Windows.Forms.NumericUpDown]::new();$portBox.SetBounds(240,78,110,30);$portBox.Minimum=1;$portBox.Maximum=65535;$portBox.Value=$script:pgPort;$pgForm.Controls.Add($portBox)
- $result=Add-Text $pgForm '' 28 125 540 100 11 '#20354A' $false
- $check=[Windows.Forms.Button]::new();$check.Text='Yenidən yoxla';$check.SetBounds(28,260,150,42);$pgForm.Controls.Add($check)
- $install=[Windows.Forms.Button]::new();$install.Text='PostgreSQL quraşdır';$install.SetBounds(193,260,195,42);$pgForm.Controls.Add($install)
- $done=[Windows.Forms.Button]::new();$done.Text='Bağla';$done.SetBounds(410,260,150,42);$pgForm.Controls.Add($done)
+ $pgForm=[Windows.Forms.Form]::new();$pgForm.Text='Rahat İdarə · PostgreSQL bağlantısı';$pgForm.ClientSize=[Drawing.Size]::new(790,486);$pgForm.StartPosition='CenterParent';$pgForm.FormBorderStyle='FixedDialog';$pgForm.MaximizeBox=$false;$pgForm.MinimizeBox=$false;$pgForm.BackColor=[Drawing.ColorTranslator]::FromHtml('#EEF2F7');if($icon){$pgForm.Icon=$icon}
+ $pgLeft=[Windows.Forms.Panel]::new();$pgLeft.SetBounds(24,24,240,438);$pgLeft.BackColor=[Drawing.ColorTranslator]::FromHtml('#DCE8F7');$pgForm.Controls.Add($pgLeft)
+ $pgBrand=[Windows.Forms.PictureBox]::new();$pgBrand.SetBounds(35,26,170,105);$pgBrand.SizeMode='Zoom';$pgBrand.Image=$logo.Image;$pgLeft.Controls.Add($pgBrand)
+ $brandTitle=Add-Text $pgLeft 'Rahat İdarə' 16 145 208 34 17 '#20354A' $true;$brandTitle.TextAlign='MiddleCenter'
+ $brandSub=Add-Text $pgLeft 'PostgreSQL' 16 182 208 28 13 '#2766B2' $true;$brandSub.TextAlign='MiddleCenter'
+ $brandVer=Add-Text $pgLeft ('Versiya '+$setupVersion) 16 213 208 25 10 '#52677D' $true;$brandVer.TextAlign='MiddleCenter'
+ $brandLine=[Windows.Forms.Panel]::new();$brandLine.SetBounds(64,254,112,1);$brandLine.BackColor=[Drawing.ColorTranslator]::FromHtml('#AFC5DE');$pgLeft.Controls.Add($brandLine)
+ $brandDept=Add-Text $pgLeft 'İKT Departamenti' 20 276 200 28 11 '#20354A' $true;$brandDept.TextAlign='MiddleCenter'
+ $brandText=Add-Text $pgLeft 'MƏLUMAT BAZASI • LOKAL SERVER' 18 384 204 30 8 '#52677D' $false;$brandText.TextAlign='MiddleCenter'
+ $pgRight=[Windows.Forms.Panel]::new();$pgRight.SetBounds(264,24,502,438);$pgRight.BackColor=[Drawing.Color]::White;$pgForm.Controls.Add($pgRight)
+ [void](Add-Text $pgRight 'QURAŞDIRMA MƏRKƏZİ    •    BAĞLANTI' 34 18 434 24 9 '#2766B2' $true)
+ [void](Add-Text $pgRight 'PostgreSQL sistem yoxlaması' 34 45 434 40 17 '#20354A' $true)
+ [void](Add-Text $pgRight 'Serverin və tətbiq hesabının hazırlıq vəziyyətini yoxlayın.' 34 88 434 44 10 '#52677D' $false)
+ $advanced=[Windows.Forms.CheckBox]::new();$advanced.SetBounds(34,135,256,28);$advanced.Text='Fərqli portu yoxla (əlavə seçim)';$advanced.Font=[Drawing.Font]::new('Segoe UI',9);$advanced.ForeColor=[Drawing.ColorTranslator]::FromHtml('#52677D');$advanced.Checked=$script:pgPort -ne 5432;$pgRight.Controls.Add($advanced)
+ $portBox=[Windows.Forms.NumericUpDown]::new();$portBox.SetBounds(350,135,118,28);$portBox.Minimum=1;$portBox.Maximum=65535;$portBox.Value=$script:pgPort;$portBox.Enabled=$advanced.Checked;$portBox.Font=[Drawing.Font]::new('Segoe UI',10);$pgRight.Controls.Add($portBox)
+ [void](Add-Text $pgRight 'Yalnız yoxlama portudur; server ayarı dəyişmir.' 34 168 434 25 9 '#52677D' $false)
+ $serverPanel=[Windows.Forms.Panel]::new();$serverPanel.SetBounds(34,198,434,72);$serverPanel.BackColor=[Drawing.ColorTranslator]::FromHtml('#F1F5FA');$pgRight.Controls.Add($serverPanel)
+ $serverTitle=Add-Text $serverPanel '01  SERVER VƏ PORT' 12 6 410 20 9 '#2766B2' $true
+ $result=Add-Text $serverPanel '' 12 27 410 43 9 '#20354A' $false
+ $appPanel=[Windows.Forms.Panel]::new();$appPanel.SetBounds(34,279,434,69);$appPanel.BackColor=[Drawing.ColorTranslator]::FromHtml('#F1F5FA');$pgRight.Controls.Add($appPanel)
+ [void](Add-Text $appPanel '02  TƏTBİQ HESABI VƏ BAZA' 12 6 410 20 9 '#2766B2' $true)
+ $appResult=Add-Text $appPanel '' 12 27 410 38 9 '#20354A' $false
+ function New-PgButton($text,$x,$width,$primaryStyle){$b=[Windows.Forms.Button]::new();$b.Text=$text;$b.SetBounds($x,370,$width,42);$b.Font=[Drawing.Font]::new('Segoe UI',10,[Drawing.FontStyle]::Bold);$b.FlatStyle='Flat';$b.FlatAppearance.BorderSize=if($primaryStyle){0}else{1};$b.FlatAppearance.BorderColor=[Drawing.ColorTranslator]::FromHtml('#CBD5E1');$b.BackColor=[Drawing.ColorTranslator]::FromHtml($(if($primaryStyle){'#2766B2'}else{'#FFFFFF'}));$b.ForeColor=[Drawing.ColorTranslator]::FromHtml($(if($primaryStyle){'#FFFFFF'}else{'#20354A'}));$b.Cursor=[Windows.Forms.Cursors]::Hand;$pgRight.Controls.Add($b);return $b}
+ $check=New-PgButton 'Yenidən yoxla' 34 144 $true;$install=New-PgButton 'PostgreSQL quraşdır' 188 167 $false;$done=New-PgButton 'Bağla' 365 103 $false;$pgForm.AcceptButton=$check;$pgForm.CancelButton=$done
+ $advanced.Add_CheckedChanged({$portBox.Enabled=$advanced.Checked;if(!$advanced.Checked){$portBox.Value=5432};$result.Text='Port seçimi dəyişdi. Yenidən yoxlayın.';$appResult.Text='Yoxlama gözlənilir.';$script:pgReady=$false;$install.Enabled=$false})
+ $portBox.Add_ValueChanged({$result.Text='Port seçimi dəyişdi. Yenidən yoxlayın.';$appResult.Text='Yoxlama gözlənilir.';$script:pgReady=$false;$install.Enabled=$false})
  $refresh={
-   $script:pgPort=[int]$portBox.Value;$p=Get-PostgreSQLStatus $script:pgPort
-   $result.Text=$p.Message;$script:pgReady=$p.State -eq 'Ready'
-   $install.Enabled=$p.State -eq 'Missing' -and $env:GS_PREVIEW -ne '1'
-   $result.ForeColor=[Drawing.ColorTranslator]::FromHtml($(if($script:pgReady){'#197344'}else{'#933629'}))
+   $script:pgPort=[int]$portBox.Value;$pgForm.UseWaitCursor=$true;$check.Enabled=$false
+   try{$p=Get-PostgreSQLStatus $script:pgPort;$script:pgReady=$false;$ready=$p.State -eq 'Ready';$result.Text=$p.Message;$install.Enabled=$p.State -eq 'Missing' -and $env:GS_PREVIEW -ne '1';$result.ForeColor=[Drawing.ColorTranslator]::FromHtml($(if($ready){'#197344'}else{'#933629'}));$appResult.ForeColor=[Drawing.ColorTranslator]::FromHtml('#52677D');$appResult.Text='Server hazır olduqdan sonra yoxlanılacaq.'
+     if($ready -and $env:GS_POSTGRES_SETUP -eq '1' -and $env:GS_PREVIEW -ne '1'){$probe=Start-Process -FilePath $env:GS_SETUP -ArgumentList @('--check-postgres',[string]$script:pgPort) -WindowStyle Hidden -PassThru -Wait;$script:pgReady=$probe.ExitCode -eq 0;$appResult.Text=if($script:pgReady){'Bağlantı, baza sxemi və tətbiq hesabı təsdiqləndi.'}else{'Tətbiq hesabı və ya port konfiqurasiyası hazır deyil.'};$appResult.ForeColor=[Drawing.ColorTranslator]::FromHtml($(if($script:pgReady){'#197344'}else{'#933629'}))}
+     elseif($ready){$appResult.Text='Tətbiq hesabı quraşdırma zamanı yoxlanılacaq.'}
+   }catch{$result.Text='Bağlantı yoxlaması tamamlanmadı.';$appResult.Text='Yenidən yoxlayın.';$install.Enabled=$false}finally{$pgForm.UseWaitCursor=$false;$check.Enabled=$true}
  }
  $check.Add_Click($refresh);$done.Add_Click({$pgForm.Close()})
  $install.Add_Click({
    $p=Get-PostgreSQLStatus ([int]$portBox.Value)
    if($p.State -ne 'Missing'){&$refresh;return}
    $winget=Get-Command winget.exe -ErrorAction SilentlyContinue
-   if(!$winget){$result.Text='Windows Package Manager yoxdur. Rəsmi PostgreSQL Windows quraşdırıcısını https://www.postgresql.org/download/windows/ səhifəsindən əldə edin.';return}
+   if(!$winget){$result.Text='Windows Package Manager yoxdur. Rəsmi PostgreSQL quraşdırıcısını postgresql.org saytından əldə edin.';return}
    $answer=[Windows.Forms.MessageBox]::Show($pgForm,'PostgreSQL 18 rəsmi interaktiv quraşdırıcısı açılacaq. Administrator şifrəsini və portu özünüz təyin edin. Davam edilsin?','PostgreSQL',[Windows.Forms.MessageBoxButtons]::YesNo,[Windows.Forms.MessageBoxIcon]::Question)
    if($answer -ne [Windows.Forms.DialogResult]::Yes){return}
    $install.Enabled=$false;$result.Text='Rəsmi PostgreSQL quraşdırıcısı başladılır...'
-   try{$proc=Start-Process -FilePath $winget.Source -ArgumentList @('install','--id','PostgreSQL.PostgreSQL.18','--exact','--source','winget','--interactive') -WindowStyle Normal -PassThru -Wait
-   if($proc.ExitCode -ne 0){$result.Text='PostgreSQL quraşdırılması təsdiqlənmədi. Yenidən yoxlayın.'}}
-   catch{$result.Text='Rəsmi PostgreSQL quraşdırıcısı açıla bilmədi.'}
+   try{$proc=Start-Process -FilePath $winget.Source -ArgumentList @('install','--id','PostgreSQL.PostgreSQL.18','--exact','--source','winget','--interactive') -WindowStyle Normal -PassThru -Wait;if($proc.ExitCode -ne 0){$result.Text='PostgreSQL quraşdırılması təsdiqlənmədi. Yenidən yoxlayın.';return}}
+   catch{$result.Text='Rəsmi PostgreSQL quraşdırıcısı açıla bilmədi.';return}
    &$refresh
  })
- &$refresh;[void]$pgForm.ShowDialog($form);$pgForm.Dispose()
+ &$refresh;[void]$pgForm.ShowDialog($form);$pgBrand.Image=$null;$pgForm.Dispose()
 }
 $pgLink.Add_LinkClicked({Show-PostgreSQLCheck})
 $script:running=$false; $script:finished=$false; $script:proc=$null; $script:resultPath=$null

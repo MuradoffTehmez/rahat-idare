@@ -608,7 +608,8 @@ fn main(){
   #[cfg(feature="postgres")]
   {
     let root=PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("az.gencler.local").join("Registry");
-    std::process::exit(if local_config::verify(&root).is_ok(){0}else{2});
+    let expected=match std::env::args().nth(2){None=>None,Some(port)=>match port.parse::<u16>(){Ok(p) if p>0=>Some(p),_=>std::process::exit(4)}};
+    std::process::exit(if local_config::verify_port(&root,expected).is_ok(){0}else{2});
   }
   #[cfg(not(feature="postgres"))]
   std::process::exit(3);

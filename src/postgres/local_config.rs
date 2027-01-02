@@ -32,8 +32,10 @@ impl LocalConfig {
     }
 }
 
-pub fn verify(root:&Path)->Result<()> {
+pub fn verify(root:&Path)->Result<()> { verify_port(root,None) }
+pub fn verify_port(root:&Path, expected_port:Option<u16>)->Result<()> {
     let cfg=LocalConfig::read(root)?;
+    ensure!(expected_port.is_none_or(|port|port==cfg.port),"PostgreSQL port configuration mismatch");
     let mut db=super::runtime::connect_local("rahat_idare",cfg.port,&cfg.user,&cfg.password)?;
     ensure!(super::runtime::verify_schema(&mut db)? >= 5,"PostgreSQL schema not ready");
     let tenant:Option<String>=db.query_one("SELECT rahat.runtime_tenant()::text",&[])?.get(0);
