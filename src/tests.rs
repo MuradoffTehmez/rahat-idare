@@ -59,7 +59,7 @@ fn full_cycle()->Result<()>{
  let profile=act!("op":"profileInfo")?;assert_eq!(profile["role"],"reviewer");assert_eq!(profile["title"],"Auditor");
  assert_eq!(act!("op":"me")?,json!([]));
  assert_eq!(act!("op":"list")?["u"],json!([]));
- for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit","securitySummary","backupList","backupVerify","backupPolicy","backupIntegrity","backupOpenFolder"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
+ for action in ["pdf","v5","backup","source","export","user","rights","bill","reverse","seal","preview","refresh","restore","edit","securitySummary","backupList","backupVerify","backupPolicy","backupIntegrity","backupOpenFolder","qualityStatus","integrationStatus","systemDiagnostics"]{ensure!(act!("op":action).unwrap_err().to_string()=="İcazə yoxdur")}
  assert!(act!("op":"reveal","unit":"AA").is_err());assert!(pay!(1,"x").is_err());assert!(act!("op":"backup").is_err());
  act!("op":"logout")?;act!("op":"login","name":"operator","pw":pw)?;
  pay!(1101,"x")?;assert_eq!(act!("op":"list")?["b"][1][8],1399);
@@ -86,6 +86,15 @@ fn full_cycle()->Result<()>{
  assert_eq!(act!("op":"backupAuto")?,false);
  assert_eq!(act!("op":"backupList")?["hours"],24);
  assert_eq!(act!("op":"backupIntegrity")?,true);
+ let q=act!("op":"qualityStatus")?;
+ assert_eq!(q["integrity"],true);assert_eq!(q["units"],1);assert_eq!(q["balance"],0);
+ assert_eq!(q["checks"].as_array().unwrap().len(),8);
+ let incomplete=q["checks"].as_array().unwrap().iter().find(|c|c["key"]=="card_incomplete").unwrap();assert_eq!(incomplete["count"],1);assert_eq!(incomplete["sample"],json!(["AA"]));
+ let integration=act!("op":"integrationStatus")?;
+ assert_eq!(integration["source"]["state"],"unconfigured");assert_eq!(integration["hardwareVerified"],false);
+ let diag=act!("op":"systemDiagnostics")?;
+ assert_eq!(diag["integrity"],true);assert_eq!(diag["version"],env!("CARGO_PKG_VERSION"));
+ assert!(diag.get("user").is_none()&&diag.get("path").is_none());
  let bak=act!("op":"backup")?;
  let filename=Path::new(bak.as_str().unwrap()).file_name().unwrap().to_str().unwrap();
  assert_eq!(act!("op":"backupVerify","name":filename)?["valid"],true);

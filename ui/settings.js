@@ -25,9 +25,10 @@
    tile('Görünüş və cədvəllər','02','Mövzu, şrift, şüşə effekti və cədvəl seçimləri.',c.appearance)+
    tile('Ehtiyat nüsxə','03','Yerli bazanın təhlükəsiz saxlanması.',c.backup)+
    tile('Məlumat paketi','04','Şifrəli məlumat köçürməsi.',c.transfer)+
-   tile('RFID və inteqrasiya','05','Yerli Excel reyestrinin vəziyyəti.',c.rfid)+
+   tile('Məlumat keyfiyyəti','08','Natamam və təkrarlanan qeydlər, maliyyə tutuşdurması.',c.quality?c.btn('nav','Məlumat keyfiyyəti','quality','soft'):'')+
+     tile('RFID və inteqrasiya','05','Yerli Excel reyestrinin vəziyyəti.',(c.admin?c.btn('nav','İnteqrasiya mərkəzi','integrations'): '')+c.rfid)+
    tile('Təhlükəsizlik və audit','07','Giriş cəhdləri, sessiya hadisələri və əməliyyat tarixçəsi.',c.audit?c.btn('securityAudit','Təhlükəsizlik mərkəzi')+c.btn('nav','Ümumi audit','h','soft'):'')+
-   tile('Sistem və dəstək','06','Versiya, müəllif və texniki dəstək.',c.btn('nav','Proqram haqqında','about','soft')+(c.audit?c.btn('nav','Audit','h','soft'):''))+
+   tile('Sistem və dəstək','06','Versiya, müəllif və texniki dəstək.',c.btn('nav','Sistem və dəstək','support')+c.btn('nav','Proqram haqqında','about','soft')+(c.audit?c.btn('nav','Audit','h','soft'):''))+
    '</div><p class="settings-empty" hidden>Nəticə tapılmadı.</p></div>'
  }
  // Account data never enters the settings HTML string. Assign literal text and a validated image URL.

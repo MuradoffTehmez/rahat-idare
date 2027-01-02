@@ -9,6 +9,7 @@ mod session;
 mod rfid_capture;
 mod product_info;
 mod storage_center;
+mod operations_center;
 use anyhow::{Result,ensure,bail};
 use rusqlite::{Connection as Db,params};
 use serde_json::{Value as V,json};
@@ -265,7 +266,7 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  "init"=>init,"list"|"folder"|"change"|"me"|"profileInfo"|"profileSave"|"sessionTouch"=>true,
  "pay"=>can("pay"),"reverse"=>can("reverse"),
  "user"=>admin,"export"=>can("export")&&can("report"),"tableRowExport"=>table_row_export_allowed(f("table"),&can),
- "backup"|"backupList"|"backupVerify"|"backupIntegrity"|"backupOpenFolder"=>can("backup"),"backupAuto"=>true,"backupPolicy"=>admin,"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
+ "backup"|"backupList"|"backupVerify"|"backupIntegrity"|"backupOpenFolder"=>can("backup"),"backupAuto"=>true,"qualityStatus"|"integrationStatus"|"systemDiagnostics"=>admin,"backupPolicy"=>admin,"bill"=>can("invoice")||can("bills.create"),"service"=>can("invoice")||can("rates.create"),"end"=>can("invoice")||can("rates.edit"),
  "import"=>can("units.create")&&can("accounts")&&can("units"),"edit"=>can("edit")&&can("accounts")&&can("units"),
  "auditPage"=>can("audit"),"securitySummary"|"staff"|"account"|"password"|"rights"|"sessionPolicy"|"sessionRevoke"|"code"|"restore"|"seal"|"openpack"|"commit"=>admin,
  "reveal"=>can("accounts")&&can("reveal"),_=>false};
@@ -445,6 +446,9 @@ fn run(dir:&Path,s:&mut Session,a:V)->Result<V>{
  let result=local_preview(&v)?;s.pending=Some((v,path,true));return Ok(result)
  }
  if op=="commit"{ensure!(a["confirm"]==true);let (v,path,encrypted)=s.pending.take().ok_or(anyhow::anyhow!("Ön baxış"))?;local_preview(&v)?;backup(&d,&dir)?;snapshot::write(&mut d,&v,&s.name,&path,if encrypted{Some(pw)}else{None})?;if encrypted&&v.get("operations").is_some(){*s=Session::default();session::revoke(&dir)?;return Ok(json!("SWITCH"))}return Ok(json!("OK"))}
+ if op=="qualityStatus"{return operations_center::quality(&d)}
+ if op=="integrationStatus"{return operations_center::integration(&d,&s.capture)}
+ if op=="systemDiagnostics"{return operations_center::system(&d,&dir)}
  if op=="backupList"{return storage_center::list(&d,&dir)}
  if op=="backupVerify"{return storage_center::verify(&d,&dir,f("name"))}
  if op=="backupIntegrity"{validate(&d)?;return Ok(json!(true))}

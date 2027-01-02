@@ -141,3 +141,14 @@ assert.match(appSource,/hidden\.value=value;input\.value=azDate\.display\(value\
 assert.match(appSource,/reportFrom\.textContent=azDate\.display\(from\)/)
 assert(!appSource.includes("esc(azDate.display(value))"))
 console.log("DOM text and date fields security tests passed")
+
+const opsSource=require("node:fs").readFileSync(require("node:path").join(__dirname,"operations.js"),"utf8")
+assert.match(opsSource,/e\.textContent=String\(text\)/)
+assert(!opsSource.includes("innerHTML"))
+for(const page of ["quality","integrations","support"])assert(appSource.includes(page))
+assert.match(appSource,/quality:role===\x27admin\x27,integrations:role===\x27admin\x27,support:true/)
+console.log("Operations center uses DOM text and admin-only navigation")
+
+assert.match(opsSource,/\x27qualityNav\x27,r.section/)
+assert.match(appSource,/a===\x27qualityNav\x27&&role===\x27admin\x27.*local=true/)
+console.log("Quality findings open local accounting views")

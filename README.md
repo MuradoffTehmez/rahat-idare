@@ -2,10 +2,10 @@
 
 **Windows üçün lokal mənzil, maliyyə və RFID kart reyestrinin idarəetmə proqramı.**
 
-![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.3-blue)
+![Rust](https://img.shields.io/badge/Rust-D65A35?logo=rust&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![Status](https://img.shields.io/badge/Versiya-1.3.6-blue)
 
 **Müəllif:** Muradov Təhməz
-**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.3.3 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
+**Vəziyyət:** Aktiv inkişaf və sınaq mərhələsi. Bu budaq 1.3.6 üçün hazırlanır; rəsmi yayımlanmış versiya [Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsində göstərilir. İstehsalat üzrə qəbul ayrıca aparılır.
 
 ## Məqsəd
 
@@ -115,7 +115,7 @@ cargo build --locked --offline --release
 
 ## Versiya tarixçəsi və yol xəritəsi
 
-Ətraflı dəyişikliklər: [CHANGELOG.md](CHANGELOG.md). Ayarlar mərhələləri ayrı PR və yoxlamalarla buraxılır: 1.3.0 – dizayn və əməkdaş profili; 1.3.1 – icazələr, rol şablonları, sessiya və cədvəl görünüşü; 1.3.2 – təhlükəsizlik və audit; 1.3.3 – baza və ehtiyat nüsxə; 1.3.4 – ehtiyat mərhələ; 1.3.5 – RFID və inteqrasiya; 1.3.6 – sistem və dəstək. 1.3.3-dən sonrakı mərhələlər planlaşdırılıb, hazır funksiya sayılmır.
+Ətraflı dəyişikliklər: [CHANGELOG.md](CHANGELOG.md). Ayarlar mərhələləri ayrı PR və yoxlamalarla buraxılır: 1.3.0 – dizayn və əməkdaş profili; 1.3.1 – icazələr, rol şablonları, sessiya və cədvəl görünüşü; 1.3.2 – təhlükəsizlik və audit; 1.3.3 – baza və ehtiyat nüsxə; 1.3.4 – məlumat keyfiyyəti; 1.3.5 – RFID və inteqrasiya; 1.3.6 – sistem və dəstək. 1.3.4–1.3.6 eyni 1.3.6 buraxılışında toplanıb; fiziki cihazların canlı qəbulu ayrıca aparılır.
 
 ## Proqram haqqında
 
