@@ -2,7 +2,20 @@
 
 Bu sənəd mənbə kodunun versiyalarını göstərir. Rəsmi buraxılışın vəziyyətini [GitHub Releases](https://github.com/MuradoffTehmez/rahat-idare/releases) bölməsindən yoxlayın.
 
-## 1.3.6 — hazırlanır (1.3.4–1.3.6 birləşdirilib)
+## 1.4.0 — hazırlanır
+
+- Silmə paneli: Setup ilə eyni korporativ görünüş, faktiki versiya, mərhələlər və məlumatları qoruyan / tam silmə seçimlərinin aydın ayrılması.
+
+- Ay sonu: 200 sətirlik səhifələmə, dövr xülasəsinin təkrar hesablanmaması, gecikdirilmiş axtarış və yalnız cədvəlin yenilənməsi; bütün dövr hesablamaları və ixrac qorunur.
+
+- Setup pəncərəsində quraşdırıcının faktiki məhsul versiyası sol marka panelində proqram adının altında bir dəfə göstərilir; korporativ brend kompozisiyası və üç mərhələli quraşdırma statusu.
+
+- Şirkət icmalı: yerli reyestr və maliyyə göstəriciləri, kompleks / bina / blok üzrə qruplaşdırma, ayrıca portal tarixçəsi.
+- Ay sonu: dövr üzrə açılış və bağlanış borcu, fakturalar, aktiv ödənişlər və ödəniş üsulları; arxiv xülasəsi ayrıca.
+- Sistem menyusu: Ayarlar və Proqram haqqında; təhlükəsizlik, ehtiyat nüsxə, məlumat keyfiyyəti, RFID və dəstək Ayarların daxili kateqoriyalarından açılır.
+- RFID qeydiyyatında sabit başlıq, daxili sürüşdürmə və yenilənmədə scroll mövqeyinin qorunması.
+
+## 1.3.6 — yayımlandı (1.3.4–1.3.6 birləşdirilib)
 
 - Məlumat keyfiyyəti: natamam mənzil sahələri, təkrar kodlar, RFID əlaqələri və maliyyə tutuşdurması; axtarışlı tapıntılar, yalnız oxuma və aid bölməyə keçid.
 - RFID və inteqrasiya: seçilmiş Excel faylının real vəziyyəti, yerli jurnal və qəbul göstəriciləri; mövcud sinxronizasiya, qeydiyyat və infrastruktur keçidləri. Fiziki cihaz bağlantısı ayrıca təsdiqlənməlidir.
