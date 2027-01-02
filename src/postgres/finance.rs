@@ -80,3 +80,49 @@ pub fn export(tx:&mut Transaction<'_>,tenant:&str,root:&std::path::Path,a:&V)->R
     let path=root.join(format!("Hesabat-PG-{}.xlsx",chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
     crate::excel(&path,&report)?;Ok(json!(path))
 }
+
+
+// A complex tariff is first previewed and then written atomically to the
+// existing per-property ledger. Money remains integer cents; area multiplication
+// is performed as PostgreSQL numeric, not binary floating-point.
+pub fn platform_tariff(tx:&mut Transaction<'_>,tenant:&str,a:&V,write:bool)->Result<V>{
+    let complex=t(a,"complexId");let title=t(a,"title");let mode=t(a,"method");let scope=t(a,"kind");
+    let amount=a["amount"].as_i64().unwrap_or(0);
+    let start=month(&t(a,"start"))?;let end=t(a,"finish");
+    let end=if end.is_empty(){None}else{Some(month(&end)?)};
+    ensure!(!title.is_empty()&&title.chars().count()<=200&&!title.chars().any(char::is_control)&&(1..=1_000_000_000).contains(&amount)&&end.as_ref().is_none_or(|v|v>=&start),"Tarif məlumatı düzgün deyil");
+    ensure!(matches!(mode.as_str(),"fixed"|"area")&&matches!(scope.as_str(),""|"apartment"|"office"|"shop"|"storage"|"parking"|"technical"|"other"),"Tarif məlumatı düzgün deyil");
+    ensure!(tx.query_opt("SELECT id::text FROM rahat.complexes WHERE tenant_id=($1::text)::uuid AND id::text=$2",&[&tenant,&complex])?.is_some(),"Kompleks tapılmadı");
+    let sql="SELECT u.id::text,CASE WHEN $3='fixed' THEN $4::bigint ELSE CASE WHEN u.area_m2 IS NULL THEN NULL ELSE round(u.area_m2*($4::bigint)::numeric)::bigint END END AS fee,EXISTS(SELECT 1 FROM rahat.services s WHERE (s.tenant_id,s.unit_id)=(u.tenant_id,u.id) AND s.title=$5 AND (s.ends_on IS NULL OR s.ends_on>=($6::text)::date) AND (($7::text)::date IS NULL OR s.starts_on<=($7::text)::date)) AS conflict FROM rahat.units u WHERE u.tenant_id=($1::text)::uuid AND u.complex_id::text=$2 AND ($8='' OR u.kind=$8) ORDER BY u.id";
+    let args:[&(dyn postgres::types::ToSql+Sync);8]=[&tenant,&complex,&mode,&amount,&title,&start,&end,&scope];
+    let rows=if write{tx.query(&format!("{sql} FOR UPDATE OF u"),&args)?}else{tx.query(sql,&args)?};
+    ensure!(!rows.is_empty()&&rows.len()<=10_000,"Tarif üçün uyğun əmlak yoxdur");
+    let mut total=0i64;let mut invalid=0usize;let mut conflicts=0usize;
+    let mut prepared=Vec::new();
+    for row in rows{
+        let id:String=row.get(0);let fee:Option<i64>=row.get(1);let conflict:bool=row.get(2);
+        if conflict{conflicts+=1}
+        if let Some(fee)=fee.filter(|f|(1..=1_000_000_000).contains(f)){total=total.checked_add(fee).ok_or_else(||anyhow::anyhow!("Tarif məbləği düzgün deyil"))?;prepared.push((id,fee));}else{invalid+=1}
+    }
+    let count=prepared.len()+invalid;
+    if write{
+        ensure!(a["confirm"]==true&&a["expectedCount"].as_u64()==Some(count as u64)&&a["expectedTotal"].as_i64()==Some(total),"Tarif önizləməsini yeniləyin");
+        ensure!(invalid==0&&conflicts==0,"Tarifdə uyğun olmayan və ya təkrarlanan əmlak var");
+        for (unit,fee) in prepared{
+            ensure!(tx.execute("INSERT INTO rahat.services(tenant_id,unit_id,title,fee_cents,starts_on,ends_on) VALUES(($1::text)::uuid,($2::text)::uuid,$3,$4,($5::text)::date,($6::text)::date)",&[&tenant,&unit,&title,&fee,&start,&end])?==1,"Tarif saxlanılmadı");
+        }
+    }
+    Ok(json!({"count":count,"totalCents":total,"invalid":invalid,"conflicts":conflicts,"saved":write}))
+}
+
+pub fn platform_comparison(tx:&mut Transaction<'_>,tenant:&str,a:&V)->Result<V>{
+    let first=t(a,"firstComplexId");let second=t(a,"secondComplexId");
+    let from=date(&t(a,"from"))?;let to=date(&t(a,"to"))?;
+    ensure!(!first.is_empty()&&!second.is_empty()&&first!=second&&from<=to,"Müqayisə seçimi düzgün deyil");
+    let mut out=Vec::new();
+    for id in [first,second]{
+        let r=tx.query_opt("SELECT c.name, (SELECT count(*) FROM rahat.units u WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id)),(SELECT count(*) FROM rahat.access_devices d WHERE (d.tenant_id,d.complex_id)=(c.tenant_id,c.id)),coalesce((SELECT sum(p.amount_cents)::bigint FROM rahat.payments p JOIN rahat.units u ON(u.tenant_id,u.id)=(p.tenant_id,p.unit_id) WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id) AND p.reversal_reason IS NULL AND p.paid_on BETWEEN ($3::text)::date AND ($4::text)::date),0),coalesce((SELECT sum(b.total_cents)::bigint FROM rahat.bills b JOIN rahat.services s ON(s.tenant_id,s.id)=(b.tenant_id,b.service_id) JOIN rahat.units u ON(u.tenant_id,u.id)=(s.tenant_id,s.unit_id) WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id) AND b.issued_on BETWEEN ($3::text)::date AND ($4::text)::date),0),coalesce((SELECT sum(b.total_cents-coalesce((SELECT sum(a.amount_cents)::bigint FROM rahat.allocations a JOIN rahat.payments p ON(p.tenant_id,p.id)=(a.tenant_id,a.payment_id) WHERE (a.tenant_id,a.bill_id)=(b.tenant_id,b.id) AND p.reversal_reason IS NULL),0))::bigint FROM rahat.bills b JOIN rahat.services s ON(s.tenant_id,s.id)=(b.tenant_id,b.service_id) JOIN rahat.units u ON(u.tenant_id,u.id)=(s.tenant_id,s.unit_id) WHERE (u.tenant_id,u.complex_id)=(c.tenant_id,c.id)),0) FROM rahat.complexes c WHERE c.tenant_id=($1::text)::uuid AND c.id::text=$2",&[&tenant,&id,&from,&to])?.ok_or_else(||anyhow::anyhow!("Kompleks tapılmadı"))?;
+        out.push(json!({"id":id,"name":r.get::<_,String>(0),"units":r.get::<_,i64>(1),"devices":r.get::<_,i64>(2),"paymentsCents":r.get::<_,i64>(3),"billedCents":r.get::<_,i64>(4),"currentDebtCents":r.get::<_,i64>(5)}))
+    }
+    Ok(json!({"from":from,"to":to,"complexes":out}))
+}

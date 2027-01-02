@@ -105,7 +105,8 @@ impl PgDesktop{
             self.client=Some(db);
         }
         let tenant=cfg.tenant.as_str();let db=self.client.as_mut().unwrap();
-        let mut tx=db.build_transaction().isolation_level(postgres::IsolationLevel::RepeatableRead).start()?;
+        let isolation=if matches!(op.as_str(),"service"|"platformTariffCreate"|"platformOccupancyCreate"|"platformOccupancyEnd"){postgres::IsolationLevel::Serializable}else{postgres::IsolationLevel::RepeatableRead};
+        let mut tx=db.build_transaction().isolation_level(isolation).start()?;
         tx.query_one("SELECT set_config('rahat.tenant_id',($1::text)::uuid::text,true)",&[&tenant])?;
         if op=="status"{
             let total:i64=tx.query_one("SELECT count(*) FROM rahat.staff WHERE tenant_id=($1::text)::uuid",&[&tenant])?.get(0);
@@ -166,6 +167,13 @@ impl PgDesktop{
         let admin=s.role=="admin";let can=|k:&str|admin||(!matches!(k,"audit"|"audit.export")&&granted.iter().any(|g|g==k));
         let result=match op.as_str(){
             "platformCatalog"=>{ensure!(admin,"İcazə yoxdur");crate::pg_property::platform_catalog(&mut tx,tenant)?}
+            "platformTariffPreview"|"platformTariffCreate"=>{
+                ensure!(admin,"İcazə yoxdur");
+                let written=op=="platformTariffCreate";let result=crate::pg_finance::platform_tariff(&mut tx,tenant,&a,written)?;
+                if written{audit(&mut tx,tenant,Some(&s.staff),&s.name,&op,&format!("{} əmlak",result["count"]))?;}result
+            }
+            "platformCompare"=>{ensure!(admin,"İcazə yoxdur");crate::pg_finance::platform_comparison(&mut tx,tenant,&a)?}
+
             "platformCodeTemplateSave"=>{
                 ensure!(admin,"İcazə yoxdur");
                 let changed=crate::pg_property::platform_code_template(&mut tx,tenant,&a)?;
@@ -289,7 +297,7 @@ pub fn public_error(e:anyhow::Error)->String{
         "Dəvət kodu etibarsızdır"|"Çox cəhd edilib. 5 dəqiqə sonra yenidən yoxlayın."|"İcazə yoxdur"|"Məbləğ həmin tarixdə açıq borcdan çoxdur"|"Tarif tarixləri üst-üstə düşür"|"SESSION_EXPIRED"|"Giriş tələb olunur"|"Giriş alınmadı"|"Giriş alınmadı. Bir qədər sonra yenidən cəhd edin."|
         "PostgreSQL runtime konfiqurasiyası qurulmayıb"|"PostgreSQL runtime konfiqurasiyası etibarsızdır"|
         "PostgreSQL rejimində bu əməliyyat hələ yoxlanılmayıb"|"PostgreSQL avtomatik ehtiyat nüsxə hələ qurulmayıb"|
-        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı"|"Kompleks tapılmadı"|"Bina tapılmadı"|"Blok tapılmadı"|"Mərtəbə tapılmadı"|"Mərtəbə düzgün deyil"|"Əmlak növü düzgün deyil"|"Sahə düzgün deyil"|"Otaq sayı düzgün deyil"|"Əmlak statusu düzgün deyil"|"Əmlak tapılmadı"|"Əlaqə növü düzgün deyil"|"Tarix aralığı düzgün deyil"|"Şəxs tapılmadı"|"Bu əlaqə tarix aralığında artıq mövcuddur"|"Əlaqə bağlana bilmədi"|"Kodlaşdırma qaydası düzgün deyil"|"Yaradılan kod düzgün deyil" => message,
+        "PostgreSQL təşkilat bağlantısı uyğun deyil"|"Tətbiq PostgreSQL sxemi yenilənməlidir"|"Struktur məlumatı düzgün deyil"|"Struktur statusu düzgün deyil"|"Təşkilat tapılmadı"|"Kompleks tapılmadı"|"Bina tapılmadı"|"Blok tapılmadı"|"Mərtəbə tapılmadı"|"Mərtəbə düzgün deyil"|"Əmlak növü düzgün deyil"|"Sahə düzgün deyil"|"Otaq sayı düzgün deyil"|"Əmlak statusu düzgün deyil"|"Əmlak tapılmadı"|"Əlaqə növü düzgün deyil"|"Tarix aralığı düzgün deyil"|"Şəxs tapılmadı"|"Bu əlaqə tarix aralığında artıq mövcuddur"|"Əlaqə bağlana bilmədi"|"Kodlaşdırma qaydası düzgün deyil"|"Yaradılan kod düzgün deyil"|"Tarif məlumatı düzgün deyil"|"Tarif üçün uyğun əmlak yoxdur"|"Tarif önizləməsini yeniləyin"|"Tarifdə uyğun olmayan və ya təkrarlanan əmlak var"|"Tarif saxlanılmadı"|"Müqayisə seçimi düzgün deyil" => message,
         _ => "PostgreSQL əməliyyatı tamamlanmadı. Konfiqurasiyanı və icazələri yoxlayın.".into()
     }
 }
@@ -391,6 +399,14 @@ mod tests{
         assert_eq!(template["example"],"A-02-01");
         let unit=app.run(&root,json!({"op":"platformUnitCreate","floorId":floor["id"],"number":"1","code":"","kind":"apartment","area":"65.50"}))?;
         assert_eq!(unit["code"],"SYN-A-02-01");
+        let preview=app.run(&root,json!({"op":"platformTariffPreview","complexId":complex["id"],"title":"Synthetic service","method":"area","kind":"apartment","amount":100,"start":"2027-02"}))?;
+        assert_eq!(preview["count"],1);assert_eq!(preview["totalCents"],6550);
+        let applied=app.run(&root,json!({"op":"platformTariffCreate","complexId":complex["id"],"title":"Synthetic service","method":"area","kind":"apartment","amount":100,"start":"2027-02","confirm":true,"expectedCount":1,"expectedTotal":6550}))?;
+        assert_eq!(applied["saved"],true);
+        assert!(app.run(&root,json!({"op":"platformTariffCreate","complexId":complex["id"],"title":"Synthetic service","method":"area","kind":"apartment","amount":100,"start":"2027-02","confirm":true,"expectedCount":1,"expectedTotal":6550})).is_err());
+        let comparison=app.run(&root,json!({"op":"platformCompare","firstComplexId":complex["id"],"secondComplexId":"10000000-0000-0000-0000-000000000003","from":"2027-01-01","to":"2027-12-31"}))?;
+        assert_eq!(comparison["complexes"][0]["units"],1);
+
         assert!(app.run(&root,json!({"op":"list"}))?["u"].as_array().unwrap().iter().any(|r|r[0]==unit["id"]));
         let catalog=app.run(&root,json!({"op":"platformCatalog"}))?;
         assert!(catalog["complexes"].as_array().unwrap().iter().any(|c|c["id"]==complex["id"]&&c["units"]==1&&c["buildings"]==1&&c["blocks"]==1));

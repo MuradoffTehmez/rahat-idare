@@ -439,6 +439,41 @@ function mountPlatformPreview(root){
    save.onclick=async()=>{if(save.disabled||!complex.reportValidity()||!template.reportValidity())return;save.disabled=true;status.textContent='Saxlanılır…';try{const r=await call('platformCodeTemplateSave',{complexId:complex.value,template:template.value.trim()});if(!r?.id)throw Error('Qayda təsdiqlənmədi.');if(epoch!==sessionEpoch)return;catalog=null;if(status.isConnected){status.textContent='Kodlaşdırma qaydası saxlanıldı.';preview.textContent='Nümunə kod: '+String(r.example)}}catch(error){if(status.isConnected)status.textContent=String(error)}finally{if(status.isConnected)save.disabled=false}}
   }).catch(error=>{if(status.isConnected)status.textContent=String(error)})
  }
+ function financePlatformForm(form,moduleName){
+  const compare=moduleName==='Müqayisəli hesabat',heading=node('div',undefined,'report-subheading'),status=node('p','Komplekslər yüklənir…','muted')
+  heading.append(node('h3',moduleName),node('p',compare?'Eyni təşkilat daxilində iki kompleksin göstəricilərini müqayisə edin.':'Tarif seçilmiş kompleksin uyğun əmlaklarına atomik tətbiq edilir. Əvvəl məbləği yoxlayın.'));status.setAttribute('role','status');form.replaceChildren(heading,status)
+  const epoch=sessionEpoch
+  loadCatalog().then(catalog=>{
+   if(!status.isConnected||epoch!==sessionEpoch)return
+   const fields=node('div',undefined,'preview-form-grid'),inputs={},results=node('article',undefined,'report-panel')
+   const complexes=catalog.complexes.map(c=>[c.id,c.organization+' · '+c.name+' · '+c.code])
+   function field(key,label,{items=null,type='text',required=true,max=200}={}){
+    const wrap=node('label',label),input=node(items!==null?'select':'input');if(items!==null){if(required)input.append(new Option('Seçin',''));for(const [v,t] of items)input.append(new Option(t,v))}else{input.type=type;input.maxLength=max;input.autocomplete='off'}
+    input.required=required;inputs[key]=input;wrap.append(input);fields.append(wrap);return input
+   }
+   if(compare){field('firstComplexId','Birinci kompleks',{items:complexes});field('secondComplexId','İkinci kompleks',{items:complexes});field('from','Başlanğıc tarixi',{type:'date'});field('to','Son tarix',{type:'date'})}
+   else{
+    field('complexId','Kompleks',{items:complexes});field('title','Xidmətin adı');field('method','Hesablanma üsulu',{items:[['fixed','Sabit məbləğ'],['area','Sahəyə görə (AZN/m²)']]}).value='fixed'
+    field('kind','Əmlak kateqoriyası',{required:false,items:[['','Bütün əmlaklar'],['apartment','Mənzil'],['shop','Mağaza'],['office','Ofis'],['storage','Anbar'],['parking','Avtodayanacaq'],['technical','Texniki sahə'],['other','Digər']]})
+    const amount=field('amount','Tarif (AZN)',{type:'number'});amount.min='0.01';amount.step='0.01'
+    field('start','Qüvvəyə minmə ayı',{type:'month'});field('finish','Bitmə ayı (istəyə görə)',{type:'month',required:false})
+   }
+   let preview=null,revision=0
+   const actions=node('div',undefined,'report-actions'),check=node('button',compare?'Müqayisə et':'Tarifi yoxla','soft'),save=node('button','Təsdiq et və yadda saxla','soft');check.type=save.type='button';save.disabled=true;actions.append(check);if(!compare)actions.append(save)
+   function invalidate(){revision++;preview=null;save.disabled=true;results.replaceChildren();status.textContent='Məlumatları seçin.'}for(const input of Object.values(inputs))input.oninput=invalidate
+   function payload(){for(const input of Object.values(inputs))if(!input.reportValidity())return null;const v=Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]));if(!compare){const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec(v.amount);if(!m){status.textContent='Məbləği iki qəpik rəqəminə qədər daxil edin.';return null}const cents=Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'));if(!Number.isSafeInteger(cents)||cents<1){status.textContent='Tarif məbləği düzgün deyil.';return null}v.amount=cents}return v}
+   const money=cents=>(Number(cents)/100).toLocaleString('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₼'
+   function renderComparison(data){
+    const table=node('table'),head=node('thead'),hr=node('tr'),body=node('tbody'),wrap=node('div',undefined,'report-table')
+    for(const key of ['Kompleks','Əmlak sayı','Cihaz sayı','Dövrün ödənişi','Dövrün fakturası','Cari borc (bütün tarixçə)'])hr.append(node('th',key));head.append(hr);table.append(head,body)
+    for(const c of data.complexes||[]){const row=node('tr');for(const val of [c.name,c.units,c.devices,money(c.paymentsCents),money(c.billedCents),money(c.currentDebtCents)])row.append(node('td',String(val)));body.append(row)}wrap.append(table);results.replaceChildren(wrap)
+   }
+   check.onclick=async()=>{if(check.disabled)return;const v=payload();if(!v)return;const rev=++revision;check.disabled=true;save.disabled=true;preview=null;status.textContent='Hesablanır…';try{const r=await call(compare?'platformCompare':'platformTariffPreview',v);if(rev!==revision||epoch!==sessionEpoch||!status.isConnected)return;if(compare){renderComparison(r);status.textContent='Müqayisə hazırdır.'}else{preview={v,r};results.replaceChildren(node('h3','Tarif önizləməsi'),node('p','Əmlak sayı: '+String(r.count)+' · Aylıq cəmi: '+money(r.totalCents)),node('p','Uyğun olmayan: '+String(r.invalid)+' · Üst-üstə düşən: '+String(r.conflicts)));save.disabled=Number(r.invalid)!==0||Number(r.conflicts)!==0;status.textContent=save.disabled?'Əvvəl uyğunsuzluqları aradan qaldırın.':'Nəticəni yoxlayıb təsdiq edin.'}}catch(error){if(status.isConnected&&rev===revision)status.textContent=String(error)}finally{if(status.isConnected)check.disabled=false}}
+   save.onclick=async()=>{if(save.disabled||!preview)return;const p=preview;save.disabled=true;check.disabled=true;status.textContent='Tarif saxlanılır…';try{const r=await call('platformTariffCreate',{...p.v,confirm:true,expectedCount:p.r.count,expectedTotal:p.r.totalCents});if(r?.saved!==true)throw Error('Saxlama təsdiqlənmədi.');if(status.isConnected){status.textContent='Tarif '+r.count+' əmlak üçün PostgreSQL-də saxlanıldı.';preview=null}}catch(error){if(status.isConnected)status.textContent=String(error);preview=null}finally{if(status.isConnected)check.disabled=false}}
+   form.replaceChildren(heading,fields,status,actions,results)
+   status.textContent=compare?'İki fərqli kompleksi və tarix aralığını seçin.':'Sabit və sahəyə görə tariflər aktivdir. Sayğac əsaslı hesablama ayrıca ölçü məlumatları tələb edir.'
+  }).catch(error=>{if(status.isConnected)status.textContent=String(error)})
+ }
  function choose(index){
   selectMenu(index+1);const [title,note,modules]=previewSections[index],head=node('div',undefined,'report-subheading')
   head.append(node('h3',title),node('p',note))
@@ -465,7 +500,7 @@ function mountPlatformPreview(root){
   }
   function fieldView(module,i){
    for(const [j,b] of [...tabs.children].entries()){b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j))}
-   const [name,fields]=module;if(name==='Brend və ilkin konfiqurasiya'){brandingForm(form);return}if(name==='Təşkilatlar / MTK'||name==='Komplekslər'){organizationForm(form,name);return}if(name==='Binalar və bloklar'||name==='Mərtəbələr və əmlak'){structureForm(form,name);return}if(name==='Kodlaşdırma qaydaları'){codeTemplateForm(form);return}
+   const [name,fields]=module;if(name==='Brend və ilkin konfiqurasiya'){brandingForm(form);return}if(name==='Təşkilatlar / MTK'||name==='Komplekslər'){organizationForm(form,name);return}if(name==='Binalar və bloklar'||name==='Mərtəbələr və əmlak'){structureForm(form,name);return}if(name==='Kodlaşdırma qaydaları'){codeTemplateForm(form);return}if(name==='Tarif və xidmətlər'||name==='Müqayisəli hesabat'){financePlatformForm(form,name);return}
    const heading=node('div',undefined,'report-subheading');heading.append(node('h3',name),node('p','Vizual forma · məlumat bazasına yazılmır'))
    const controls=node('div',undefined,'preview-form-grid')
    for(const [field,type,options] of schemas[name]||fields.split(' · ').map(f=>txt(f))){
